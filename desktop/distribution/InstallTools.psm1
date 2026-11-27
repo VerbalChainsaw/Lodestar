@@ -149,7 +149,8 @@ function Publish-InstallHostEntries($HostPlan,[string]$Version) {
     $verified=Read-InstallRegistration $HostPlan
     foreach($field in $HostPlan.values.Keys){if($verified[$field] -cne $HostPlan.values[$field]){throw "install_registration_unconfirmed: '$field'. Next action: run Recover to reconcile owned registration."}}
 }
-function Invoke-InstallDatabase([string]$App,[string]$Node,[string]$Database,[bool]$Initialize,[bool]$Migrate,[string]$Request,[string]$Backup,[string]$Fault='',[bool]$AllowOfflineHistory=$false) {
+function Invoke-InstallDatabase([string]$App,[string]$Node,[string]$Database,[bool]$Initialize,[bool]$Migrate,[string]$Request,[string]$Backup,[string]$Fault='',[bool]$AllowOfflineHistory=$false,
+    [ValidateRange(1,35791)][int]$DatabaseValidationTimeoutMinutes=20) {
     $helper=Join-Path $App 'core\src\install-database.mjs'
     if(-not [IO.File]::Exists($helper)){throw "install_helper_missing: '$helper'. Next action: use the complete current release; preserve the selected database."}
     $arguments=@($helper,'--db',$Database)
@@ -159,7 +160,7 @@ function Invoke-InstallDatabase([string]$App,[string]$Node,[string]$Database,[bo
     if($Fault -in @('AfterBackup','AfterRequest','AfterMigration')){$arguments+=@('--fault',$Fault)}
     # A full read-only integrity/semantic check on a large existing store can
     # take minutes. Keep initialization and migration on their existing bound.
-    $timeout=if($Initialize -or $Migrate){120000}else{1200000}
+    $timeout=if($Initialize -or $Migrate){120000}else{$DatabaseValidationTimeoutMinutes * 60000}
     $result=Invoke-CleanNode $Node $arguments -TimeoutMs $timeout
     $parsed=Read-CliEnvelope $result 'install.database' @() ($Initialize -or $Migrate)
     $reported=if($parsed.Envelope -and $parsed.Envelope['error']){$parsed.Envelope.error}else{$null}

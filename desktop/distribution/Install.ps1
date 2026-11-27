@@ -16,6 +16,8 @@ External selected database, default LOCALAPPDATA/Lodestar/lodestar.db.
 One explicitly selected verified old portable bundle. Its config is preserved and original files remain intact.
 .PARAMETER MigrateDatabase
 Explicitly convert inspected schema4 with verified backup and saved request. Unknown or future schema is refused.
+.PARAMETER DatabaseValidationTimeoutMinutes
+Deadline in minutes for each full read-only check of an existing store. Default 20. Initialization and migration retain their separate deadlines.
 .PARAMETER TestMode
 Use only with a disposable TestHostRoot. Host registration/shortcuts use file adapters; public registry is untouched.
 .EXAMPLE
@@ -29,6 +31,7 @@ pwsh -NoProfile -File .\Install.ps1 -PreviousInstallation C:\Apps\OldLodestar -M
 [CmdletBinding()]
 param([ValidateSet('Plan','Install','Recover','Uninstall')][string]$Mode='Install',
     [string]$Destination,[string]$DatabasePath,[string]$NodePath,[string]$PreviousInstallation,
+    [ValidateRange(1,35791)][int]$DatabaseValidationTimeoutMinutes=20,
     [switch]$MigrateDatabase,[switch]$DesktopShortcut,[switch]$TestMode,[string]$TestHostRoot,[string]$TestRegistrySuffix,
     [ValidateSet('','AfterBackup','AfterRequest','AfterMigration','BeforeSwap','AfterSwap','AfterRegistration','AfterUninstallReceipt')][string]$Fault='',[switch]$Help)
 if($Help){Get-Help $PSCommandPath -Detailed;return}
@@ -77,7 +80,8 @@ try {
         @{mode='Plan';version=$manifest.version;application=$target;database=$s.database;node=$s.node;
             cli=(Join-Path $target 'core\lodestar.mjs');config=(Join-Path $target 'interfaces.json');receipt=$s.receipt_path;
             migration_request=$s.request;backup=$s.backup;host=$s.host;previous_installation=$PreviousInstallation;
-            new_database=(-not [IO.File]::Exists($s.database));migration_requested=[bool]$MigrateDatabase}|ConvertTo-Json -Depth 12
+            new_database=(-not [IO.File]::Exists($s.database));migration_requested=[bool]$MigrateDatabase;
+            database_validation_timeout_minutes=$DatabaseValidationTimeoutMinutes}|ConvertTo-Json -Depth 12
         return
     }
     [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))|Out-Null
@@ -178,7 +182,7 @@ try {
             if($recovered.state -eq 'pre_swap_stage_retained'){
                 if(-not $receipt.Contains('candidate_manifest_sha256') -or (Get-FileHash (Join-Path $paths.Stage 'distribution-manifest.json')).Hash -ine $receipt.candidate_manifest_sha256){throw 'install_stage_conflict: retained stage differs from the recorded candidate. Next action: preserve transaction artifacts and use the original verified candidate.'}
                 Test-DistributionPayload $paths.Stage -Configured|Out-Null
-                Invoke-InstallDatabase $paths.Stage $s.node $s.database $false $false '' '' -AllowOfflineHistory $allowOfflineHistory|Out-Null
+                Invoke-InstallDatabase $paths.Stage $s.node $s.database $false $false '' '' -AllowOfflineHistory $allowOfflineHistory -DatabaseValidationTimeoutMinutes $DatabaseValidationTimeoutMinutes|Out-Null
                 Seal-BundleStage $paths|Out-Null
                 Invoke-BundleSwap $paths|Out-Null
             }
@@ -186,7 +190,7 @@ try {
         if(-not [IO.Directory]::Exists($target)){throw 'install_recovery_pending: no promoted app yet. Next action: inspect retained bundle transaction and rerun Install from the verified candidate after resolving its stage.'}
         $stage='database_reconciliation'
         Test-DistributionPayload $target -Configured|Out-Null
-        $dbValidation=Invoke-InstallDatabase $target $s.node $s.database $false ($MigrateDatabase -or [IO.File]::Exists($s.request)) $s.request $s.backup -AllowOfflineHistory $allowOfflineHistory
+        $dbValidation=Invoke-InstallDatabase $target $s.node $s.database $false ($MigrateDatabase -or [IO.File]::Exists($s.request)) $s.request $s.backup -AllowOfflineHistory $allowOfflineHistory -DatabaseValidationTimeoutMinutes $DatabaseValidationTimeoutMinutes
         Test-Bundle $target|Out-Null
         $manifest=Read-StrictJsonFile (Join-Path $target 'distribution-manifest.json') -AsHashtable -Contract distribution
     } else {
@@ -196,11 +200,11 @@ try {
         if($PreviousInstallation){Assert-BundleProcessesIdle @([IO.Path]::GetFullPath($PreviousInstallation))}
         $newDatabase=-not [IO.File]::Exists($s.database)
         if(-not $newDatabase -and -not $MigrateDatabase){
-            $dbValidation=Invoke-InstallDatabase $PSScriptRoot $s.node $s.database $false $false $s.request $s.backup -AllowOfflineHistory $allowOfflineHistory
+            $dbValidation=Invoke-InstallDatabase $PSScriptRoot $s.node $s.database $false $false $s.request $s.backup -AllowOfflineHistory $allowOfflineHistory -DatabaseValidationTimeoutMinutes $DatabaseValidationTimeoutMinutes
             if($dbValidation.Contains('history_validation')){$receipt.history_validation=$dbValidation.history_validation}
         }
         $receipt.phase='preparing';$receipt.candidate_manifest_sha256=(Get-FileHash (Join-Path $PSScriptRoot 'distribution-manifest.json')).Hash.ToLowerInvariant();Write-InstallJson $s.receipt_path $receipt
-        if($newDatabase -or $MigrateDatabase){$dbValidation=Invoke-InstallDatabase $PSScriptRoot $s.node $s.database $newDatabase ([bool]$MigrateDatabase) $s.request $s.backup $Fault}
+        if($newDatabase -or $MigrateDatabase){$dbValidation=Invoke-InstallDatabase $PSScriptRoot $s.node $s.database $newDatabase ([bool]$MigrateDatabase) $s.request $s.backup $Fault -DatabaseValidationTimeoutMinutes $DatabaseValidationTimeoutMinutes}
         # Repeat at the same manifest generation needs no bundle rewrite.
         $same=[IO.File]::Exists((Join-Path $target 'distribution-manifest.json')) -and
             (Get-FileHash (Join-Path $target 'distribution-manifest.json')).Hash -eq (Get-FileHash (Join-Path $PSScriptRoot 'distribution-manifest.json')).Hash -and
@@ -216,7 +220,7 @@ try {
             }
             $stage='candidate_validation'
             Test-DistributionPayload $paths.Stage -Configured|Out-Null
-            $dbValidation=Invoke-InstallDatabase $paths.Stage $s.node $s.database $false $false '' '' -AllowOfflineHistory $allowOfflineHistory
+            $dbValidation=Invoke-InstallDatabase $paths.Stage $s.node $s.database $false $false '' '' -AllowOfflineHistory $allowOfflineHistory -DatabaseValidationTimeoutMinutes $DatabaseValidationTimeoutMinutes
             Seal-BundleStage $paths|Out-Null
             if($Fault -eq 'BeforeSwap'){throw 'install_interrupted: test interruption after sealing the candidate stage.'}
             $stage='application_promotion';Invoke-BundleSwap $paths|Out-Null

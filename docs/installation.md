@@ -188,8 +188,12 @@ modify them, and full doctor continues to report incomplete historical
 validation. A fresh install, store change, migration, or any other database
 diagnostic error still blocks.
 Full read-only validation of a large existing store can take several minutes.
-Each such check is bounded to 20 minutes; initialization and migration keep
-their separate existing deadline.
+Each check defaults to a 20-minute deadline. For a large store, pass
+`-DatabaseValidationTimeoutMinutes 60` to Install or Recover to allow up to 60
+minutes per check. The selected deadline appears in Plan output. The option
+accepts whole minutes from 1 through 35791, within the process timer's supported
+range. Every integrity and semantic check still runs. Initialization and migration
+retain their separate 120-second deadlines.
 
 Plan reads and validates without initializing or migrating data. The database must
 be external to the app, payload and update folders. Reparse-point paths, conflicting
