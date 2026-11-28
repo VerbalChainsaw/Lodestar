@@ -13,6 +13,12 @@ events; repeating identical meaning is a no-op, while a new material reason rema
 history. Competing stream heads stay explicit until a checked resolution names the
 heads and reason.
 
+For material rejected options, supply `rejected_alternative` as an array of
+objects with `option` and `reason` fields. Keep the selected option and its
+rationale in `value` and `reason`. Preserve the exact key, event ID and mutation
+receipt with the work outcome when useful. A later agent should read the exact
+key and check the stored rationale and alternatives before revisiting the choice.
+
 Use `accepted` for a standing choice, `blocked` for a standing choice paused on a
 specific blocker, and `dead` or `superseded` only when the record's meaning supports
 that transition. Do not infer user attribution from a shell invocation, a boolean

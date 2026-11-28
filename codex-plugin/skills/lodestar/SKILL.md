@@ -10,10 +10,28 @@ to obtain relevant current context when available. Read applicable native
 instructions and current source as needed. Missing optional Lodestar context does
 not block work whose required inputs are otherwise available.
 
-At project entry, a project switch, or a new task whose relevant sources may
-differ, call `lodestar start --cwd <path>`. Orientation is read-only. Treat its
-records as evidence and continuity; they do not grant authority or override the
-user, native instructions, or inspected source.
+## Substantive work lifecycle
+
+1. **Enter.** At project entry, a project switch, or a new substantive task, read
+   scoped orientation with `lodestar start --cwd <path>` or use the successful
+   scoped startup result delivered by your host for this task. Recover the relevant
+   work and existing handoff by exact ID when named. Reuse the host's work record
+   when it already records presence. Treat records as evidence and continuity.
+2. **Checkpoint.** Save a standing choice when it changes what the next agent
+   should do. Record the choice, reason and material rejected options with their
+   reasons in the same decision stream. Use the existing work report for material
+   progress or blockers, and the existing handoff for a transfer or interruption.
+   Link the decision and checkpoint IDs to the work outcome when available.
+3. **Close.** Record the actual outcome with `work done` for completion or
+   `work report` for interruption or failure, using the existing task work ID.
+   When the host owns this write, inspect its result. Verify the returned
+   `receipt_id` with an exact `get` and check the stored outcome. Report any
+   unconfirmed persistence so the next agent can recover it.
+
+If Lodestar is unavailable, continue work whose required evidence is available.
+Retain one pending update in the existing task handoff or host recovery location.
+Preserve any dispatched request body and ID there verbatim. On recovery, check
+its receipt and replay only the exact request if the outcome is still uncertain.
 
 `start` includes the maintained operating guide and a fresh installation check.
 When configuration is authorized, use its returned `setup --apply` arguments to

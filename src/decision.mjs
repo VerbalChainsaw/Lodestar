@@ -58,11 +58,12 @@ export function replayDecisions(history) {
 }
 export function renderDecisions(state) {
   const lines = [];
-  for (const item of [...state.facts, ...state.blocked]) {
-    lines.push(`${item.key}: ${JSON.stringify(item.value)} (${item.status}). ${item.reason ?? ""}`);
-  }
-  for (const item of state.dead) {
-    lines.push(`Historical ${item.key}: ${JSON.stringify(item.value)} (${item.status}). ${item.reason ?? ""}`);
+  for (const [prefix, items] of [["", [...state.facts, ...state.blocked]], ["Historical ", state.dead]]) {
+    for (const item of items) {
+      const alternative = item.rejected_alternative == null ? ""
+        : ` Rejected alternative(s): ${JSON.stringify(item.rejected_alternative)}`;
+      lines.push(`${prefix}${item.key}: ${JSON.stringify(item.value)} (${item.status}). ${item.reason ?? ""}${alternative}`);
+    }
   }
   return lines.join("\n");
 }

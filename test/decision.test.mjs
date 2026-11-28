@@ -28,6 +28,38 @@ test('decision history allows reasoned A to B to A and deduplicates identical ex
   assert.equal(corrected.value.data.changed, true);
 });
 
+test('rejected options and reasons survive a guarded decision write and later startup read', async (t) => {
+  const f = await setup(t);
+  const args = ['decision', 'show', 'recovery', '--cwd', f.root];
+  const before = await f.cli(args);
+  const rejected = [{ option: 'Background retry worker', reason: 'Requires a persistent process' },
+    { option: 'Second ledger', reason: 'Splits authoritative state' }];
+  const request = { v: 5, request_id: 'recovery-decision', write_basis: before.value.data.write_basis,
+    input: { key: 'recovery', value: 'Keep one pending handoff', reason: 'Use the existing recovery owner',
+      status: 'accepted', rejected_alternative: rejected } };
+  const writeArgs = ['decision', 'set', '--cwd', f.root, '--session', 'writer', '--agent', 'fixture'];
+  const saved = await f.cli(writeArgs, request);
+  assert.equal(saved.code, 0, JSON.stringify(saved.value));
+  const receipt = await f.cli(['get', saved.value.receipt_id]);
+  assert.equal(receipt.value.data.id, saved.value.receipt_id);
+  const retry = await f.cli(writeArgs, request);
+  assert.equal(retry.value.request.replayed, true);
+  assert.equal(retry.value.receipt_id, saved.value.receipt_id);
+
+  const reader = ['--session', 'reader', '--agent', 'fixture-reader'];
+  const shown = await f.cli([...args, ...reader]);
+  const startup = await f.cli(['start', '--cwd', f.root, ...reader]);
+  assert.equal(shown.value.scope.actor, 'fixture-reader:reader');
+  assert.equal(startup.value.scope.actor, shown.value.scope.actor);
+  for (const result of [shown.value.data, startup.value.data.decisions]) {
+    assert.deepEqual(result.facts[0].rejected_alternative, rejected);
+    for (const { option, reason } of rejected) {
+      assert.ok(result.projection.includes(option));
+      assert.ok(result.projection.includes(reason));
+    }
+  }
+});
+
 test('user boundaries require actual supplied direction to revise across any session', async (t) => {
   const f = await setup(t);
   const direction = { kind: 'user', attribution: 'asserted', reference: 'user:1', instruction: 'Keep the source intact.' };
