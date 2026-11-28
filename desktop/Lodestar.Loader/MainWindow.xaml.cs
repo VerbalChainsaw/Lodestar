@@ -614,7 +614,7 @@ public partial class MainWindow : Window
                 PageSubtitle.Text = _library?.CatalogOnly == true ?
                     "Project catalog ready. Current records are loading." :
                     _library?.Projects.Length == 0 ? "Create your first project, then add knowledge and decisions." :
-                    "Select a project to inspect its recorded knowledge.";
+                    "Select a project row to enable Records, Activity, Work & handoff, and the other project tabs.";
                 MetricOne.Text = $"{_library?.Projects.Length ?? 0} projects";
                 MetricTwo.Text = $"{_library?.Issues.Length ?? 0} needs correction";
                 MetricThree.Text = _library?.CatalogOnly == true ? "Records loading" :
@@ -2406,6 +2406,10 @@ public partial class MainWindow : Window
         await Capture("health", 900, 600);
         _workspace = "projects"; ConfigureWorkspace();
         await Capture("library", 1440, 900);
+        var projectTab = (TabItem)MainTabs.Items[1];
+        if (projectTab.IsEnabled || projectTab.Template.FindName("Frame", projectTab) is not FrameworkElement disabledFrame ||
+            disabledFrame.Opacity >= 1 || !PageSubtitle.Text.Contains("Select a project row", StringComparison.Ordinal))
+            throw new InvalidDataException("Project tabs must show a disabled state and explain how to unlock them.");
         await Capture("library", 900, 600);
         SearchBox.Text = "smoke-no-matching-project"; ApplyFilters();
         await Capture("no-match", 1440, 900);
@@ -2418,6 +2422,9 @@ public partial class MainWindow : Window
         {
             await SelectProjectAsync(first);
             await Capture("project", 1440, 900);
+            if (MainTabs.Items.OfType<TabItem>().Any(tab => !tab.IsEnabled) ||
+                projectTab.Template.FindName("Frame", projectTab) is not FrameworkElement enabledFrame || enabledFrame.Opacity != 1)
+                throw new InvalidDataException("Project selection must enable the visible tabs and restore their normal styling.");
             MainTabs.SelectedIndex = 3; await Capture("work", 1440, 900);
             MainTabs.SelectedIndex = 4; await Capture("decisions", 900, 600);
             MainTabs.SelectedIndex = 2; await Capture("activity", 900, 600);
