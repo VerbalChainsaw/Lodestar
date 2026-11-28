@@ -394,6 +394,7 @@ public sealed partial class LodestarService : IAsyncDisposable
             $"Showing the complete snapshot read at {prior.ReadAt:O} (revision {prior.Revision?.ToString() ?? "unknown"}).",
             HasMore = hasMore, CanContinue = canContinue }
         : new([], [], [], [], null, null, null, DateTimeOffset.UtcNow, false, 0, [], [], error,
+            Issues: [], HistoricalProjects: [],
             HasMore: hasMore, CanContinue: canContinue);
 
     private sealed record LibraryResume(RuntimeSelection Runtime, PageSet Catalog, PageSet? Current,
@@ -414,7 +415,7 @@ public sealed partial class LodestarService : IAsyncDisposable
         var complete = resume?.Complete ?? true; string? error = null;
         var args = resume?.NextArgs?.ToList() ?? firstArgs;
         var lastOffset = resume?.NextOffset ?? -1;
-        var pageLimit = Math.Min(PageSize, budget);
+        var responsePageLimit = PageSize;
         var readThisBatch = 0;
         var hasMore = false; List<string>? nextArgs = null; var nextOffset = -1;
         var selectedRuntime = Runtime;
@@ -422,12 +423,18 @@ public sealed partial class LodestarService : IAsyncDisposable
         {
             cancellation.ThrowIfCancellationRequested();
             if (Runtime != selectedRuntime) { error = "The selected runtime changed during the scan."; break; }
-            pageLimit = Math.Min(PageSize, budget - readThisBatch);
+            var pageLimit = Math.Min(responsePageLimit, budget - readThisBatch);
             firstArgs[firstArgs.IndexOf("--limit") + 1] = pageLimit.ToString();
             args[args.IndexOf("--limit") + 1] = pageLimit.ToString();
             var result = await CallAsync("find", args, cancellation);
             cancellation.ThrowIfCancellationRequested();
             if (Runtime != selectedRuntime) { error = "The selected runtime changed during the scan."; break; }
+            if (result.Code == "output_overflow" && pageLimit > 1)
+            {
+                // Retry this offset and revision with fewer rows before advancing the cursor.
+                responsePageLimit = pageLimit / 2;
+                continue;
+            }
             if (!result.Success || result.Envelope is null) { error = result.Code + ": " + result.Message; break; }
             var envelope = result.Envelope.Value;
             var newInstance = JsonData.String(envelope, "database_instance_id");
@@ -485,6 +492,7 @@ public sealed partial class LodestarService : IAsyncDisposable
             advisories.AddRange(notes); nextArgs = next; nextOffset = validatedOffset;
             if (readThisBatch >= budget) break;
             args = next; lastOffset = validatedOffset;
+            responsePageLimit = Math.Min(PageSize, pageLimit * 2);
         }
         return new(rows, errors, advisories, issues, instance, epoch, revision, complete, error,
             hasMore, nextArgs, nextOffset);
