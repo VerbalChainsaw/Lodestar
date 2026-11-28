@@ -8,6 +8,7 @@ public static class ContinuationChecks
         await SmallBatchesAndCatalogAsync();
         await ExactBoundaryAsync();
         await MultiplePagesInOneBatchAsync();
+        await OversizedResponsesAsync();
         await RevisionDriftAsync();
         await CursorGapAsync();
         await CancellationAsync();
@@ -60,6 +61,41 @@ public static class ContinuationChecks
         Require(snapshot.Complete && !snapshot.HasMore && !snapshot.CanContinue &&
             snapshot.LoadedCount == 1504 && snapshot.Records.Length == 1003,
             "A multi-page scan retained an earlier continuation after its final page.");
+    }
+
+    private static async Task OversizedResponsesAsync()
+    {
+        var requests = new List<(int Offset, int Limit, string? Revision)>();
+        var feed = new Feed(2, 600) {
+            CurrentPageOverflows = (offset, limit) => offset >= 250 && offset < 400 && limit > 60,
+            OnFind = invocation => {
+                var args = invocation.Arguments.ToList();
+                if (args.Contains("--kind")) return;
+                requests.Add((int.TryParse(Argument("--offset"), out var offset) ? offset : 0,
+                    int.Parse(Argument("--limit")!), Argument("--at-revision")));
+                string? Argument(string flag)
+                {
+                    var index = args.IndexOf(flag);
+                    return index < 0 ? null : args[index + 1];
+                }
+            }
+        };
+        await using var service = NewService(feed);
+        var snapshot = await service.LoadLibraryAsync();
+        Require(snapshot.Complete && snapshot.Error is null && snapshot.Records
+            .Select(row => row.Id).SequenceEqual(Enumerable.Range(0, 600).Select(i => $"fact:{i}")),
+            "An oversized page lost, duplicated, or reordered current rows.");
+        Require(requests.Where(request => request.Offset == 250 && request.Revision == "5")
+            .Select(request => request.Limit).SequenceEqual(new[] { 250, 125, 62, 31 }),
+            "Recovery did not reduce the page at the same offset and revision.");
+        Require(requests.Last().Limit > 31, "The scan did not recover its page size after the oversized range.");
+
+        var single = new Feed(1, 1) { CurrentPageOverflows = (_, _) => true };
+        await using var singleService = NewService(single);
+        var failed = await singleService.LoadLibraryAsync(batchRecordBudget: 3);
+        Require(failed.Error?.Contains("output_overflow") == true && !failed.CanContinue &&
+            !failed.Issues.IsDefault && !failed.HistoricalProjects.IsDefault,
+            "A single oversized row must leave an explicit error that can be rendered.");
     }
 
     private static async Task RevisionDriftAsync()
@@ -189,6 +225,7 @@ public static class ContinuationChecks
         public string Epoch { get; set; } = "epoch";
         public int OffsetDelta { get; set; }
         public Action<CliInvocation>? OnFind { get; set; }
+        public Func<int, int, bool>? CurrentPageOverflows { get; set; }
 
         public Task<CliResult> ExecuteAsync(CliInvocation invocation, CancellationToken cancellation)
         {
@@ -204,11 +241,14 @@ public static class ContinuationChecks
             var rows = catalog ? _catalog : _current;
             var offset = int.TryParse(Value(args, "--offset"), out var parsedOffset) ? parsedOffset : 0;
             var limit = int.Parse(Value(args, "--limit")!);
+            OnFind?.Invoke(invocation);
+            if (!catalog && CurrentPageOverflows?.Invoke(offset, limit) == true)
+                return Task.FromResult(new CliResult(false, null, "output_overflow",
+                    "The CLI response exceeded the stream budget.", 1, "", 0));
             var page = rows.Skip(offset).Take(limit).ToArray();
             var more = offset + page.Length < rows.Length;
             var next = more ? new object[] { new { command = "find",
                 args = Next(args, offset + page.Length + OffsetDelta, Revision) } } : [];
-            OnFind?.Invoke(invocation);
             return Task.FromResult(Success("find", new { records = page, record_errors = Array.Empty<object>(),
                 complete = true }, more, next));
         }
