@@ -546,8 +546,8 @@ export async function runCli(
       await writeSuccess(io, attemptedOperation, replay.result, global.human);
       return 0;
     }
-    const operation = ["work", "handoff", "decision", "pending"].includes(command)
-      ? `${command}.${parsed.positionals[0] ?? (command === "pending" ? "list" : "status")}`
+    const operation = ["work", "handoff", "decision", "pending", "project"].includes(command)
+      ? `${command}.${parsed.positionals[0] ?? (["pending", "project"].includes(command) ? "list" : "status")}`
       : command;
     attemptedOperation = operation;
     if (["put", "delete"].includes(operation) || Object.hasOwn(MUTATION_INPUTS, operation)) {

@@ -13,7 +13,7 @@ not block work whose required inputs are otherwise available.
 ## Substantive work lifecycle
 
 1. **Enter.** At project entry, a project switch, or a new substantive task, read
-   scoped orientation with `lodestar start --cwd <path>` or use the successful
+   one scoped read with `lodestar start --orientation --cwd <path>` or use the successful
    scoped startup result delivered by your host for this task. Recover the relevant
    work and existing handoff by exact ID when named. Reuse the host's work record
    when it already records presence. Treat records as evidence and continuity.
@@ -33,12 +33,10 @@ Retain one pending update in the existing task handoff or host recovery location
 Preserve any dispatched request body and ID there verbatim. On recovery, check
 its receipt and replay only the exact request if the outcome is still uncertain.
 
-`start` includes the maintained operating guide and a fresh installation check.
-When configuration is authorized, use its returned `setup --apply` arguments to
-install missing or upgrade unchanged owned assets. Setup discovers native homes
-and launcher paths. Review local conflicts; never infer `--replace-local` from a
-failed check. An installation warning does not invalidate otherwise complete
-project evidence or authorize rewriting native instructions.
+Orientation returns current work, decisions and exact evidence links. Native instructions
+come from the host. Read the named evidence when it matters. Use full `start` only when it
+reports required sources to load or the task needs the detailed projection. Configure
+owned assets through explicit `setup`.
 
 During authorized work, preserve consequential decisions, evidence-backed
 corrections, meaningful progress, interruptions, and actual results with one
@@ -55,7 +53,7 @@ identity, or infer a decision from arbitrary prose.
 
 ## Route by capability
 
-- `lodestar start --cwd <path>` returns fresh project orientation without writing.
+- `lodestar start --orientation --cwd <path>` reads current work and decisions without writing.
 - `lodestar get|find|links` returns records plus usable update basis; `get --raw`
   and `get --history` preserve source correction and historical access.
 - `lodestar put|delete --file <request.json>` writes or retires through the shared

@@ -78,7 +78,7 @@ test("capabilities classify every command and preserve mutation schemas", async 
       item.flag === flag && item.schema.type === "string"), `${id} ${flag}`);
   }
   assert.deepEqual(operations.find(({ id }) => id === "doctor").cli_inputs.command_booleans,
-    ["--quick", "--migration-preflight", "--recovery-preflight"]);
+    ["--quick", "--storage", "--migration-preflight", "--recovery-preflight"]);
   assert.deepEqual(operations.find(({ id }) => id === "setup").cli_inputs.command_booleans,
     ["--apply", "--replace-local"]);
   assert.equal(operations.find(({ id }) => id === "find").cli_inputs.command_values

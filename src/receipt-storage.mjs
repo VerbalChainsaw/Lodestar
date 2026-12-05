@@ -30,7 +30,7 @@ export function isRetiredReceipt(text,{id=null}={}){
 }
 export function encodeReceiptStorage(text,id){
   if(!receiptId(id))invalid(id);
-  const content=JSON.parse(text),raw=Buffer.from(text),compressed=gzipSync(raw,{level:1});
+  const content=JSON.parse(text),raw=Buffer.from(text),compressed=gzipSync(raw,{level:raw.length >= 256 * 1024 ? 6 : 1});
   const encoded=canonicalStringify(header(content,{format:FORMAT,codec:'gzip',id,raw_bytes:raw.length,raw_sha256:hash(raw),payload:compressed.toString('base64')}));
   return Buffer.byteLength(encoded)<raw.length?encoded:text;
 }

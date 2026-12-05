@@ -8,7 +8,7 @@ import { safeText } from "./decision.mjs";
 const recordTarget = (id) => ({ kind: "record", id });
 const optionalWork = (db, id) => db.prepare("SELECT id FROM records WHERE id=?").get(id)
   ? getRecordById(db, id) : null;
-export function workStatus(db, project, history = false, limit = null, offset = 0) {
+export function workStatus(db, project, history = false, limit = null, offset = 0, { details = true } = {}) {
   const scopes = [...new Set([project.scope, ...(project.historical_scopes ?? [])])];
   const result = normalizedRowsResult(db, "SELECT id FROM records WHERE scope IN ("
     + scopes.map(() => "?").join(",") + ") AND "
@@ -19,9 +19,9 @@ export function workStatus(db, project, history = false, limit = null, offset = 
   return { advisory: true, notice: "Work reports describe observed progress; they confer no project lock or ownership.",
     records: selected, record_errors: result.record_errors, complete: result.record_errors.length === 0,
     more: offset + selected.length < result.records.length,
-    write_basis: writeBasis(db, { projectScope: project.scope, checkout: project.checkout_root,
+    ...(details ? { write_basis: writeBasis(db, { projectScope: project.scope, checkout: project.checkout_root,
       targets: [...selected.filter(({ kind }) => kind === "work").map(({ id }) => recordTarget(id)),
-        ...(project.binding_preconditions ?? []).map(({ target }) => target)] }) };
+        ...(project.binding_preconditions ?? []).map(({ target }) => target)] }) } : {}) };
 }
 export function workMutation(db, project, identity, action, request, options = {}) {
   const input = validateDomainInput(`work.${action}`, request?.input);

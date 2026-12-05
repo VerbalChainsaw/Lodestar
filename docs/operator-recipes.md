@@ -443,3 +443,9 @@ arguments and secrets. Exact request journals, checkpoint previews, raw records
 and support screenshots can contain private information. Keep them local unless
 their particular contents have been reviewed. Never prune an unresolved request
 to make the Pending saves list look clean.
+
+## Capture and resolve a user request
+
+Use the existing pending add request with text containing a bounded summary and request_source containing provider, conversation_id, message_id, and kind (question or task). Keep the original message with the host. Capture is an evidence record under the caller's identity and does not dispatch work. A duplicate source returns the exact existing candidate ID. Project list and start --orientation count unresolved requests separately from ordinary pending candidates.
+
+For a question, keep the complete reviewed answer in a current project knowledge or fact record with data.text, data.complete set to true, and an answers link to the pending ID. For a task, choose the current same-project work record or work event with a verified outcome and evidence. Submit pending resolve with id, evidence_id, and reason, using the current write basis for both IDs plus project binding. The settlement preserves the linked revision and reviewer. An attempted, failed or interrupted report does not close a request.

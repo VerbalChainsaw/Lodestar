@@ -636,12 +636,9 @@ export async function startupContext(input) {
   for (const field of ["session_id", "cwd"]) safe(input[field], field, 32_768);
   // A startup hint is a route, not a full project read or a mutation basis.
   // Never fetch or serialize the ledger, catalog, or instruction bodies here.
-  return "Lodestar startup routing (v2): substantive project work uses the current native project instructions and Lodestar. " +
-    "Read only the relevant current work or handoff with lodestar_work_status / lodestar_handoff_status or the installed Lodestar CLI. " +
-    "On a new project, use lodestar start --cwd <current checkout> --compact for orientation if supported; read exact required records/instructions separately. " +
-    "This message contains no work records or write basis. Recover the current owner and stops, and obtain a current checked write basis before any Lodestar mutation. " +
-    "At a material decision, verified milestone, blocker, handoff, or completion, update the existing record once with the change, proof and next action. " +
-    "Skip chat, routine progress, unchanged state and transcript text. Confirm the write receipt before claiming a checkpoint.";
+  return "Lodestar startup routing (v2): for substantive project work, read start with orientation=true and the current cwd using lodestar_read. " +
+    "This hint contains no work records or write basis. Use the host instructions and exact evidence links. Read a named handoff through its native tool. " +
+    "Continue independent work when optional context is unavailable. Use a checked basis and confirm receipts for material updates.";
 }
 
 // Native local-only lifecycle adapter. The exact project/session binding is opt-in;
