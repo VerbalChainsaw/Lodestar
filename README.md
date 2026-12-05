@@ -342,3 +342,9 @@ argument when source-to-package verification is required.
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Fast project orientation
+
+Use lodestar start --orientation --cwd <checkout> for the first substantive project read. It returns current work, recorded decision values that fit whole, and an exact next action when one checked intent supports it. Record links pin the database revision. Omitted values and incomplete required evidence remain visible as read requirements. Native AGENTS.md and other host instructions retain their normal authority. Full start stays available for full instructions and detailed evidence.
+
+Use lodestar project list for a revision-pinned inventory of registered projects, open work, and unresolved requests. Capture an explicit user-request summary with pending add and its typed request_source identity. A linked answer or a verified work outcome can be recorded with pending resolve. See docs/operator-recipes.md for the exact fields.

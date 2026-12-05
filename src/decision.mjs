@@ -67,7 +67,7 @@ export function renderDecisions(state) {
   }
   return lines.join("\n");
 }
-export function decisionProjection(db, project, key = null, { limit = null, offset = 0 } = {}) {
+export function decisionProjection(db, project, key = null, { limit = null, offset = 0, details = true } = {}) {
   if (key !== null) normalizeDecisionKey(key);
   const scopes = [...new Set([project.scope, ...(project.historical_scopes ?? [])])];
   const streams = scopes.map((origin) => { const result = events(db, origin); return {
@@ -109,12 +109,13 @@ export function decisionProjection(db, project, key = null, { limit = null, offs
   }
   const recordErrors = streams.flatMap((stream) => stream.record_errors);
   const complete = recordErrors.length === 0;
-  return { ...state, projection: renderDecisions(state), more,
+  return { ...state, more,
+    ...(details ? { projection: renderDecisions(state) } : {}),
     ...(limit !== null ? { omitted_items: omitted, offset, limit } : {}),
     record_errors: recordErrors, complete: complete && !more,
-    write_basis: writeBasis(db, { projectScope: project.scope, checkout: project.checkout_root,
+    ...(details ? { write_basis: writeBasis(db, { projectScope: project.scope, checkout: project.checkout_root,
       targets: [...(complete ? targets : []),
-        ...(project.binding_preconditions ?? []).map(({ target }) => target)] }),
+        ...(project.binding_preconditions ?? []).map(({ target }) => target)] }) } : {}),
     next: complete ? [] : ["Correct the named decision records before preparing a decision mutation."] };
 }
 function direction(value) {

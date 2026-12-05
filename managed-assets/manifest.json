@@ -188,7 +188,7 @@
       "source_entrypoint": "skills/lodestar/SKILL.md",
       "source_identity": {
         "algorithm": "sha256",
-        "value": "fbe5aef2067d3793fa38bbeacd4a5346aefee2221e98780741007afa4ca80a46"
+        "value": "976dd31583cb30c4eda741bf5d0b749607937ef12509d4bda1cf643f266a458f"
       },
       "payload_root": "skills/lodestar",
       "files": [
@@ -199,8 +199,8 @@
         },
         {
           "path": "assets/templates/_stub-pattern.AGENTS.md",
-          "bytes": 1684,
-          "sha256": "e2f78dd2aa0f7a82b3df98c3efdfcf403dfab0915ec83986712238038f3790e2"
+          "bytes": 1624,
+          "sha256": "8427696f494344e0fa8ce8bdde613b171f795e22572101e0e79786d1419ed551"
         },
         {
           "path": "assets/templates/AGENTS.template.md",
@@ -254,8 +254,8 @@
         },
         {
           "path": "SKILL.md",
-          "bytes": 8412,
-          "sha256": "f7ab11aebff1a98144d1b837c02a013fad838b055cbbcc49bbfa8b3b9df8e52c"
+          "bytes": 8283,
+          "sha256": "a400c768d17387e143068bd3d98a9d3b133c00e36fa43bd173c7ff38d67b1477"
         }
       ],
       "distribution_owner": "npm:lodestar-agent-context"

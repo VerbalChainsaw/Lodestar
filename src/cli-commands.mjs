@@ -43,7 +43,11 @@ export const MUTATION_INPUTS = Object.freeze({
   "handoff.now": define(["id", "reason"], { id: text, reason: text }),
   "handoff.claim": define(["id"], { id: text }),
   "handoff.disarm": define(["id", "reason"], { id: text, reason: text }),
-  "pending.add": define(["id", "text"], { id: text, text, source: {} }),
+  "pending.add": define(["id", "text"], { id: text, text, source: {},
+    request_source: define(["provider", "conversation_id", "message_id", "kind"], {
+      provider: text, conversation_id: text, message_id: text, kind: { enum: ["question", "task"] },
+    }) }),
+  "pending.resolve": define(["id", "evidence_id", "reason"], { id: text, evidence_id: text, reason: text }),
   "pending.promote": define(["id", "destination"], { id: text, destination: promotionDestinationShape }),
   "pending.drop": define(["id", "reason"], { id: text, reason: text }),
 });
@@ -92,9 +96,9 @@ export const COMMANDS = Object.freeze({
     summary: "Plan or explicitly apply native skill installation with backups and interrupted-install recovery.",
     values: Object.keys(INSTALLATION_OPTIONS),
     booleans: ["--apply", "--replace-local"], positionals: 0 },
-  start: { usage: "lodestar start [--cwd <path>] [--topic <text>] [--compact] [identity options]",
-    summary: "Read fresh relevant project context without changing state. --compact returns bounded references after the same checks and requires a full start for omitted instructions and dependent work.",
-    values: [...identity, "--topic", ...Object.keys(INSTALLATION_OPTIONS)], booleans: ["--compact"], positionals: 0 },
+  start: { usage: "lodestar start [--cwd <path>] [--topic <text>] [--orientation|--compact] [--at-revision <n>] [identity options]",
+    summary: "Read project context without writing. --orientation returns bounded current work, decisions and exact evidence pointers. Full and compact reads remain available.",
+    values: [...identity, "--topic", "--at-revision", ...Object.keys(INSTALLATION_OPTIONS)], booleans: ["--compact", "--orientation"], positionals: 0 },
   init: { usage: "lodestar init [--migrate|--promote-recovery --file <request.json>] [--db <path>]",
     summary: "Explicitly create a current store or apply a preserving conversion.",
     values: ["--file"], booleans: ["--migrate", "--promote-recovery"], positionals: 0 },
@@ -113,9 +117,12 @@ export const COMMANDS = Object.freeze({
     values: ["--limit", "--offset", "--at-revision"], booleans: [], positionals: 1 },
   delete: { usage: "lodestar delete [--file <request.json>]", summary: "Retire a record with a checked revision and preserved history.",
     values: ["--file"], booleans: [], positionals: 0 },
-  doctor: { usage: "lodestar doctor [--quick|--migration-preflight|--recovery-preflight --source <accepted.db>] [--db <recovered.db>]",
+  doctor: { usage: "lodestar doctor [--quick|--storage|--migration-preflight|--recovery-preflight --source <accepted.db>] [--db <recovered.db>]",
     summary: "Inspect full integrity, explicitly check only schema/metadata with --quick (not a healthy verdict), or return a read-only conversion or recovery basis.",
-    values: ["--source"], booleans: ["--quick", "--migration-preflight", "--recovery-preflight"], positionals: 0 },
+    values: ["--source"], booleans: ["--quick", "--storage", "--migration-preflight", "--recovery-preflight"], positionals: 0 },
+  repack: { usage: "lodestar repack <new-directory> [--keep-receipts <n>] [--min-receipt-bytes <n>] [--db <source.db>]",
+    summary: "Create a compact verified candidate and bounded cold receipt segments without replacing the source.",
+    values: ["--keep-receipts", "--min-receipt-bytes"], booleans: [], positionals: 1 },
   export: { usage: "lodestar export [--db <path>]", summary: "Export exact raw rows and metadata as private recovery evidence.", values: [], booleans: [], positionals: 0 },
   work: domain("lodestar work <status|history|check <intent-record-id>|prepare-capture --file <draft.json>|attention [<intent-record-id>]|start|report|done|expire> [--cwd <path>]",
     "Read advisory work, check recorded intent evidence, or record consequential outcomes through the shared contract.",
@@ -124,7 +131,10 @@ export const COMMANDS = Object.freeze({
     "Read continuity or explicitly update/claim a transfer; never creates sessions.", { min: 0, max: 1 }, { paging: true, booleans: ["--session-only"] }),
   decision: domain("lodestar decision <show|status|set|drop|inject> [key] [--file <request.json>]",
     "Read exact decision streams with show (the default); status is a guarded write requiring structured input.", { min: 0, max: 2 }, { paging: true }),
-  pending: domain("lodestar pending <list|add|promote|drop> [--file <request.json>]",
+  project: { usage: "lodestar project list [--limit <n> --offset <n> --at-revision <n>]",
+    summary: "Read registered project status and unresolved user requests at one database revision.",
+    values: ["--limit", "--offset", "--at-revision"], booleans: [], positionals: 1 },
+  pending: domain("lodestar pending <list|add|resolve|promote|drop> [--file <request.json>]",
     "Keep candidates unresolved until an explicit checked promotion.", { min: 0, max: 1 }, { paging: true }),
   recovery: { usage: "lodestar recovery <list|replay <key>> [--interface-config <path>]",
     summary: "Inspect local CLI, Manager and Loader journals or deliberately replay one exact guarded request. Replay returns the original operation envelope; preserve unresolved requests and receipts.",
@@ -148,7 +158,7 @@ export const READ_OPERATIONS = Object.freeze({
   "work.check": ["work", "check"],
   "work.prepare-capture": ["work", "prepare-capture"], "work.attention": ["work", "attention"],
   "handoff.status": ["handoff", "status"], "handoff.history": ["handoff", "history"],
-  "decision.show": ["decision", "show"], "pending.list": ["pending", "list"],
+  "decision.show": ["decision", "show"], "pending.list": ["pending", "list"], "project.list": ["project", "list"],
   "skills.verify": ["skills", "verify"], "agents.status": ["agents", "status"],
   "agents.verify": ["agents", "verify"], "agents.template": ["agents", "template"],
 });
@@ -167,7 +177,7 @@ const bindings = Object.freeze({
   "migration-backup": [positional("destination", 0)],
   "recovery.list": [option("interface_config", "--interface-config")],
   "recovery.replay": [positional("key", 0), option("interface_config", "--interface-config")],
-  start: [cwd, option("topic", "--topic"), flag("compact", "--compact")],
+  start: [cwd, option("topic", "--topic"), flag("orientation", "--orientation"), flag("compact", "--compact"), page[2]],
   get: [positional("id", 0), flag("history", "--history"), flag("raw", "--raw"), page[2]],
   find: [positional("query", 0, false), flag("all", "--all"), option("scope", "--scope"),
     option("kind", "--kind"), flag("history", "--history"), flag("compact", "--compact"),
@@ -184,6 +194,7 @@ const bindings = Object.freeze({
   "handoff.status": [cwd, ...page, flag("session_only", "--session-only")], "handoff.history": [cwd, ...page],
   "decision.show": [cwd, positional("key", 0, false), ...page],
   "pending.list": [cwd, ...domainPage],
+  "project.list": [...page],
   "skills.verify": [option("target", "--target", { type: "string", enum: ["codex", "claude", "hermes", "opencode", "all"] }),
     option("home", "--home")],
   "agents.status": [cwd, option("mode", "--mode", { type: "string", enum: ["stub", "full"] })],
@@ -191,6 +202,7 @@ const bindings = Object.freeze({
   "agents.template": [cwd, option("mode", "--mode", { type: "string", enum: ["stub", "full"] })],
 });
 const constraints = Object.freeze({
+  start: [{ kind: "at_most_one", parameters: ["orientation", "compact"] }],
   get: [{ kind: "at_most_one", parameters: ["history", "raw"] }],
   find: [{ kind: "exactly_one", parameters: ["query", "all"] }],
 });
@@ -267,7 +279,7 @@ function cliInputs(id, argv, inputSchema) {
 }
 // Only effects absent from the read and mutation registries need declarations.
 const specialEffects = Object.freeze({ setup: "external_write", init: "external_write",
-  put: "record_write", delete: "record_write", manager: "interactive", "recovery.replay": "external_write", "migration-backup": "external_write" });
+  put: "record_write", delete: "record_write", manager: "interactive", "recovery.replay": "external_write", "migration-backup": "external_write", repack: "external_write" });
 const projectReads = new Set(["start", "work.status", "work.history", "work.check", "work.prepare-capture", "work.attention", "handoff.status",
   "handoff.history", "decision.show", "pending.list"]);
 const sha256 = { type: "string", pattern: "^[a-f0-9]{64}$" };

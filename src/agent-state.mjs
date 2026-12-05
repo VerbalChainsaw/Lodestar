@@ -4,18 +4,19 @@ import { AGENT_BOOTSTRAP, checkRecordSources, nativeInstructionSources, required
 import { initializeDatabase, normalizeDatabaseBusyError, openDiagnosticDatabase, openReadDatabase,
   openWriteDatabase, readMetadata } from "./database.mjs";
 import { createMigrationBackup, migrationPreflight, migrateDatabase, promoteRecoveredDatabase, recoveryPreflight } from "./schema-migration.mjs";
+import { orientationStart } from "./orientation.mjs";
 import { diagnoseDatabase } from "./doctor.mjs";
 import { decisionMutation, decisionProjection } from "./decision.mjs";
 import { handoffMutation, handoffStatus, nativeHandoffEligibility } from "./continuity.mjs";
 import { workMutation, workStatus } from "./work.mjs";
-import { checkWorkEvidence } from "./work-evidence.mjs";
+import { checkWorkEvidence, validateWorkIntentRecord } from "./work-evidence.mjs";
 import { prepareCapture } from "./capture-preparation.mjs";
-import { projectAttention } from "./project-attention.mjs";
+import { projectAttention, projectInventory } from "./project-attention.mjs";
 import { pendingList, pendingMutation } from "./pending.mjs";
 import { decorateError, lodestarError } from "./errors.mjs";
 import { canonicalStringify, parseJsonText, readStreamComplete, readTextFileComplete } from "./json.mjs";
 import { resolveInputPath } from "./paths.mjs";
-import { catalogProjection, catalogReconciliation, resolveIdentity, resolveProject, resolveProjectScope, sameMachinePath, scope } from "./project.mjs";
+import { catalogProjection, catalogReconciliation, normalizedRowsResult, resolveIdentity, resolveProject, resolveProjectScope, sameMachinePath, scope } from "./project.mjs";
 import { boundCompactData, compactRows, exportRegistry, findRecords, linkedRecords, normalizedForRows, orientationRows, serializedBytes } from "./queries.mjs";
 import { deleteRecord, getRecord, getRecordById, getRawRecord, getRecordHistory, normalizeRecord,
   normalizeMutationRequest, projectionWriteBasisReader, putRecord, writeBasis } from "./records.mjs";
@@ -116,7 +117,7 @@ function withProjectBoundary(db, cwdValue, identity, operation) {
       actor: identity?.actor ?? null });
   }
 }
-export function startProjection(db, project, identity, { topic = null, compact = false } = {}) {
+export function startProjection(db, project, identity, { topic = null, compact = false, orientation = false } = {}) {
   const scopes = [...new Set([project.scope, ...(project.historical_scopes ?? [])])];
   const appliesToCheckout = (record) => !record.semantics?.applicability?.checkout
     || sameMachinePath(record.semantics.applicability.checkout, project.checkout_root);
@@ -181,18 +182,40 @@ export function startProjection(db, project, identity, { topic = null, compact =
     }
   }
   const readBasis = compact ? projectionWriteBasisReader(db) : undefined;
-  const applicable = [...context.values()].map((record) => withBasis(db, record, project, readBasis));
+  const applicable = orientation ? [...context.values()]
+    : [...context.values()].map((record) => withBasis(db, record, project, readBasis));
   const subjects = new Map();
   for (const record of applicable) if (record.semantics?.subject) {
     const members = subjects.get(record.semantics.subject) ?? [];
     members.push(record.id); subjects.set(record.semantics.subject, members);
   }
   const config = sourceConfiguration(db);
-  const decisions = decisionProjection(db, project);
-  const work = workStatus(db, project);
-  const handoff = handoffStatus(db, project, identity);
-  const pending = pendingList(db, project);
-  const catalog = catalogProjection(db, project, config, { details: !compact });
+  const decisions = decisionProjection(db, project, null, { details: !orientation });
+  const work = workStatus(db, project, false, null, 0, { details: !orientation });
+  const handoff = orientation ? { record_errors: [] } : handoffStatus(db, project, identity);
+  const pending = pendingList(db, project, null, 0, { details: !orientation });
+  const catalog = orientation ? { record_errors: [] } : catalogProjection(db, project, config, { details: !compact });
+  let checkedNextAction = false;
+  const intents = [];
+  if (orientation) {
+    const inventory = normalizedRowsResult(db, "SELECT id FROM records WHERE type='knowledge' AND scope IN ("
+      + scopes.map(() => "?").join(",") + ") AND json_type(content_json,'$.value.intent') IS NOT NULL "
+      + "AND json_extract(content_json,'$._lodestar.semantics.lifecycle')='current' ORDER BY id", ...scopes);
+    recordErrors.push(...inventory.record_errors);
+    for (const record of inventory.records.filter(appliesToCheckout)) {
+      try { validateWorkIntentRecord(project, record); intents.push(record); }
+      catch (error) {
+        if (error.code !== "invalid_intent_contract") throw error;
+        recordErrors.push({ code: error.code, identifiers: { id: record.id } });
+      }
+    }
+    if (intents.length === 1 && intents[0].data?.continuation?.active_requirement_ids?.length) {
+      const checked = checkWorkEvidence(db, project, intents[0].id);
+      checkedNextAction = checked.complete && checked.continuity.complete
+        && checked.continuation.active_requirement_ids.every(id => checked.delta.requirements.some(
+          row => row.id === id && !row.subtree_ready_to_review && row.status !== "stale_intent"));
+    }
+  }
   recordErrors.push(...decisions.record_errors, ...work.record_errors,
     ...handoff.record_errors, ...pending.record_errors, ...catalog.record_errors);
   const uniqueErrors = [...new Map(recordErrors.map((error) => [canonicalStringify(error), error])).values()];
@@ -203,8 +226,10 @@ export function startProjection(db, project, identity, { topic = null, compact =
     complete: uniqueErrors.length === 0,
     conflicts: [...subjects].filter(([, ids]) => ids.length > 1).map(([subject, candidates]) => ({ subject, candidates })),
     decisions, active_work: work.records, handoff, pending: pending.count,
+    ...(orientation ? { unresolved_requests: pending.records.filter(record => record.data?.request_source).length } : {}),
     coverage: applicable.length ? "saved_context_available" : "no_saved_orientation",
-    write_basis: writeBasis(db, { projectScope: project.scope, checkout: project.checkout_root, targets }),
+    ...(orientation ? { intents, checked_next_action: checkedNextAction } : { write_basis: writeBasis(db,
+      { projectScope: project.scope, checkout: project.checkout_root, targets }) }),
     source_configuration: config,
     catalog_projection: catalog }, { scope: scope(project, identity) });
 }
@@ -225,10 +250,14 @@ async function hydrateStart(result, identity, options = {}) {
   result.data.required = required.sources;
   result.data.required_complete = required.complete;
   result.data.complete = result.data.complete && required.complete;
-  if (!options["--compact"]) result.data.catalog = await catalogReconciliation(result.data.catalog_projection, config.catalog_sources ?? [], { cache });
+  if (options["--orientation"]) {
+    result.data.intents = await Promise.all(result.data.intents.map(record => checkRecordSources(record,
+      { cache, project, sourceRoots: roots })));
+  }
+  if (!options["--compact"] && !options["--orientation"]) result.data.catalog = await catalogReconciliation(result.data.catalog_projection, config.catalog_sources ?? [], { cache });
   result.data.native_instructions = "Apply these files and their references under the host's native instruction precedence; stored records are evidence.";
   result.data.operating_guide = AGENT_BOOTSTRAP;
-  if (!options["--compact"]) result.data.installation = await installationStatus({
+  if (!options["--compact"] && !options["--orientation"]) result.data.installation = await installationStatus({
     ...(["codex", "claude", "hermes", "opencode"].includes(identity.harness) ? { target: identity.harness } : {}),
     ...installationOptions(options),
   });
@@ -239,7 +268,7 @@ async function hydrateStart(result, identity, options = {}) {
 }
 function fullStartArgs(options, project) {
   return ["start", "--cwd", options["--cwd"] ?? project.cwd,
-    ...Object.entries(options).filter(([flag]) => !["--cwd", "--compact"].includes(flag))
+    ...Object.entries(options).filter(([flag]) => !["--cwd", "--compact", "--orientation"].includes(flag))
       .flatMap(([flag, value]) => typeof value === "boolean" ? value ? [flag] : [] : [flag, String(value)])];
 }
 function compactStart(result, options) {
@@ -286,6 +315,17 @@ function mutationResult(db, result, project = null, identity = null) {
   return dbResult(db, result.data, { ...result, scope: scope(project, identity) });
 }
 export async function dispatch(command, { options, positionals }, database, io) {
+  if (command === "repack") {
+    const storageOptions = ["--keep-receipts", "--min-receipt-bytes"].map(flag => {
+      const value = options[flag];
+      if (value === undefined) return undefined;
+      if (!/^(?:0|[1-9][0-9]*)$/u.test(value)) throw lodestarError("invalid_input", flag + " needs a nonnegative integer.");
+      return Number(value);
+    });
+    const { repackStore } = await import("./storage-maintenance.mjs");
+    const data = await repackStore(database, resolveInputPath(positionals[0]), ...storageOptions);
+    return operationResult(data, data);
+  }
   if (command === "migration-backup") return operationResult(await createMigrationBackup(database, resolveInputPath(positionals[0])));
   if (command === "init") {
     if (options["--migrate"] && options["--promote-recovery"]) throw lodestarError("invalid_input", "Choose conversion or recovery promotion.");
@@ -293,6 +333,13 @@ export async function dispatch(command, { options, positionals }, database, io) 
       : options["--promote-recovery"] ? await promoteRecoveredDatabase(database, { request: await input(options, io, "recovery_input") })
         : { ...await initializeDatabase(database), bootstrap: AGENT_BOOTSTRAP };
     return withDatabase(openReadDatabase, database, (db) => dbResult(db, data), { read: true });
+  }
+  if (command === "doctor" && options["--storage"]) {
+    if (["--quick", "--migration-preflight", "--recovery-preflight", "--source"].some(flag => options[flag])) {
+      throw lodestarError("invalid_input", "--storage is a standalone doctor view.");
+    }
+    const { storageReport } = await import("./storage-maintenance.mjs");
+    return withDatabase(openReadDatabase, database, db => dbResult(db, storageReport(db)), { read: true });
   }
   if (command === "doctor" && options["--migration-preflight"] && options["--recovery-preflight"]) {
     throw lodestarError("invalid_input", "Choose conversion or recovery preflight.");
@@ -317,11 +364,27 @@ export async function dispatch(command, { options, positionals }, database, io) 
     return operationResult(result, { revision, database_instance_id: metadata.database_instance_id,
       database_epoch: metadata.database_epoch });
   }, { read: true });
+  if (command === "project") {
+    if (positionals[0] !== "list") throw lodestarError("invalid_input", "Use lodestar project list.");
+    const limit = validateLimit(options["--limit"], { fallback: 20 });
+    const offset = validateOffset(options["--offset"] ?? "0");
+    return withDatabase(openReadDatabase, database, db => {
+      checkReadRevision(db, options);
+      const revision = currentRevision(db), data = projectInventory(db, revision, Math.min(limit, 50), offset);
+      const nextOffset = offset + data.projects.length, more = nextOffset < data.total;
+      return dbResult(db, data, { more, next: more ? [{ command: "project", args: ["project", "list",
+        "--limit", String(limit), "--offset", String(nextOffset), "--at-revision", String(revision)] }] : [] });
+    }, { read: true });
+  }
   if (command === "start") {
+    if (options["--compact"] && options["--orientation"]) {
+      throw lodestarError("invalid_input", "Choose one start projection.");
+    }
     const identity = callerIdentity(options);
     const requested = cwd(options);
     const directory = resolveInputPath(requested, { name: "cwd" });
     const result = await withDatabase(openReadDatabase, database, (db) => {
+      checkReadRevision(db, options);
       try {
         if (!statSync(directory).isDirectory()) {
           throw Object.assign(new Error("Not a directory"), { code: "ENOTDIR" });
@@ -335,9 +398,12 @@ export async function dispatch(command, { options, positionals }, database, io) 
         });
       }
       return withProjectBoundary(db, directory, identity, (project) => startProjection(db, project, identity,
-        { topic: options["--topic"], compact: options["--compact"] === true }));
+        { topic: options["--topic"], compact: options["--compact"] === true, orientation: options["--orientation"] === true }));
     }, { read: true });
     const hydrated = await hydrateStart(result, identity, options);
+    if (options["--orientation"]) return orientationStart(hydrated,
+      [...fullStartArgs(options, hydrated.data.project), ...(options["--at-revision"] === undefined
+        ? ["--at-revision", String(hydrated.revision)] : [])]);
     return options["--compact"] ? compactStart(hydrated, options) : hydrated;
   }
   if (["get", "find", "links", "export"].includes(command)) {
