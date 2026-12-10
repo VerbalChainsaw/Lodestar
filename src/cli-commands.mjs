@@ -81,7 +81,10 @@ export const HOST_OPTIONS = Object.freeze({
 });
 export const hostOptions = (options) => Object.fromEntries(Object.entries(HOST_OPTIONS)
   .filter(([flag]) => options[flag] !== undefined).map(([flag, field]) => [field, options[flag]]));
-export const INSTALLATION_OPTIONS = Object.freeze({ ...HOST_OPTIONS,
+export const SKILL_OPTIONS = Object.freeze({ ...HOST_OPTIONS, "--skills": "skillNames" });
+export const skillOptions = (options) => Object.fromEntries(Object.entries(SKILL_OPTIONS)
+  .filter(([flag]) => options[flag] !== undefined).map(([flag, field]) => [field, options[flag]]));
+export const INSTALLATION_OPTIONS = Object.freeze({ ...SKILL_OPTIONS,
   "--wsl-shim": "wslShim", "--posix-shim": "posixShim" });
 export const installationOptions = (options) => Object.fromEntries(Object.entries(INSTALLATION_OPTIONS)
   .filter(([flag]) => options[flag] !== undefined).map(([flag, field]) => [field, options[flag]]));
@@ -92,7 +95,7 @@ const domain = (usage, summary, positionals, { limitedReads = true, paging = fal
   values: [...identity, "--file", ...(limitedReads ? ["--limit"] : []), ...(paging ? ["--offset"] : []), "--at-revision"],
   booleans, positionals });
 export const COMMANDS = Object.freeze({
-  setup: { usage: "lodestar setup [--target <codex|claude|hermes|opencode|all>] [--apply] [--replace-local]",
+  setup: { usage: "lodestar setup [--target <codex|claude|hermes|opencode|all>] [--skills <name,...>] [--apply] [--replace-local]",
     summary: "Plan or explicitly apply native skill installation with backups and interrupted-install recovery.",
     values: Object.keys(INSTALLATION_OPTIONS),
     booleans: ["--apply", "--replace-local"], positionals: 0 },
@@ -141,9 +144,9 @@ export const COMMANDS = Object.freeze({
     values: ["--interface-config"], booleans: [], positionals: { min: 1, max: 2 } },
   agents: { usage: "lodestar agents [status|verify|template] [--cwd <path>] [--mode <stub|full>]",
     summary: "Inspect native instruction routing or print its template.", values: ["--cwd", "--mode"], booleans: [], positionals: { min: 0, max: 1 } },
-  skills: { usage: "lodestar skills [verify] [--target <codex|claude|hermes|opencode|all>] [--home <path>]",
+  skills: { usage: "lodestar skills [verify] [--target <codex|claude|hermes|opencode|all>] [--home <path>] [--hermes-home <path>] [--skills <name,...>]",
     summary: "Compare complete maintained/package/installed skill payloads.",
-    values: Object.keys(HOST_OPTIONS), booleans: [], positionals: { min: 0, max: 1 } },
+    values: Object.keys(SKILL_OPTIONS), booleans: [], positionals: { min: 0, max: 1 } },
   manager: { usage: "lodestar manager [--interface-config <path>] [--project <record-id>] [--cwd <path>] [--db <path>]",
     summary: "Open the interactive Lodestar Manager in this terminal.",
     values: ["--interface-config", "--project", "--cwd"], booleans: [], positionals: 0 },
@@ -196,7 +199,7 @@ const bindings = Object.freeze({
   "pending.list": [cwd, ...domainPage],
   "project.list": [...page],
   "skills.verify": [option("target", "--target", { type: "string", enum: ["codex", "claude", "hermes", "opencode", "all"] }),
-    option("home", "--home")],
+    option("home", "--home"), option("hermes_home", "--hermes-home"), option("skills", "--skills")],
   "agents.status": [cwd, option("mode", "--mode", { type: "string", enum: ["stub", "full"] })],
   "agents.verify": [cwd, option("mode", "--mode", { type: "string", enum: ["stub", "full"] })],
   "agents.template": [cwd, option("mode", "--mode", { type: "string", enum: ["stub", "full"] })],
@@ -223,7 +226,10 @@ const globalCliInputs = Object.freeze({
     constraint: "Use one transport alone; its JSON string array contains the complete command arguments." },
 });
 const cliConstraints = Object.freeze({
-  setup: ["--replace-local applies only when --apply is used; review the setup plan before applying."],
+  setup: ["--replace-local applies only when --apply is used; review the setup plan before applying.",
+    "--skills selects distinct comma-separated managed names. Unselected skills are neither replaced nor certified; inspect scope.complete_managed_set and excluded_managed_skills."],
+  "skills.verify": ["--skills selects distinct comma-separated managed names. verified applies only to the reported selection, roots, and scope; it does not certify native model loading.",
+    "Use --hermes-home for an actual configured profile; the default home does not identify the running profile."],
   init: ["--migrate and --promote-recovery are mutually exclusive; plain init creates an explicitly new store.",
     "--file is the JSON request for --migrate or --promote-recovery; stdin is accepted when --file is absent."],
   doctor: ["--quick, --migration-preflight and --recovery-preflight are mutually exclusive.",

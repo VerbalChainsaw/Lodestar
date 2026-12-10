@@ -83,6 +83,19 @@ function selectedTargets(value) {
   return [value];
 }
 
+function selectedSkills(value, skills) {
+  if (value === undefined) return skills;
+  const names = typeof value === "string" ? value.split(",").map((name) => name.trim()) : [];
+  const available = new Set(skills.map(({ name }) => name));
+  if (!names.length || names.some((name) => !name || !available.has(name)) || new Set(names).size !== names.length) {
+    throw lodestarError("invalid_input", "Skills must be a comma-separated list of distinct managed skill names.",
+      { identifiers: { skills: value, available: [...available] },
+        action: "Choose exact names from the package manifest; omit --skills to select the complete managed set." });
+  }
+  const selected = new Set(names);
+  return skills.filter(({ name }) => selected.has(name));
+}
+
 function resolveHermesHome({ override, env, platform, home }) {
   if (override !== undefined) return path.resolve(override);
   if (env.HERMES_HOME?.trim()) return path.resolve(env.HERMES_HOME.trim());
@@ -190,7 +203,7 @@ async function hermesCandidates(root, managed) {
 
 async function verifySkill(target, roots, skill, nested = []) {
   const [root] = roots;
-  const destination = path.join(root, skill.name);
+  let destination = path.join(root, skill.name);
   const copies = [];
   const candidates = [];
   for (const candidate of new Set([...roots.map((entry) => path.join(entry, skill.name)), ...nested])) {
@@ -202,23 +215,29 @@ async function verifySkill(target, roots, skill, nested = []) {
   }
   const physicalCopies = [...new Map(copies.filter(({ action }) => action !== "missing")
     .map((copy) => [copy.physicalPath, copy])).values()];
+  // Hermes discovers categories recursively. Keep the one existing native path
+  // instead of inventing a second, flat copy beside it.
+  if (target === "hermes" && physicalCopies.length === 1) destination = physicalCopies[0].path;
   const divergent = physicalCopies.length > 1 && physicalCopies.some(({ action }) => action !== "verified");
   const ambiguous = target === "hermes" && physicalCopies.length > 1;
-  const action = ambiguous ? "ambiguous" : divergent ? "conflict" : copies[0].action;
+  const action = ambiguous ? "ambiguous" : divergent ? "conflict"
+    : candidates.find((copy) => copy.path === destination).action;
   return { target, skill: skill.name, action, source_id: skill.source_id,
     source_path: skill.root, source_identity: skill.source_identity,
     distribution_owner: skill.distribution_owner, path: destination, copies, candidates,
+    ...(target === "hermes" ? { discoveryRoot: await safeRealpath(root) } : {}),
     warnings: physicalCopies.length > 1 && !divergent && !ambiguous ? ["identical-mirrors"] : [],
     ...(target === "codex" ? { alternatePath: path.join(roots[1], skill.name) } : {}) };
 }
 
 export async function manageSkills(action = "verify", options = {}) {
-  const { target, home = os.homedir(), codexRoot, codexHome, claudeHome, hermesHome, opencodeRoot, xdgConfigHome,
+  const { target, skillNames, home = os.homedir(), codexRoot, codexHome, claudeHome, hermesHome, opencodeRoot, xdgConfigHome,
     // An explicit home describes another installation, not this process's host.
     env = options.home === undefined ? process.env : {}, platform = process.platform } = options;
   assertAction(action);
   try {
     const managed = await payload();
+    const selected = selectedSkills(skillNames, managed.skills);
     const targets = selectedTargets(target);
     const resolvedHome = path.resolve(home);
     const codex = targets.includes("codex")
@@ -239,10 +258,10 @@ export async function manageSkills(action = "verify", options = {}) {
         path.join(resolvedHome, ".claude", "skills"), path.join(resolvedHome, ".agents", "skills")])] : [],
     };
     const results = [];
-    const nestedHermes = resolvedHermesHome ? await hermesCandidates(roots.hermes[0], managed.skills) : new Map();
-    for (const selected of targets) {
-      for (const skill of managed.skills) results.push(await verifySkill(selected, roots[selected], skill,
-        selected === "hermes" ? nestedHermes.get(skill.name) : []));
+    const nestedHermes = resolvedHermesHome ? await hermesCandidates(roots.hermes[0], selected) : new Map();
+    for (const selectedTarget of targets) {
+      for (const skill of selected) results.push(await verifySkill(selectedTarget, roots[selectedTarget], skill,
+        selectedTarget === "hermes" ? nestedHermes.get(skill.name) : []));
     }
     return { action: "verify", contract: managed.contract, readOnly: true, targets,
       codex: codex && { selectedRoot: codex.selected, path: codex.root,
@@ -254,10 +273,13 @@ export async function manageSkills(action = "verify", options = {}) {
         : xdgConfigHome !== undefined ? "override"
           : env.OPENCODE_CONFIG_DIR?.trim() || env.XDG_CONFIG_HOME?.trim() ? "environment" : "default" },
       scope: { kind: "user-skill-files", roots: Object.fromEntries(targets.map((name) => [name, roots[name]])),
+        selected_skills: selected.map(({ name }) => name),
+        excluded_managed_skills: managed.skills.filter((skill) => !selected.includes(skill)).map(({ name }) => name),
+        complete_managed_set: selected.length === managed.skills.length,
         hermesNested: resolvedHermesHome ? "directory and scalar frontmatter names; physical aliases deduplicated; native support/cache/org exclusions" : null,
         excludes: ["project skills", "plugin skills", "additional configured skill paths",
           "host skill permissions and enablement", "model invocation"] },
-      skills: managed.skills.map(({ name, source_id, source_identity, distribution_owner }) =>
+      skills: selected.map(({ name, source_id, source_identity, distribution_owner }) =>
         ({ name, source_id, source_identity, distribution_owner })),
       verified: results.every(({ action: result }) => result === "verified"), results };
   } catch (error) {

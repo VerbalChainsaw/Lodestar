@@ -1,4 +1,4 @@
-import { COMMANDS, capabilityOperations, hostOptions, installationOptions, MUTATION_INPUTS, READ_OPERATIONS } from "./cli-commands.mjs";
+import { COMMANDS, capabilityOperations, skillOptions, installationOptions, MUTATION_INPUTS, READ_OPERATIONS } from "./cli-commands.mjs";
 import { createHash } from "node:crypto";
 import { open } from "node:fs/promises";
 import { Writable } from "node:stream";
@@ -517,7 +517,7 @@ export async function runCli(
     }
     if (command === "skills") {
       const result = operationResult(await manageSkills(parsed.positionals[0] ?? "verify", {
-        ...hostOptions(parsed.options),
+        ...skillOptions(parsed.options),
       }));
       await writeSuccess(io, attemptedOperation, result, global.human);
       return result.data.verified === false ? 4 : 0;

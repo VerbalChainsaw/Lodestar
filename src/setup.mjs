@@ -38,11 +38,42 @@ async function save(file, value) {
   } finally { await rm(temporary, { force: true }); }
 }
 
-function stateFor(target) {
+function stateFor(target, discoveryRoot) {
   // Outside the native skills directory: retained SKILL.md backups must never
-  // become discoverable skills. Keep staging on the destination filesystem.
-  return path.join(path.dirname(path.dirname(target)), ".lodestar-install",
+  // become discoverable skills. A nested Hermes category is not the discovery
+  // boundary. Flat targets keep their existing receipt and recovery paths.
+  if (discoveryRoot !== undefined && (target === discoveryRoot || !inside(discoveryRoot, target))) {
+    throw lodestarError("install_layout_conflict", "Managed target is outside its native discovery root.",
+      { identifiers: { target, root: discoveryRoot } });
+  }
+  return path.join(path.dirname(discoveryRoot ?? path.dirname(target)), ".lodestar-install",
     hash(process.platform === "win32" ? target.toLowerCase() : target));
+}
+
+async function pendingHermesItems(before, skills) {
+  if (!before.hermes) return [];
+  const root = await safeRealpath(before.hermes.path);
+  const stateRoot = path.join(path.dirname(root), ".lodestar-install");
+  const selected = new Set(before.results.filter(({ target }) => target === "hermes").map(({ skill }) => skill));
+  const entries = await readdir(stateRoot, { withFileTypes: true }).catch((error) => {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  });
+  const items = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !/^[0-9a-f]{64}$/u.test(entry.name)) continue;
+    const state = path.join(stateRoot, entry.name);
+    const pending = await optionalJson(path.join(state, "pending.json"));
+    if (!pending || pending.discovery_root !== root || !selected.has(pending.skill)) continue;
+    if (typeof pending.target !== "string" || !path.isAbsolute(pending.target)
+        || pending.target === root || !inside(root, pending.target) || stateFor(pending.target, root) !== state
+        || await safeRealpath(pending.target) !== pending.target) {
+      throw lodestarError("install_recovery_conflict", "Pending nested installation does not match its native root.",
+        { identifiers: { state, root } });
+    }
+    items.push({ target: pending.target, skill: skills.get(pending.skill), state, discoveryRoot: root });
+  }
+  return items;
 }
 
 async function lock(directory) {
@@ -120,6 +151,8 @@ async function recover(item) {
       file.path.split("/").every((part) => part && part !== "." && part !== "..") &&
       Number.isSafeInteger(file.bytes) && file.bytes >= 0 && /^[0-9a-f]{64}$/u.test(file.sha256));
   if (pending.contract !== 5 || pending.target !== item.target || !operation ||
+      (pending.skill !== undefined && pending.skill !== item.skill.name) ||
+      (pending.discovery_root !== undefined && pending.discovery_root !== item.discoveryRoot) ||
       path.dirname(pending.stage) !== item.state || pending.backup !== path.join(item.state, `${operation[1]}.previous`) ||
       typeof pending.version !== "string" || !inventory(pending.files) ||
       !pending.files.some((entry) => entry.path === "SKILL.md") ||
@@ -182,6 +215,7 @@ async function install(item, onProgress) {
   const backup = path.join(item.state, `${id}.previous`);
   const pending = path.join(item.state, "pending.json");
   await save(pending, { contract: 5, version: LODESTAR_VERSION, target: item.target,
+    skill: item.skill.name, ...(item.discoveryRoot ? { discovery_root: item.discoveryRoot } : {}),
     stage, backup, before: item.before, files: item.skill.files });
   await cp(item.skill.root, stage, { recursive: true, force: false, errorOnExist: true });
   if (!await matches(stage, item.skill)) throw lodestarError("install_payload_mismatch", "Staged payload failed byte verification.");
@@ -225,15 +259,32 @@ export async function setup({ apply = false, replaceLocal = false, wslShim, posi
   const skills = new Map(managed.skills.map((skill) => [skill.name, skill]));
   const ambiguities = before.results.filter(({ action }) => action === "ambiguous")
     .map(({ target, skill, path, copies }) => ({ target, skill, path, copies }));
+  // A displaced nested skill has no SKILL.md for the native scanner to find.
+  // Recover only selected, root-bound journals owned by this installer.
+  const pendingItems = await pendingHermesItems(before, skills);
   const unique = new Map();
   for (const result of before.results) {
+    const pending = result.target === "hermes" ? pendingItems.filter(({ skill }) => skill.name === result.skill) : [];
+    const existing = (result.copies ?? []).filter(({ action }) => action !== "missing");
+    const future = new Set([...existing.map(({ physicalPath, path }) => physicalPath ?? path), ...pending.map(({ target }) => target)]);
+    if (result.target === "hermes" && future.size > 1 && result.action !== "ambiguous") {
+      ambiguities.push({ target: result.target, skill: result.skill, path: result.path,
+        copies: [...existing, ...pending.map(({ target }) => ({ path: target, action: "recover" }))] });
+    }
     for (const copy of result.candidates ?? result.copies ?? [{ path: result.path, physicalPath: result.path }]) {
       const target = copy.physicalPath ?? copy.path;
+      const state = stateFor(target, result.discoveryRoot);
+      if (copy.action === "missing" && pending.length && !pending.some((item) => item.target === target)) continue;
       if (copy.action === "missing" && copy.path !== result.path &&
-          !await pathExists(path.join(stateFor(target), "pending.json"))) continue;
+          !await pathExists(path.join(state, "pending.json"))) continue;
       const key = process.platform === "win32" ? target.toLowerCase() : target;
-      if (!unique.has(key)) unique.set(key, { target, skill: skills.get(result.skill), state: stateFor(target) });
+      if (!unique.has(key)) unique.set(key, { target, skill: skills.get(result.skill), state,
+        ...(result.discoveryRoot ? { discoveryRoot: result.discoveryRoot } : {}) });
     }
+  }
+  for (const item of pendingItems) {
+    const key = process.platform === "win32" ? item.target.toLowerCase() : item.target;
+    if (!unique.has(key)) unique.set(key, item);
   }
   const items = [...unique.values()].sort((a, b) => a.target.localeCompare(b.target));
   const launchers = [];
@@ -261,11 +312,13 @@ export async function setup({ apply = false, replaceLocal = false, wslShim, posi
     }
   }
   // Do not stage under any root that a selected host searches recursively.
-  const discoveredRoots = before.results.flatMap((result) => (result.copies ?? [{ path: result.path }])
-    .map((copy) => path.dirname(copy.physicalPath ?? copy.path)));
+  const discoveredRoots = await Promise.all([
+    ...Object.values(before.scope.roots).flat(),
+    ...before.results.flatMap((result) => (result.copies ?? [{ path: result.path }])
+      .map((copy) => path.dirname(copy.physicalPath ?? copy.path))),
+  ].map((root) => safeRealpath(root)));
   for (const item of items) for (const root of discoveredRoots) {
-    const relative = path.relative(root, item.state);
-    if (relative === "" || (!relative.startsWith(`..${path.sep}`) && relative !== ".." && !path.isAbsolute(relative))) {
+    if (inside(root, item.state) || inside(root, await safeRealpath(item.state))) {
       throw lodestarError("install_layout_conflict", "Installation backups would enter a discovered skills directory.",
         { identifiers: { target: item.target, root } });
     }
