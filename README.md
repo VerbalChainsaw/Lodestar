@@ -247,6 +247,14 @@ reports divergent copies. Exact mirrored copies are identified without treating
 them as content conflicts. Custom project/plugin roots, permissions, and actual
 model selection require native host checks; file verification does not certify them.
 
+Use `--skills center-audit,ladder-audit` with `setup` or `skills verify` to select
+only those managed packages after reviewing their sources. Unselected packages,
+including intentional local customizations, remain outside that operation. The
+result names selected and excluded packages and sets `scope.complete_managed_set`
+to false for a partial selection. A passing partial verification certifies only
+that reported selection. Setup still reports any selected host launchers; review
+the complete plan before applying it. See [client deployment](docs/client-deployment.md).
+
 ## Storage and recovery
 
 Current runtime supports schema 5 only. Ordinary reads and writes refuse absent or
