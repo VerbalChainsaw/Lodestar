@@ -78,8 +78,11 @@ requires review and explicit `--replace-local`. Replaced content is retained.
 The installer never rewrites host instructions, credentials, plugins, or settings.
 
 Each physical skill has a lock, installation receipt, and interruption journal
-under `.lodestar-install` beside its skills directory. This keeps backup SKILL.md
-files outside native discovery and stages replacements on the same filesystem.
+under `.lodestar-install` beside its native discovery root. For Hermes, a unique
+existing skill in a category keeps that path; setup does not add a flat duplicate.
+Its state and retained backups remain outside the complete Hermes `skills` root.
+Flat installations retain their existing receipt locations. This keeps backup
+SKILL.md files outside native discovery and stages replacements on the same filesystem.
 Repeat the same setup command after interruption. A complete published payload is
 settled; otherwise the displaced old tree is restored before retry. Changed
 interrupted state is reported for inspection rather than overwritten. An active
@@ -89,6 +92,9 @@ only when their owning local process is no longer present.
 Recovery validates the operation's distinct staging and backup names, complete
 file inventories, and preserved backup bytes before mutation. A malformed journal,
 changed backup, or changed destination is retained and reported as a conflict.
+Nested Hermes recovery also binds the selected skill and exact physical target
+to its native discovery root, even while the displaced target is absent. Genuine
+multiple physical copies remain an ambiguity requiring reconciliation.
 An incomplete or changed staged copy is kept at its unique path outside native
 discovery and reported as `recoveries[].retained_stage`; the verified original can
 still be restored and installation retried. Only a complete matching staged payload

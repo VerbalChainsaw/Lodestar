@@ -21,6 +21,39 @@ The core is one-shot. Do not add a service or create a new database during rollo
 
 Use `setup` without `--apply` before skill deployment. It may include several independently owned skills; never use blanket `--replace-local` merely to make verification green. Preserve custom instructions and record selective merges truthfully. A core upgrade does not refresh a separately cached Codex plugin; use the existing plugin manager without deleting its state or silently changing hook trust.
 
+Select the reviewed package names with `--skills <name,...>` when other managed
+packages have intentional local changes. Names must be distinct exact names from
+the package manifest; an empty, duplicate, or unknown selection fails before
+installation. Omit the option to retain the complete managed set. The same
+selection must be used for planning, applying, and installed verification:
+
+```text
+lodestar setup --target codex --skills center-audit,ladder-audit
+lodestar setup --target codex --skills center-audit,ladder-audit --apply
+lodestar skills verify --target codex --skills center-audit,ladder-audit
+```
+
+If the selected files require reviewed replacement, add `--replace-local` only
+after comparing and preserving their exact current content. It affects only
+selected skills and the launchers included in the plan. Unselected skills receive
+no installation changes or ownership receipts. `scope.selected_skills`,
+`scope.excluded_managed_skills`, and `scope.complete_managed_set` make the partial
+coverage explicit; `verified: true` does not certify excluded packages.
+
+For Hermes, select its actual configured home explicitly. A default filesystem
+path does not identify an active profile. One discovered native copy keeps its
+existing category path. Multiple physical copies remain blocked, even if their
+bytes match. Staging and backups stay outside the full native `skills` root:
+
+```text
+lodestar skills verify --target hermes --hermes-home <actual-profile-home> --skills lodestar
+```
+
+The native generic `skills.verify` declaration exposes `hermes_home` and `skills`
+for the same operation. A separately maintained connector wrapper may require an
+update before it exposes those fields. Check the installed declaration and the
+returned root instead of inferring that another interface forwards them.
+
 `Missing host attestation` is an integration boundary, not a missing database or reason to synthesize identity. Keep ordinary CLI reads separate while the host supplies its supported session metadata. A plugin restart or new trust grant requires the corresponding host authorization; it is not implicit in a successful file copy.
 
 Current/complete health, cold-history uncertainty, and cache generation trust remain separate. Do not run full historical diagnostics repeatedly for rollout, substitute quick checks for full health, restore archives automatically, or claim that local file metadata prevents same-user tampering.
