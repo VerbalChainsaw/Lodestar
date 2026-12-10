@@ -51,12 +51,11 @@ Primary installed roots:
 
 ```text
 <HOME>\.codex\skills\ladder-audit
-C:\Hermes\skills\software-development\ladder-audit
-<HOME>\.config\opencode\skills\ladder-audit
+C:\Hermes-Clean\home\skills\software-development\ladder-audit
 <HOME>\.claude\skills\ladder-audit
 ```
 
-The installer also uses existing Gemini or Cline skill roots when discovered. It does not invent a Kilo skill directory when none is configured.
+The installer also uses existing Cline skill roots when discovered. Permanently retired agent routes are excluded from installation and verification.
 
 ## Typical invocation
 

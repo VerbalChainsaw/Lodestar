@@ -26,7 +26,7 @@
       "source_entrypoint": "skills/center-audit/SKILL.md",
       "source_identity": {
         "algorithm": "sha256",
-        "value": "e376849e3dd4ca44166a8025966d5dc0456b097fb8913847f780f1d719ef9a19"
+        "value": "631866805aa15249f4fd3d79ff6c28dd62c31a84a757af82f09ec0ebcca9a20d"
       },
       "payload_root": "skills/center-audit",
       "files": [
@@ -42,8 +42,8 @@
         },
         {
           "path": "references/compact-mode.md",
-          "bytes": 4651,
-          "sha256": "e87fc050f5b7f747abe88af3cba7ec86ee33efe5a4d9d9d9aabdb5219d98d2b5"
+          "bytes": 5301,
+          "sha256": "d055a8b209ff987ce53e2898fe599cd0cddd74afa7a34f20e92b8ea600df6991"
         },
         {
           "path": "references/evidence-model.md",
@@ -98,7 +98,7 @@
         {
           "path": "references/worked-example-autogoal-bridge-webhook.md",
           "bytes": 10963,
-          "sha256": "17f892e657793ca19b8ca5b2087e3d15ef16682ab1590e0fcbe18eedb8ae6500"
+          "sha256": "b23b96e931f3f92402ef254d1c76a7b3ecd3446dc5b18093a0945ba530ac0b95"
         },
         {
           "path": "SKILL.md",
@@ -132,7 +132,7 @@
       "source_entrypoint": "skills/director-protocol/SKILL.md",
       "source_identity": {
         "algorithm": "sha256",
-        "value": "141bfd2af6c3dcadf943a1851a915332614f499c23f31317ff6e7ddea8839c59"
+        "value": "9f20a9aa67222948bb6cb50a4229ad843cf503ec1dcb2eee425d6e56558226e4"
       },
       "payload_root": "skills/director-protocol",
       "files": [
@@ -143,8 +143,8 @@
         },
         {
           "path": "SKILL.md",
-          "bytes": 9853,
-          "sha256": "15e31ab5173e7bf779ee906d25a96dfe4828906122f7a2c14d37c38d7b074776"
+          "bytes": 955,
+          "sha256": "6e8e06244925baec1535ed9edd425e9335f41f4fd9abe2f4f7e190f22b5f5270"
         }
       ],
       "distribution_owner": "npm:lodestar-agent-context"
@@ -155,14 +155,14 @@
       "source_entrypoint": "skills/ladder-audit/SKILL.md",
       "source_identity": {
         "algorithm": "sha256",
-        "value": "3a71a426ba2a26054a8f947fd5aa7a7ed8b9678e0130843b1869115352e86feb"
+        "value": "f83a97f6a974bee79c4aa2170bca32285deab8742623b52fd51acc33c0dd1e70"
       },
       "payload_root": "skills/ladder-audit",
       "files": [
         {
           "path": "README.md",
-          "bytes": 2816,
-          "sha256": "c63d8091e9eaf4b676404c4ebe5fee4f9ab664d449ec4f4b953614c14df94a9a"
+          "bytes": 2788,
+          "sha256": "650b781ddbfbf0b4b62330167e5fb00bd201e627cf5a17337883156ef4927947"
         },
         {
           "path": "references/output-template.md",
@@ -188,7 +188,7 @@
       "source_entrypoint": "skills/lodestar/SKILL.md",
       "source_identity": {
         "algorithm": "sha256",
-        "value": "976dd31583cb30c4eda741bf5d0b749607937ef12509d4bda1cf643f266a458f"
+        "value": "3549d6ac7ebe7332c48f81122d40db4f1b287de4c1a00b53241fdad8ae69e893"
       },
       "payload_root": "skills/lodestar",
       "files": [
@@ -219,8 +219,8 @@
         },
         {
           "path": "references/bootstrap-and-failures.md",
-          "bytes": 3296,
-          "sha256": "2c229f95dec145a8917b1e0fcbd8b593830872f1ebb8329c3a49b7ec0e18b137"
+          "bytes": 3696,
+          "sha256": "08359522432f948b2f5327c1e8f7d1c33035b8043dc026b8619b2e79a47039fe"
         },
         {
           "path": "references/continuity.md",

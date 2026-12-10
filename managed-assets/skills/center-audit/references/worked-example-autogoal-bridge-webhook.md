@@ -13,7 +13,7 @@ The bridge's `startGoalChain` does not promote the pre-chain state's `metadata.w
 ```
 AUDIT FRAME:
   Mode:             INTERACTIVE
-  Repository root:  <workspace>/opencode-source
+  Repository root:  <workspace>/example-project
   Target revision:  c855887a1 (HEAD, with dirty audit scratchpad)
   Baseline:         984434b34 (the commit that bundled the fix 7322f23d2)
   Workspace state:  DIRTY (parallel WIP scratchpad, no code changes)
