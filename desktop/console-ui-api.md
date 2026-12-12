@@ -3,7 +3,7 @@
 > Historical lane snapshot, 2026-09-28, labeled 2026-10-02. The connected
 > acceptance actions and pending claims below retain the original checkpoint.
 > Current product guidance is in [the documentation index](../docs/README.md);
-> current delivery disposition is in [the release record](../../../outputs/RELEASE-PLAN.md).
+> current delivery disposition is in [versioned release notes](../docs/releases/). The original external release plan is a dated handoff artifact, not part of this checkout.
 > Control descriptions remain references; original lane verification is history.
 
 ## Source direction

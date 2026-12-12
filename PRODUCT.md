@@ -7,7 +7,7 @@ Windows desktop (native WPF); companion terminal interface.
 
 ## Stack
 
-Architecture delegated by the Director: existing .NET 10 / WPF and installed Node/Lodestar. No new dependency installation. Choice and alternatives are recorded in [the retained architecture record](../../outputs/lodestar-project-records/REJECTED-ARCHITECTURES.md).
+Architecture delegated by the Director: existing .NET 10 / WPF and installed Node/Lodestar. No new dependency installation. The supported interface boundary is summarized in the [shared implementation contract](docs/README.md#shared-implementation-contract). The original rejected-architectures record was a separate handoff artifact, not a file shipped with the checkout.
 
 ## Users and purpose
 
@@ -27,7 +27,7 @@ Windows, local data, many development projects, concurrent agent updates. The ex
 
 ## Evidence and limits
 
-Initial discovery recorded 134 catalog project records; counts can change. No universal project status exists. Recorded updates differ from filesystem changes and current worker liveness. Original interaction and performance evidence is in [the retained verification record](../../outputs/lodestar-project-records/VERIFICATION.md), with its original open items in [the retained checkpoint](../../outputs/lodestar-project-records/OPEN-ITEMS.md). Those records describe their dated snapshot. Current product guidance is in [the documentation index](docs/README.md); current delivery disposition is in [the release record](../../outputs/RELEASE-PLAN.md).
+Initial discovery recorded 134 catalog project records; counts can change. No universal project status exists. Recorded updates differ from filesystem changes and current worker liveness. The original verification and open-items files were separate, dated handoff artifacts, not files shipped with the checkout. Use the [documentation index](docs/README.md) and [release notes](docs/releases/) for repository-backed guidance. Check the installed core and adapter separately before making a live delivery or adoption claim.
 
 ## Accessibility
 

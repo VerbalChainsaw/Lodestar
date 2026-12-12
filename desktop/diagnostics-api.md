@@ -3,7 +3,7 @@
 > Historical lane snapshot, 2026-09-28, labeled 2026-10-02. The integration
 > actions and pending claims below retain the original checkpoint. Current
 > product guidance is in [the documentation index](../docs/README.md); current
-> delivery disposition is in [the release record](../../../outputs/RELEASE-PLAN.md).
+> delivery disposition is in [versioned release notes](../docs/releases/). The original external release plan is a dated handoff artifact, not part of this checkout.
 > API descriptions remain references; the appended work checkpoint is history.
 
 Owner: R04 diagnostic slice. Source owner is `desktop/Lodestar.Loader/Services/DiagnosticLog.cs`; checks owner is `desktop/Lodestar.Loader.Tests/DiagnosticChecks.cs`. Root owns all App and UI wiring. Current state: implemented and focused checks passed; App wiring remains with root.
