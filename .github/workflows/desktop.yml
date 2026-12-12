@@ -71,7 +71,7 @@ jobs:
           $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
           $line = "$hash  $([IO.Path]::GetFileName($archive))`n"
           [IO.File]::WriteAllText("$env:RUNNER_TEMP/release/SHA256SUMS.txt", $line, [Text.UTF8Encoding]::new($false))
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lodestar-windows
           path: |
