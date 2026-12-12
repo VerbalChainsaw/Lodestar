@@ -7,7 +7,7 @@ Windows desktop (native WPF); companion terminal interface.
 
 ## Stack
 
-Architecture delegated by the Director: existing .NET 10 / WPF and installed Node/Lodestar. No new dependency installation. The supported interface boundary is summarized in the [shared implementation contract](docs/README.md#shared-implementation-contract). The original rejected-architectures record was a separate handoff artifact, not a file shipped with the checkout.
+Architecture delegated by the Director: existing .NET 10 / WPF and installed Node/Lodestar. No new dependency installation. See the [shared implementation contract](docs/README.md#shared-implementation-contract), [AGENTS.md](AGENTS.md), [the desktop guide](desktop/README.md), and [the schema reference](docs/schema.md).
 
 ## Users and purpose
 
@@ -15,11 +15,11 @@ The Director needs to see what projects exist, when Lodestar recorded updates, t
 
 ## Operating context
 
-Windows, local data, many development projects, concurrent agent updates. The existing Lodestar executable, universal records and guarded writes remain authoritative. Recent DeepSeek updates must be preserved and used as baseline.
+Windows, local data, many development projects, concurrent agent updates. The existing Lodestar executable, universal records and guarded writes remain authoritative. Inspect current source and concurrent work before a change; dated handoffs do not establish the current baseline.
 
 ## Product principles
 
-- Open and close without a service, installer, or cleanup ritual.
+- Open and close without a persistent service or cleanup ritual. Installation and updates use the explicit package installer.
 - Show the origin and meaning of status and time; missing facts remain missing.
 - Guard human corrections against concurrent changes and preserve history.
 - Discover shared capabilities from the core rather than drift between two menus.
@@ -27,7 +27,7 @@ Windows, local data, many development projects, concurrent agent updates. The ex
 
 ## Evidence and limits
 
-Initial discovery recorded 134 catalog project records; counts can change. No universal project status exists. Recorded updates differ from filesystem changes and current worker liveness. The original verification and open-items files were separate, dated handoff artifacts, not files shipped with the checkout. Use the [documentation index](docs/README.md) and [release notes](docs/releases/) for repository-backed guidance. Check the installed core and adapter separately before making a live delivery or adoption claim.
+Query the selected store for current project counts and recorded status. Recorded updates differ from filesystem changes and current worker liveness. Use [the documentation index](docs/README.md), [operator recipes](docs/operator-recipes.md), [current package notes](docs/releases/v3.0.5.md), and [installation guidance](docs/installation.md) for the maintained behavior. Original design and test snapshots remain in Git history; they do not establish current deployment or acceptance.
 
 ## Accessibility
 
@@ -35,4 +35,4 @@ Native keyboard interaction, visible focus, accessible control labels, color plu
 
 ## Operator-console redesign, confirmed 2026-09-28
 
-The Director requests a dense, elegant, feature-rich operator console with sortable/groupable lists, resizable panels, a readable translation of stored records and usable editors. Health covers Lodestar only; do not collect general PC CPU/memory/disk telemetry. Appearance is dark graphite with restrained accents. Preserve native Windows operation, public CLI boundaries, conflict-safe writes and all prior working functions. The Director also authorized all H01-H06 hardening items. Product truth is mirrored to the user-facing outputs/PRODUCT.md at handoff; this source copy is the build/design working record.
+The Director requests a dense, elegant, feature-rich operator console with sortable/groupable lists, resizable panels, a readable translation of stored records and usable editors. Health covers Lodestar only; do not collect general PC CPU/memory/disk telemetry. Appearance is dark graphite with restrained accents. Preserve native Windows operation, public CLI boundaries, conflict-safe writes and all prior working functions. The Director also authorized all H01-H06 hardening items. This source file owns the product direction. Runtime and delivery observations belong in the current task record, with their evidence; do not maintain another product copy in a task output folder.

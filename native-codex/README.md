@@ -44,9 +44,23 @@ the advice; verify that independently from the tool read and resulting work.
 
 ## Runtime selection
 
-The adapter carries the discovered Node executable and package entry through to
-every core invocation. Explicit `LODESTAR_NODE` and `LODESTAR_ENTRY` selections
-remain supported. On Windows, discovery searches installed Node runtimes under
+The adapter carries the selected Node executable and package entry through to
+every core invocation. The active plugin data directory is `PLUGIN_DATA`, or
+`plugins/data/<plugin>-<marketplace>` under the selected Codex home. Its optional
+operator-owned `runtime-binding.json` selects the core independently of the
+adapter version. A binding under another marketplace identity does not apply.
+
+The binding has exactly `schema` (1), absolute local `node` and `entry` paths,
+`version`, and the lowercase SHA-256 `entry_sha256`. Its package name, version,
+entry filename and digest are checked before use. Select the same verified core
+as the installed shell launcher; do not copy an old chat-output path merely
+because it still exists. Without a binding, the fallback below may select a
+different installed package. A process pins its selection once: start a fresh
+MCP process, inspect `lodestar_describe.package_version`, and perform a scoped
+read after a change. Existing running processes keep their prior selection.
+
+Explicit paired `LODESTAR_NODE` and `LODESTAR_ENTRY` selections remain supported
+and must agree with an existing binding. On Windows, discovery searches installed Node runtimes under
 the user's `.local/opt` directory. The Node process used to start Codex hooks may
 be different; it must not silently replace the selected core runtime.
 

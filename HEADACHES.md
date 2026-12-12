@@ -1,6 +1,6 @@
-# Troubleshooting Lodestar 3.0.0
+# Troubleshooting Lodestar
 
-This page covers the current release. Start with the [installation guide](docs/installation.md), then use the matching recovery path below. `lodestar doctor` reports problems; it does not repair the database.
+Use this page with the exact selected package; confirm it with `lodestar --version`. Start with the [installation guide](docs/installation.md), then use the matching recovery path below. `lodestar doctor` reports problems; it does not repair the database.
 
 ## `lodestar` is missing or reports the wrong version
 
@@ -9,19 +9,17 @@ For local candidate evaluation, use the verified tarball procedure in the
 exact package. Owned Windows applications upgrade through `Install.cmd`; portable
 bundles use `Update.cmd` from a separate verified extraction.
 
-After the verified release is published, install the public package, open a new
-shell, and confirm the executable:
-
-```text
-npm install --global lodestar-agent-context@3.0.0
-lodestar --version
-```
+Select the verified candidate or published release described by the installation
+guide. Keep the shell launcher and any native plugin runtime binding on that same
+package. Open a new shell or MCP process after changing a binding, then run
+`lodestar --version` and inspect native `lodestar_describe` for the selected
+`package_version`. A wrapper version identifies the adapter, separately from its core.
 
 If a Git Bash or WSL launcher still points to an older Node or package location, rerun the selected `lodestar setup` plan and apply it. See [Windows and WSL installation](docs/installation.md#windows-and-wsl).
 
 ## No database exists
 
-Run `lodestar init` only to create a new schema-5 store. Do not initialize over an existing store. A schema-4 store requires the inspected conversion and verified backup described in [schema conversion and recovery](docs/schema.md#lifecycle-conversion-and-recovery).
+Run `lodestar init` only to create a new schema-6 store. Existing schema-5 stores remain supported without automatic conversion. Do not initialize over an existing store. A schema-4 store requires the inspected conversion and verified backup described in [schema conversion and recovery](docs/schema.md#lifecycle-conversion-and-recovery).
 
 ## Setup reports local content or a conflict
 
