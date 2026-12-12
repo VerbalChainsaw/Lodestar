@@ -59,10 +59,11 @@ continuation while naming omitted content and the full reads still needed.
 See [operator recipes](docs/operator-recipes.md) for these journeys and
 [intent and evidence](docs/intent-evidence.md) for interpreting recorded outcomes.
 
-The core remains a one-shot CLI with contract 5 and schema 5. Existing schema-5
-stores need no conversion; schema 4 requires an explicit verified upgrade. Product
-version alone does not establish a store's schema. See the
-[3.0 release notes](docs/releases/v3.0.0.md) and
+The core remains a one-shot CLI using contract 5. New stores use schema 6;
+existing schema-5 stores remain readable and writable without conversion.
+A schema-4 store requires an explicit verified conversion to schema 5. Product
+version alone does not identify the selected store: check `data.schema_version`
+with `lodestar doctor --quick`. See the [schema reference](docs/schema.md) and
 [Windows setup instructions](docs/installation.md#windows-loader-and-manager-per-user-installation).
 
 ## One local authority
@@ -120,8 +121,9 @@ use one host. Independently edited skill files are reported for review; they are
 not silently overwritten. Start fresh host sessions after installing updated skills.
 
 **Upgrading an existing registry:** follow [storage and recovery](#storage-and-recovery)
-before converting an older store. The current runtime uses schema 5. Schema-4
-conversion is explicit and requires inspected preservation evidence and a backup.
+before converting an older store. Do not request a migration just to upgrade the
+application against an existing schema-5 or schema-6 store. Schema-4 conversion
+is explicit and requires inspected preservation evidence and a backup.
 
 Native skill targets are Codex, Claude Code, OpenCode, and Hermes. Other agents and
 scripts can use the CLI. The optional Codex plugin exposes structured MCP tools.
@@ -257,12 +259,19 @@ the complete plan before applying it. See [client deployment](docs/client-deploy
 
 ## Storage and recovery
 
-Current runtime supports schema 5 only. Ordinary reads and writes refuse absent or
-older stores without creating or converting them. The lifecycle owner can preflight,
-back up, and explicitly convert the inspected schema-4 store. After current-contract
-writes, recovery proceeds forward. Promoting a fully accounted recovered schema-5
-image retains its database instance ID and allocates a new epoch so every old basis
-fails before replay or mutation.
+The current runtime uses schema 6 for new stores and supports normal reads and
+writes on schema 5 and 6. Ordinary operations do not create or migrate a store.
+The lifecycle owner can preflight, back up, and explicitly convert an inspected
+schema-4 store to schema 5. `init --migrate` does not upgrade schema 5 to 6.
+Schema-5-only binaries refuse schema 6; check compatibility before reverting a
+runtime. After current-contract writes, recovery proceeds forward. Promoting a
+fully accounted recovered schema-5 image retains its database instance ID and
+allocates a new epoch so every old basis fails before replay or mutation.
+
+`doctor --quick` reports schema and metadata without certifying full health.
+Full `doctor` validates the selected store and reports incomplete history when
+required cold receipt data is offline. It does not restore archives. See
+[lean storage and archive handling](docs/lean-storage.md).
 
 For an existing schema-4 store, pause every writer and use a distinct backup path:
 
