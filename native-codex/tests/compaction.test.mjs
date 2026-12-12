@@ -101,7 +101,6 @@ test('exact resume reads the bound intent without advancing revision; failures k
   assert.match(card, /work\.check/);
   assert.doesNotMatch(resumeWork(f, { session_id: 'wrong-session' }).hookSpecificOutput.additionalContext,
     /Read the saved reason/);
-  assert.doesNotMatch(resumeWork(f, { source: 'startup' }).hookSpecificOutput.additionalContext, /Read the saved reason/);
   const file = path.join(f.root, '.omx/lodestar-compaction.json');
   await writeFile(file, JSON.stringify({ ...f.binding, database: path.join(f.root, 'absent.db') }));
   const unavailable = resumeWork(f);
@@ -111,6 +110,36 @@ test('exact resume reads the bound intent without advancing revision; failures k
   assert.equal(unavailable.hookSpecificOutput, undefined);
   await writeFile(file, '{malformed');
   assert.match(resumeWork(f).systemMessage, /could not use the checkout's continuity binding/);
+  assert.equal((await start(f)).revision, before);
+});
+
+test('a bound startup delivers the exact current work without a new write; non-bound or offline work continues', async (t) => {
+  const f = await fixture(t);
+  const before = (await start(f)).revision;
+  const recovered = resumeWork(f, { source: 'startup' });
+  assert.equal(recovered.continue, true);
+  const card = recovered.hookSpecificOutput.additionalContext;
+  assert.match(card, /loaded the explicitly bound work/);
+  assert.match(card, /Read the saved reason; verify the real boundary before finishing/);
+  assert.match(card, /work\.check/);
+
+  const noCore = () => assert.fail('an unbound startup must not resolve the core');
+  const localStartup = (extra = {}) => handleHook({
+    ...f.host, hook_event_name: 'SessionStart', source: 'startup', ...extra,
+  }, f.data, { ...f.options, resolveRuntime: noCore });
+  const wrongSession = await localStartup({ session_id: 'wrong-session' });
+  assert.equal(wrongSession.continue, true);
+  assert.match(wrongSession.hookSpecificOutput.additionalContext, /^Lodestar startup routing/);
+
+  const file = path.join(f.root, '.omx/lodestar-compaction.json');
+  await unlink(file);
+  assert.match((await localStartup()).hookSpecificOutput.additionalContext, /^Lodestar startup routing/);
+  await writeFile(file, JSON.stringify({ ...f.binding, database: path.join(f.root, 'absent.db') }));
+  const unavailable = resumeWork(f, { source: 'startup' });
+  assert.equal(unavailable.continue, true);
+  assert.match(unavailable.systemMessage, /Lodestar startup could not read the exact work record/);
+  assert.match(unavailable.systemMessage, /knowledge:synthetic-current-intent/);
+  assert.equal(unavailable.hookSpecificOutput, undefined);
   assert.equal((await start(f)).revision, before);
 });
 

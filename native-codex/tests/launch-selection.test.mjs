@@ -159,6 +159,10 @@ test('one host binding chooses the exact runtime in hook, MCP and direct CLI fix
   }));
   await writeFile(path.join(fixture, 'lodestar-runtime.mjs'), `export async function runInstalledLodestar(args, {env}) {
     if (args[0] === 'start') throw new Error('selected hook runtime: ' + env.LODESTAR_ENTRY);
+    if (JSON.stringify(args) === JSON.stringify(['work', 'check', '--cwd', env.HOME, '--', 'fixture-intent'])) {
+      return { more: false, revision: 7, data: { complete: true, intent_record_id: 'fixture-intent',
+        plan: { brief: 'selected startup runtime: ' + env.LODESTAR_ENTRY } } };
+    }
     throw new Error('Unexpected fixture command');
   }`);
   await writeFile(path.join(fixture, 'lodestar-mcp.mjs'), `export const NATIVE_TOOLS = [{name:'lodestar_describe'}];
@@ -176,7 +180,8 @@ test('one host binding chooses the exact runtime in hook, MCP and direct CLI fix
   const mcp = fileURLToPath(new URL('../scripts/lodestar-mcp.mjs', import.meta.url));
   const startup = run(hook, JSON.stringify({ hook_event_name: 'SessionStart', source: 'startup',
     session_id: 'fixture', cwd: root }));
-  assert.match(startup.hookSpecificOutput.additionalContext, /Lodestar startup routing/);
+  assert.equal(startup.continue, true);
+  assert.ok(startup.hookSpecificOutput.additionalContext.includes(JSON.stringify('selected startup runtime: ' + cli)));
   const checkpoint = run(hook, JSON.stringify({ hook_event_name: 'PreCompact',
     session_id: 'fixture', turn_id: 'fixture-turn', cwd: root }));
   assert.equal(checkpoint.continue, false);

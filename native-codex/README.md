@@ -12,8 +12,8 @@ native continuity capabilities. Enable one Lodestar plugin for this host. The
 native adapter exposes both host-attested work/handoff tools and the selected
 core's checked describe, read, and mutate tools through the same server.
 
-Normal startup (and compaction with no matching binding) never reads the core
-database. For substantive project work, follow the current project instructions
+Startup without a matching explicit work binding (and unbound compaction)
+never reads the core database. For substantive project work, follow the current project instructions
 and use one scoped orientation or an exact work/handoff read as relevant. A
 startup hint alone does not establish verified use or a write basis.
 
@@ -21,7 +21,7 @@ startup hint alone does not establish verified use or a write basis.
 
 | Hook | Use it for | Routine cost |
 | --- | --- | --- |
-| SessionStart | Give one short routing hint. On resume with an explicit matching checkout/session binding, surface that exact current work record and its stored next action. After compact, recover the exact bound work, not a transcript. | No project database read on ordinary startup or unbound resume. Exact resume is read-only and fails open with a retry pointer. |
+| SessionStart | Give one short routing hint when unbound. On startup or resume with an explicit matching checkout/session binding, surface that exact current work record and its stored next action. After compact, recover the exact bound work, not a transcript. | No project database read when unbound. An exact bound read is read-only and fails open with a retry pointer. |
 | UserPromptSubmit | Keep exact handoff command authorization; recover a pending compact checkpoint once if the compact-start event did not deliver it. | No routine project database call or raw message capture. |
 | PreToolUse | Bind the existing continuity tool call to its real session, turn, checkout and arguments. | Only matches named Lodestar tools; no project database mutation. |
 | PreCompact | Save one checked checkpoint for a changed semantic work projection, only with an exact opt-in binding. | No database call when unbound; no new receipt when unchanged. |
@@ -104,20 +104,20 @@ does not bundle a core, a database, credentials or plugin data.
 Restart Codex after an upgrade to load the new MCP server process. Hook scripts
 and the selected core are also checked directly during installation validation.
 
-Resume and compaction continuity require an explicit existing
+Automatic bound startup, resume and compaction continuity require an explicit existing
 `.omx/lodestar-compaction.json` in the checkout. Set version `1`, the exact
 absolute `project_root`, the real Codex `session_id`, and an existing checked
 `intent_record_id`. If you use a disposable database, its optional absolute
 `database` must be inside that checkout. Installing the adapter does not create
 or activate a binding. Do not guess the session or choose an unrelated intent.
 
-On a normal resume, the hook performs one read of that exact intent, with a
+On startup or resume with a matching binding, the hook performs one read of that exact intent, with a
 five-second core-call budget. It supplies the stored objective and next action,
 not new permissions or proof. If the binding or store is unavailable, the turn
 continues and tells the operator what to check. If the complete card will not
 fit the hook delivery budget, it gives the complete-read pointer instead of
-silently trimming the card. There is no receipt write; ordinary starts and
-wrong-session resumes do not read the core.
+silently trimming the card. There is no receipt write; unbound starts and
+wrong-session events do not read the core.
 
 Codex may require the owner to review changed hooks in Settings → Hooks
 (or `/hooks` in the CLI). The tests below run the real hook executable and

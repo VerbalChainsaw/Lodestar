@@ -37,7 +37,7 @@ export async function handleHook(input, dataDir, options = {}) {
     } catch (error) { return { continue: false, stopReason: "lodestar_compact_recovery_failed",
       systemMessage: `Lodestar compact recovery failed: ${error.message}` }; }
   }
-  if (input.hook_event_name === "SessionStart" && input.source === "resume") {
+  if (input.hook_event_name === "SessionStart" && ["startup", "resume"].includes(input.source)) {
     const recovered = await recoverWorkOnResume(input, options);
     if (recovered) return { continue: true, ...(recovered.problem ? { systemMessage: recovered.problem } : {
       hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: recovered.context },
