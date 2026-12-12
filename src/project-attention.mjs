@@ -40,7 +40,7 @@ export function projectInventory(db, revision, limit, offset) {
       ...(typeof cwd === "string" ? { orientation_args: ["start", "--orientation", "--cwd", cwd, ...pinned] } : {}) };
   });
   return { projects, total: canonical.length, complete: !registry.record_errors.length,
-    record_errors: registry.record_errors.slice(0, 20), omitted_errors: Math.max(0, registry.record_errors.length - 20) };
+    record_errors: registry.record_errors, omitted_errors: 0 };
 }
 
 // All callers admit this projection inside one read transaction. Recovery is a

@@ -370,7 +370,7 @@ export async function dispatch(command, { options, positionals }, database, io) 
     const offset = validateOffset(options["--offset"] ?? "0");
     return withDatabase(openReadDatabase, database, db => {
       checkReadRevision(db, options);
-      const revision = currentRevision(db), data = projectInventory(db, revision, Math.min(limit, 50), offset);
+      const revision = currentRevision(db), data = projectInventory(db, revision, limit, offset);
       const nextOffset = offset + data.projects.length, more = nextOffset < data.total;
       return dbResult(db, data, { more, next: more ? [{ command: "project", args: ["project", "list",
         "--limit", String(limit), "--offset", String(nextOffset), "--at-revision", String(revision)] }] : [] });

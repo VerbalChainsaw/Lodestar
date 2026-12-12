@@ -52,6 +52,14 @@ concrete scope decision before expanding Lodestar.
 The accepted runtime has no service/client/discovery/serve/bootstrap-server
 surface. Preserve the one-shot boundary unless concrete evidence invalidates it.
 
+## Read only what the task needs
+
+Use the existing orientation once. For a project inventory, choose the page size
+with `project list --limit N`. Follow the returned revision-pinned continuation
+until the requested scope is covered. An attention summary with omitted items
+is a preview. Use its supplied read arguments for the affected section only.
+An optional context outage does not require registration or a new store.
+
 ## Repository verification invariants
 
 Managed skill payloads are byte-verified: the exact bytes under
