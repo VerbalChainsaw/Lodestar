@@ -1,6 +1,6 @@
 {
   "name": "lodestar",
-  "version": "1.4.11",
+  "version": "1.4.12",
   "description": "Lodestar startup, knowledge, work, continuity, and decisions integration",
   "author": {
     "name": "VerbalChainsaw"
@@ -9,7 +9,7 @@
   "interface": {
     "displayName": "Lodestar",
     "shortDescription": "One suite for context, work, continuity, and decisions.",
-    "longDescription": "Routes agents to targeted Lodestar reads at startup without injecting project records. Preserves the installed contract-5 work and continuity operations.",
+    "longDescription": "Shows a routing hint at startup. An explicit matching checkout and session binding restores the current work and next action on startup or resume. Preserves the installed contract-5 work and continuity operations.",
     "developerName": "VerbalChainsaw",
     "category": "Productivity",
     "capabilities": [

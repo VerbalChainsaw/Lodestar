@@ -4,7 +4,7 @@ This checkout targets **Lodestar 3.0.5**. Use the release assets and matching
 SHA-256 inventory when available, or build and verify the candidate locally.
 The versioned files are `lodestar-agent-context-3.0.5.tgz`,
 `Lodestar-3.0.5-win-x64.zip`, and the separate native Codex adapter
-`lodestar-native-codex-1.4.10.tgz`. If this version has not been published to npm or GitHub, use only the verified local candidate artifacts.
+`lodestar-native-codex-1.4.12.tgz`. If this version has not been published to npm or GitHub, use only the verified local candidate artifacts.
 
 For **Loader or Manager on Windows**, install Node.js 24.15.0 or newer, the .NET 10
 Desktop Runtime (x64), and PowerShell 7. Verify and extract the whole Windows ZIP,
@@ -371,19 +371,21 @@ still depends on the task and host configuration.
 ## Native Codex adapter
 
 The separate `native-codex/` plugin supplies capabilities beyond the generic MCP
-plugin. Native adapter **1.4.10** is the candidate paired with core **3.0.5**.
+plugin. Native adapter **1.4.12** is the candidate paired with core **3.0.5**.
 The adapter source, generated skill, tests and packaging live in this repository;
 the core npm tarball remains a separate installation. The
 [adapter guide](../native-codex/README.md) owns its runtime and test details.
 
 Its declared hooks have these effects:
 
-- `SessionStart` supplies current Lodestar context to the host.
+- `SessionStart` shows a routing hint on unbound startup or resume. An explicit
+  matching checkout and session binding restores the current work and next action
+  through a single read. A failed read leaves the turn usable.
 - `UserPromptSubmit` records the current prompt's authorization for the native
   work and handoff tools. `PreToolUse` checks those tool calls and can deny a call
   that lacks matching host authorization; it is not a general project audit gate.
-- `Stop` captures the assistant's final message as pending context, subject to the
-  adapter's bounds and redaction. Pending capture is not verified project truth.
+- `Stop` captures only explicitly marked notes for review, subject to the
+  adapter's bounds and redaction.
 - `PreCompact` checkpoints and subsequent startup restores bounded context only
   for an explicitly activated project/session compaction binding.
 

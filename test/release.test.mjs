@@ -54,6 +54,17 @@ test("the installed entry point keeps both streams machine-readable", () => {
   assert.equal(envelope.error.code, "database_not_found");
 });
 
+test("current native adapter guides identify the manifest version and archive", async () => {
+  const read = (name) => readFile(path.join(ROOT, name), "utf8");
+  const { version } = JSON.parse(await read("native-codex/.codex-plugin/plugin.json"));
+  for (const file of ["README.md", "docs/installation.md", "docs/publishing.md"]) {
+    assert.ok((await read(file)).includes(`**${version}**`), `${file} must identify native adapter ${version}`);
+  }
+  assert.ok((await read("docs/installation.md")).includes(`lodestar-native-codex-${version}.tgz`));
+  const core = JSON.parse(await read("package.json"));
+  assert.ok((await read(`docs/releases/v${core.version}.md`)).includes(`adapter ${version}`));
+});
+
 test("release metadata and publication workflow agree on the package version", async () => {
   const packageJson = JSON.parse(
     await readFile(path.join(ROOT, "package.json"), "utf8"),

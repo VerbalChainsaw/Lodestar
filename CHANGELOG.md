@@ -1,5 +1,13 @@
 # Changelog
 
+## Native Codex adapter 1.4.12 - 2026-12-12
+
+- Correct the adapter description and installation guidance. The executable payload matches 1.4.11.
+
+## Native Codex adapter 1.4.11 - 2026-12-12
+
+- Recover explicitly bound work on startup as well as resume. Unbound startup does not read the project database.
+
 ## 3.0.5 - 2026-11-27
 
 - Publish Manager recovery entries only after both journal files are written. Interrupted preparation remains inspectable, not replayable.
