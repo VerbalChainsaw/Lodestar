@@ -1,4 +1,5 @@
-import { globSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, globSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import path from "node:path";
 import { finished } from "node:stream/promises";
@@ -55,6 +56,16 @@ export async function runOwnedTests({ files, deadlineMs = 300000 } = {}) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  // The Windows test launcher is optional. Keep the library and existing
+  // file deadlines unchanged, and never wait on a second slot when nested.
+  const launcher = process.platform === "win32" && process.env.USERPROFILE &&
+    path.join(process.env.USERPROFILE, ".local", "bin", "gigaflex-run.exe");
+  if (launcher && path.isAbsolute(launcher) && !process.env.GIGAFLEX_MANAGED_WORK && existsSync(launcher)) {
+    const args = ["test", "--", process.execPath, ...process.execArgv, ...process.argv.slice(1)];
+    const child = spawnSync(launcher, args, { stdio: "inherit", windowsHide: true });
+    if (child.error) console.error("Could not start the test launcher", child.error);
+    process.exit(child.status ?? 125);
+  }
   try { process.exitCode = await runOwnedTests(); }
   catch (error) { console.error(error); process.exitCode = 1; }
 }
