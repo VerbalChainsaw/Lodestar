@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, open, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, open, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -35,6 +35,29 @@ test("installer initializes only explicitly and current store validation preserv
   assert.equal((await prepareInstallDatabase(f)).healthy, true);
   assert.deepEqual(await readFile(f.database), bytes);
 });
+test("installer diagnostic keeps its snapshot when another connection commits", async (t) => {
+  const f = await fixture(t);
+  const initial = await prepareInstallDatabase({ ...f, initialize: true });
+  const writer = openConnection(f.database, { configureWrite: false });
+  try {
+    assert.equal(writer.prepare("PRAGMA journal_mode = WAL").get().journal_mode, "wal");
+    const original = DatabaseSync.prototype.prepare;
+    let interleaved = false;
+    const probe = t.mock.method(DatabaseSync.prototype, "prepare", function (sql) {
+      if (!interleaved && sql === "PRAGMA integrity_check") {
+        interleaved = true;
+        admittedTransaction(writer, () => writer.prepare("UPDATE metadata SET value = ? WHERE key = 'database_revision'")
+          .run(String(initial.database_revision + 1)));
+      }
+      return original.call(this, sql);
+    });
+    const snapshot = await prepareInstallDatabase(f);
+    probe.mock.restore();
+    assert.equal(interleaved, true);
+    assert.equal(snapshot.database_revision, initial.database_revision);
+    assert.equal((await prepareInstallDatabase(f)).database_revision, initial.database_revision + 1);
+  } finally { writer.close(); }
+});
 test("only a validated existing-store upgrade can leave cold history offline", async (t) => {
   const f = await fixture(t);
   await assert.rejects(prepareInstallDatabase({ ...f, allowOfflineHistory: true }), { code: "database_not_found" });
@@ -67,6 +90,22 @@ test("only a validated existing-store upgrade can leave cold history offline", a
     await assert.rejects(prepareInstallDatabase({ ...f, allowOfflineHistory: true }), { code: "record_content_invalid" });
     assert.deepEqual(await readFile(f.database), before);
   }
+  await writeFile(manifest, JSON.stringify({ format: "isolated-lean-candidate-v1",
+    archive_sha256: "b".repeat(64), snapshot_sha256: "c".repeat(64),
+    snapshot_bytes: 1, snapshot_metadata: {} }));
+  const cacheDirectory = path.join(f.root, "archive-cache");
+  await mkdir(cacheDirectory);
+  const receipt = path.join(cacheDirectory, "restored.db.receipt.json");
+  await writeFile(receipt, JSON.stringify({
+    state: "verified_restore", archive_sha256: "b".repeat(64), sha256: "d".repeat(64),
+  }));
+  await assert.rejects(prepareInstallDatabase({ ...f, allowOfflineHistory: true }), { code: "record_content_invalid" });
+  await writeFile(receipt, JSON.stringify({
+    state: "verified_restore", archive_sha256: "b".repeat(64), sha256: "c".repeat(64),
+  }));
+  assert.deepEqual((await prepareInstallDatabase({ ...f, allowOfflineHistory: true })).history_validation,
+    { state: "offline", unavailable_receipts: 1 });
+  assert.deepEqual(await readFile(f.database), before);
   await rm(manifest);
   insert("invalid:current", "note", '{"state":"known","value":{}}');
   const mixed = await readFile(f.database);

@@ -5,12 +5,29 @@ import path from "node:path";
 import { decodeUtf8 } from "./json.mjs";
 import { lodestarError } from "./errors.mjs";
 import { resolveInputPath, resolveSourceLocator } from "./paths.mjs";
+import { CONTRACT_VERSION } from "./schema.mjs";
 
 // Packaged bootstrap is usage guidance. Required instructions come from their
 // configured/native files, never a bundled private operating contract.
-export const AGENT_BOOTSTRAP = Object.freeze(JSON.parse(readFileSync(
-  new URL("../managed-assets/bootstrap.json", import.meta.url), "utf8")));
-export const BOOTSTRAP_TEXT = AGENT_BOOTSTRAP.text;
+export function readAgentBootstrap() {
+  try {
+    const bytes = readFileSync(new URL("../managed-assets/bootstrap.json", import.meta.url));
+    const bootstrap = JSON.parse(decodeUtf8(bytes, { resource: "agent_bootstrap" }));
+    if (bootstrap?.version !== CONTRACT_VERSION ||
+        typeof bootstrap.text !== "string" || !bootstrap.text.trim() ||
+        !Array.isArray(bootstrap.instructions) ||
+        !bootstrap.instructions.every((instruction) => typeof instruction === "string")) {
+      throw new Error("Unsupported bootstrap metadata");
+    }
+    return Object.freeze(bootstrap);
+  } catch (cause) {
+    throw lodestarError("installation_integrity", "The bundled Lodestar bootstrap metadata is missing or invalid.", {
+      identifiers: { asset: "managed-assets/bootstrap.json" },
+      action: "Restore the bootstrap metadata from the matching Lodestar package. The database is separate.",
+      cause,
+    });
+  }
+}
 
 function observedSource(resolved, bytes, before, after, current, finalPath) {
   const fingerprint = createHash("sha256").update(bytes).digest("hex");

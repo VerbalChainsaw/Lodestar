@@ -4,12 +4,14 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { BOOTSTRAP_TEXT } from "../src/bootstrap.mjs";
+import { readAgentBootstrap } from "../src/bootstrap.mjs";
 import {
   manageAgents,
   REPOSITORY_AGENTS_MARKER,
   repositoryAgentsText,
 } from "../src/agents.mjs";
+
+const BOOTSTRAP_TEXT = readAgentBootstrap().text;
 
 async function fixture(t) {
   const directory = await mkdtemp(path.join(os.tmpdir(), "lodestar-agents-readonly-"));

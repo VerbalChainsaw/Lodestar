@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { BOOTSTRAP_TEXT } from "./bootstrap.mjs";
+import { readAgentBootstrap } from "./bootstrap.mjs";
 import { lodestarError, wrapError } from "./errors.mjs";
 import { translateWindowsDialectPath } from "./paths.mjs";
 import { pathExists } from "./windows-install.mjs";
@@ -15,7 +15,7 @@ const FULL_TEMPLATE = fileURLToPath(new URL(
   import.meta.url,
 ));
 
-export const repositoryAgentsText = () => `${REPOSITORY_AGENTS_MARKER}\n${BOOTSTRAP_TEXT}`;
+export const repositoryAgentsText = (text = readAgentBootstrap().text) => `${REPOSITORY_AGENTS_MARKER}\n${text}`;
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 
 export function resolveAgentsRoot(cwd = process.cwd(), spawn = spawnSync) {
@@ -36,9 +36,10 @@ async function classify(destination) {
     return { state: "missing", text: null, sha256: null };
   }
   const text = await readFile(destination, "utf8");
-  const expected = repositoryAgentsText();
+  const bootstrap = readAgentBootstrap();
+  const expected = repositoryAgentsText(bootstrap.text);
   if (text === expected) return { state: "verified", text, sha256: digest(text) };
-  if (text === BOOTSTRAP_TEXT) return { state: "legacy-managed", text, sha256: digest(text) };
+  if (text === bootstrap.text) return { state: "legacy-managed", text, sha256: digest(text) };
   if (text.startsWith(`${REPOSITORY_AGENTS_MARKER}\n`)) {
     return { state: "stale", text, sha256: digest(text) };
   }

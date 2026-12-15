@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { lodestarError } from "./errors.mjs";
-import { AGENT_BOOTSTRAP } from "./bootstrap.mjs";
+import { readAgentBootstrap } from "./bootstrap.mjs";
 import { INSTALLATION_OPTIONS } from "./cli-commands.mjs";
 import { directoryFiles, manageSkills, matches, payload, safeRealpath } from "./skills.mjs";
 import { installWindowsPosixShim, installWslShim, parseWslUncTarget, pathExists, renderWindowsPosixShim, renderWslShim } from "./windows-install.mjs";
@@ -249,6 +249,7 @@ async function install(item, onProgress) {
 /** Explicit deployment only. Never called by start, skills verify, or the MCP adapter. */
 export async function setup({ apply = false, replaceLocal = false, wslShim, posixShim,
   onProgress, ...options } = {}) {
+  const operatingGuide = readAgentBootstrap();
   if (wslShim === undefined && posixShim === undefined) {
     const home = path.resolve(options.home ?? os.homedir());
     if (parseWslUncTarget(home)) wslShim = path.join(home, ".local", "bin", "lodestar");
@@ -345,7 +346,7 @@ export async function setup({ apply = false, replaceLocal = false, wslShim, posi
     const summary = { contract: 5, version: LODESTAR_VERSION, applied: false,
       ready: blocked.length === 0 && ambiguities.length === 0, discovery: before.discovery ?? before.scope ?? null,
       verified: ambiguities.length === 0 && plans.every(({ action }) => action === "current") && launchers.every(({ current }) => current),
-      operating_guide: AGENT_BOOTSTRAP,
+      operating_guide: operatingGuide,
       ambiguities, recoveries,
       plans: plans.map(({ target, action, reason, state }) => ({ target, action, reason, state })),
       launchers: launchers.map(({ target, kind, blocked, current }) => ({ target, kind, blocked, current })) };

@@ -23,7 +23,7 @@ startup hint alone does not establish verified use or a write basis.
 | Hook | Use it for | Routine cost |
 | --- | --- | --- |
 | SessionStart | Give one short routing hint when unbound. On startup or resume with an explicit matching checkout/session binding, surface that exact current work record and its stored next action. After compact, recover the exact bound work, not a transcript. | No project database read when unbound. An exact bound read is read-only and fails open with a retry pointer. |
-| UserPromptSubmit | Keep exact handoff command authorization; recover a pending compact checkpoint once if the compact-start event did not deliver it. | No routine project database call or raw message capture. |
+| UserPromptSubmit | Keep exact handoff command authorization and recover a pending compact checkpoint if its context was never emitted successfully. | No routine project database call or raw message capture. |
 | PreToolUse | Bind the existing continuity tool call to its real session, turn, checkout and arguments. | Only matches named Lodestar tools; no project database mutation. |
 | PreCompact | Save one checked checkpoint for a changed semantic work projection, only with an exact opt-in binding. | No database call when unbound; no new receipt when unchanged. |
 | Stop | Keep the explicit pending-note opt-in. Pre-existing or quoted marker text is not proof that a note belongs in the ledger. | No database call without an explicit note marker. No transcript tail capture. |
@@ -36,12 +36,23 @@ status writes for ordinary turns, repeated narration or unchanged state.
 Prefer a short evidence locator or digest to copied dialogue. A pending note
 is for review; it is not authoritative project status.
 
-Compaction writes a content-free local pending marker for the bound session.
-A successful compact-start recovery normally clears it. If that delivery is
-missed, the next prompt in the same session checks the marker and performs
-the same bounded, read-only recovery. Failed reads leave it available for
-retry. The marker does not establish whether a model subsequently acted on
-the advice; verify that independently from the tool read and resulting work.
+Compaction writes a local pending generation with the exact work binding and
+database identity. The hook clears only that generation after its stdout write
+succeeds. A failed read or stdout write leaves the generation available for the
+next prompt in the same session. Codex host acceptance and model use require
+separate evidence. Each hook shares one deadline across its core calls, and the
+local compaction lock releases when its process closes or exits.
+
+The adapter indexes unresolved requests by session, checkout and operation
+family. A one-time scan indexes existing journals and puts unreadable JSON in
+`requests/quarantined` for repair. Keep that directory and exact journal names
+when reconciling old requests. Retries check the original database instance and
+epoch. Confirmed payloads remain available for exact duplicates, including
+when cold receipts are offline. Stop writers using the older adapter before
+switching versions. Before rolling back, settle outstanding requests and retain
+the plugin data directory. Rebuild the pending index by moving
+`requests/pending-index-v1` to a retained backup path while writers are stopped
+before switching forward again.
 
 ## Runtime selection
 

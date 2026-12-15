@@ -54,7 +54,12 @@ surface. Preserve the one-shot boundary unless concrete evidence invalidates it.
 
 ## Read only what the task needs
 
-Use the existing orientation once. For a project inventory, choose the page size
+Use orientation once for a materially new scope. Use an exact `get` or
+`work check` for known work, and `work attention` when choosing where to act.
+Use `work prepare-capture` for a consequential capture. Verify accepted
+updates by exact receipt read. If the outcome is uncertain, use `recovery list`
+to locate the request and replay its original ID and body against the same store.
+For a project inventory, choose the page size
 with `project list --limit N`. Follow the returned revision-pinned continuation
 until the requested scope is covered. An attention summary with omitted items
 is a preview. Use its supplied read arguments for the affected section only.
