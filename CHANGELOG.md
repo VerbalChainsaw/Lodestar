@@ -1,5 +1,10 @@
 # Changelog
 
+## Native Codex adapter 1.4.13 - 2026-12-17
+
+- Preserve the exact pending request across interrupted compaction and handoff. Before starting another checkpoint, finish or report the pending request for that scope.
+- This is a native adapter update. The core package version remains 3.0.5; use the checked core and adapter artifacts together.
+
 ## Native Codex adapter 1.4.12 - 2026-12-12
 
 - Correct the adapter description and installation guidance. The executable payload matches 1.4.11.
