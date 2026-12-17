@@ -2,9 +2,10 @@ import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, readdir, rename, rmdir, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { MUTATION_INPUTS } from "./cli-commands.mjs";
-import { loadInterfaceConfig, revalidateSelection, sourceDigest } from "./interface-config.mjs";
+import { cliRecoveryFingerprint, loadInterfaceConfig, revalidateSelection, sourceDigest } from "./interface-config.mjs";
+import { openReadDatabase } from "./database.mjs";
 import { assertTextBytes, JSON_INPUT_MAXIMUM_BYTES, parseJsonText, readTextFileComplete, readStreamComplete } from "./json.mjs";
-import { normalizeMutationRequest } from "./records.mjs";
+import { inspectMutationReceipt, normalizeMutationRequest } from "./records.mjs";
 import { lodestarError, wrapError } from "./errors.mjs";
 import { resolveIdentity } from "./project.mjs";
 import { resolveInputPath } from "./paths.mjs";
@@ -62,10 +63,10 @@ async function proofs(selection) {
 function receiptFor(request) {
   return "mutation-receipt:"+hash(JSON.stringify([request.database_instance_id,request.database_epoch,request.request_id]));
 }
-function cliBinding(selection,request,bytes,operation,args){
+function cliBinding(selection,request,bytes,operation,args,runtimeFingerprint=selection.runtimeFingerprint){
   const logical=[...args];
   logical[logical.indexOf("--file")+1]=path.join(recoveryRoot(selection),"cli-"+hash(request.request_id),"request.json");
-  return hash(JSON.stringify([hash(bytes),operation,logical,selection.node,selection.cli,selection.runtimeFingerprint]));
+  return hash(JSON.stringify([hash(bytes),operation,logical,selection.node,selection.cli,runtimeFingerprint]));
 }
 function settles(response, request, operation, priorUnknown) {
   if(response?.v!==5||response.operation!==operation||response.more!==false||!Array.isArray(response.next))return false;
@@ -131,8 +132,9 @@ async function admit(selection, folder, proof) {
   let args;
   if(context.recovery_v!==undefined){
     if(context.recovery_v!==1||context.producer!=="cli"||context.request_id!==request.request_id||
-      context.node!==selection.node||context.cli!==selection.cli||context.runtime_fingerprint!==selection.runtimeFingerprint||
-      typeof context.prior_outcome_unknown!=="boolean" ||
+      context.node!==selection.node||context.cli!==selection.cli||
+      (context.runtime_fingerprint!==selection.runtimeFingerprint&&context.runtime_fingerprint!==selection.cliFingerprint)||
+      !identity(context.runtime_fingerprint)||typeof context.prior_outcome_unknown!=="boolean" ||
       !Array.isArray(context.arguments)||context.arguments.some(a=>typeof a!=="string"||a.includes("\0"))||
       context.arguments_sha256!==hash(JSON.stringify(context.arguments)))throw fail("Unsupported or changed CLI recovery context.",folder);
     args=context.arguments;
@@ -142,7 +144,7 @@ async function admit(selection, folder, proof) {
     const prefix="cli-"+hash(request.request_id);
     if(context.invocation_id!==undefined||context.binding_sha256!==undefined){
       if(!invocationId(context.invocation_id)||!identity(context.binding_sha256)||
-        context.binding_sha256!==cliBinding(selection,request,bytes,operation,args)||
+        context.binding_sha256!==cliBinding(selection,request,bytes,operation,args,context.runtime_fingerprint)||
         path.basename(folder)!==`${prefix}-${context.binding_sha256}-${context.invocation_id}`)
         throw fail("Unsupported or changed invocation-owned CLI recovery binding.",folder);
     }else if(path.basename(folder)!==prefix)throw fail("Unsupported or changed CLI recovery context.",folder);
@@ -179,7 +181,8 @@ async function admit(selection, folder, proof) {
       uncertainty.error?.identifiers?.committed==="unknown" || ["response_delivery_failed","database_commit_outcome_unknown"].includes(uncertainty.error?.code)))throw fail("Retained report does not establish uncertainty.",folder);
   }
   const priorUnknown=uncertainty!==null || context.prior_outcome_unknown!==false;
-  return {folder,context,request,bytes,operation,args,settled:settles(response,request,operation,priorUnknown),response};
+  return {folder,context,contextHash:hash(contextText),request,bytes,operation,args,
+    settled:settles(response,request,operation,priorUnknown),response};
 }
 async function recordedCliRejection(selection,folder){
   const context=await json(path.join(folder,"context.json"));
@@ -211,44 +214,119 @@ function rejectionArguments(args){
   }
   return JSON.stringify(semantic);
 }
+const cliPreparation = /^cli-[a-f0-9]{64}-[a-f0-9]{64}-([a-f0-9-]{36})\.preparing$/u;
+const managerPreparation = /^ll-[0-9a-f-]{36}\.[0-9a-f-]{36}\.preparing$/iu;
+const receiptDisplay = {
+  archive_offline: ["receipt_offline", "The receipt is in the cold archive; its contents could not be checked.",
+    "Keep the files. Verify the archived receipt before assuming another write is needed."],
+  mismatch: ["receipt_conflict", "The saved request does not match the stored receipt.",
+    "Do not retry. Compare the original request with the authoritative receipt."],
+  different_store: ["other_store_epoch", "This request belongs to a different database instance or recovery epoch.",
+    "Keep the evidence and select the original store if available; do not replay into this store."],
+  unverified: ["receipt_unverified", "The selected store could not verify the receipt.",
+    "Keep the evidence and inspect the exact receipt before retrying."],
+};
+
+async function inspectHistoricalCli(selection, folder, context) {
+  if (context.recovery_v !== 1 || context.producer !== "cli" ||
+      typeof context.node !== "string" || !path.isAbsolute(context.node) ||
+      typeof context.cli !== "string" || !path.isAbsolute(context.cli) ||
+      !identity(context.runtime_fingerprint)) return null;
+  // The historical binding is only a way to validate preserved bytes and
+  // present their outcome. It does not grant permission to replay.
+  return admit({ ...selection, node: context.node, cli: context.cli,
+    runtimeFingerprint: context.runtime_fingerprint }, folder, null);
+}
+
 export async function listRecovery(selection) {
   const proof=await proofs(selection), journals=[], settled=[], errors=[]; let otherDatabases=0;
-  for(const root of rootList(selection)){
-    let entries;
-    try{await plain(root);entries=await readdir(root,{withFileTypes:true});}
-    catch(error){if(error.code==="ENOENT")continue;errors.push({root,code:error.code??"journal_read_failed",message:error.message,action:`Preserve '${root}'. Restore readable direct local storage and refresh recovery; no replay was dispatched.`});continue;}
-    for(const entry of entries){
-      const folder=path.join(root,entry.name);
-      const item={key:keyFor(folder),request_id:entry.name,record_id:"",operation:"unknown",database:selection.database,
-        folder,created_at:null,replay_eligible:false,issue:null,action:`Preserve '${folder}' and inspect its request/context with the selected runtime.`};
-      if (/^ll-[0-9a-f-]{36}\.[0-9a-f-]{36}\.preparing$/iu.test(entry.name) && entry.isDirectory()) {
-        item.issue = "Unpublished Manager preparation; no request was dispatched from this directory.";
-        item.action = "Retain the staged bytes for inspection. This preparation is not eligible for replay.";
+  const configured={...selection,cliFingerprint:await cliRecoveryFingerprint(selection)};
+  let database, databaseError;
+  try {
+    for(const root of rootList(selection)){
+      let entries;
+      try{await plain(root);entries=await readdir(root,{withFileTypes:true});}
+      catch(error){if(error.code==="ENOENT")continue;errors.push({root,code:error.code??"journal_read_failed",message:error.message,action:`Preserve '${root}'. Restore readable direct local storage and refresh recovery; no replay was dispatched.`});continue;}
+      for(const entry of entries){
+        const folder=path.join(root,entry.name);
+        const item={key:keyFor(folder),request_id:entry.name,record_id:"",operation:"unknown",database:selection.database,
+          folder,created_at:null,replay_eligible:false,issue:null,state:"needs_inspection",
+          action:`Preserve '${folder}' and inspect its request/context with the selected runtime.`};
+        try{
+          if(!entry.isDirectory()||entry.isSymbolicLink())throw fail("Journal entry is not a direct directory.",folder);
+          item.created_at=(await stat(folder)).birthtime.toISOString();
+          const stagedCli=cliPreparation.exec(entry.name);
+          if ((root===recoveryRoot(selection) && stagedCli && invocationId(stagedCli[1])) ||
+              managerPreparation.test(entry.name)) {
+            item.state="unpublished_preparation";
+            item.issue="Unpublished save preparation; this directory was never admitted for dispatch.";
+            item.action="Retain the staged bytes for inspection. This preparation is not eligible for replay.";
+            journals.push(item);
+            continue;
+          }
+          const context=await json(path.join(folder,"context.json"));
+          if(typeof context.database==="string" && context.database!==selection.database){otherDatabases++;continue;}
+          let journal, historical=false;
+          try {
+            journal=await recordedCliRejection(selection,folder)??await admit(configured,folder,proof);
+          } catch (error) {
+            if (error.code!=="recovery_journal_invalid") throw error;
+            journal=await inspectHistoricalCli(selection,folder,context);
+            if(!journal)throw error;
+            historical=true;
+          }
+          let receiptId=journal.response?.receipt_id??null;
+          let state=journal.settled && !historical ? "recorded_response" : null;
+          // Preserve existing exact-replay workflow for currently bound pending
+          // requests; historical reads must not execute the old runtime.
+          if(!state && historical){
+            let receipt;
+            try {
+              if (!database && !databaseError) {
+                try { database=await openReadDatabase(selection.database); }
+                catch(error){databaseError=error;}
+              }
+              if(databaseError)throw databaseError;
+              receipt=inspectMutationReceipt(database,journal.operation,journal.request);
+            } catch { receipt={ id:receiptFor(journal.request),state:"unverified" }; }
+            if(receipt.state==="confirmed"){
+              state="confirmed_commit";
+              receiptId=receipt.id;
+            } else if(receiptDisplay[receipt.state]){
+              const [kind,issue,action]=receiptDisplay[receipt.state];
+              const reported=journal.settled && journal.response?.ok===true;
+              Object.assign(item,{state:kind,issue:(reported?"The saved response reports a commit. ":"")+issue,
+                action,receipt_id:receipt.id});
+            }
+          }
+          if(state){
+            settled.push({folder,request_id:journal.request.request_id,receipt_id:receiptId,state,
+              context_sha256:journal.contextHash,
+              request_sha256:hash(journal.bytes)});
+            continue;
+          }
+          Object.assign(item,{request_id:journal.request.request_id,record_id:subject(journal.request),
+            operation:journal.operation,replay_eligible:!historical && item.state==="needs_inspection"});
+          if(item.state==="needs_inspection"){
+            item.state=historical?"previous_runtime":"unknown_outcome";
+            const original=journal.response?.ok===false?journal.response.error?.code:null;
+            item.issue=(historical
+              ?"The original runtime differs from the selected runtime; this outcome is not verified."
+              :"Original outcome remains unresolved. Exact replay preserves the saved request and ID.")
+              +(original?` Last recorded result: ${original}.`:"");
+            item.action=historical
+              ?"Keep the saved request. Verify its receipt or original runtime; do not create a new request to replace it."
+              :`Use recovery replay ${item.key} with the selected database and interface config; do not prepare a different request.`;
+          }
+        }catch(error){item.issue=error.message;item.action=`Preserve '${folder}' and its exact request. ${error.action??item.action}`;}
         journals.push(item);
-        continue;
       }
-      try{
-        if(!entry.isDirectory()||entry.isSymbolicLink())throw fail("Journal entry is not a direct directory.",folder);
-        const context=await json(path.join(folder,"context.json"));
-        if(typeof context.database==="string" && context.database!==selection.database){otherDatabases++;continue;}
-        const journal=await recordedCliRejection(selection,folder)??await admit(selection,folder,proof);
-        if(journal.settled){
-          settled.push({folder,request_id:journal.request.request_id,receipt_id:journal.response.receipt_id??null,
-            context_sha256:hash(await readTextFileComplete(path.join(folder,"context.json"),{resource:"recovery context"})),
-            request_sha256:hash(journal.bytes)});
-          continue;
-        }
-        Object.assign(item,{request_id:journal.request.request_id,record_id:subject(journal.request),operation:journal.operation,
-          replay_eligible:true,created_at:(await stat(folder)).birthtime.toISOString(),
-          issue:"Original outcome remains unresolved. Exact replay preserves the saved request and ID.",
-          action:`Use recovery replay ${item.key} with the selected database and interface config; do not prepare a different request.`});
-      }catch(error){item.issue=error.message;item.action=`Preserve '${folder}' and its exact request. ${error.action??item.action}`;}
-      journals.push(item);
     }
-  }
-  journals.sort((a,b)=>a.folder<b.folder?-1:a.folder>b.folder?1:0);
-  return {journals,settled_journals:settled,errors,complete:errors.length===0,other_database_journals:otherDatabases};
+    journals.sort((a,b)=>a.folder<b.folder?-1:a.folder>b.folder?1:0);
+    return {journals,settled_journals:settled,errors,complete:errors.length===0,other_database_journals:otherDatabases};
+  } finally { database?.close(); }
 }
+
 export async function prepareCliJournal(selection, operation, parsed, arguments_, io) {
   try { return await prepareJournal(selection,operation,parsed,arguments_,io); }
   catch(error){throw wrapError(error,"recovery_journal_failed","No current write was dispatched; exact recovery storage could not be prepared.",{
@@ -431,7 +509,7 @@ export async function recoveryReplay(selection,key,execute){
   if(!item && !listing.complete)throw fail("Recovery roots could not be fully inspected; restore their reported access before selecting a request. No replay was dispatched.",recoveryRoot(selection));
   if(!item||!item.replay_eligible)throw fail(item?.issue??"No eligible saved request with that key was found.",item?.folder??recoveryRoot(selection));
   await revalidateSelection(selection);
-  const journal=await admit(selection,item.folder,await proofs(selection));
+  const journal=await admit({...selection,cliFingerprint:await cliRecoveryFingerprint(selection)},item.folder,await proofs(selection));
   // Preserve prior uncertainty before the deliberate replay. A later rejection
   // never proves that an earlier dispatched attempt did not commit.
   const marker={kind:"MissingResponse",mayHaveCommitted:true,operation:journal.operation,request_id:journal.request.request_id,

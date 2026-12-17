@@ -319,6 +319,15 @@ entries excluded by the selected database path. A malformed entry stays visible
 with replay disabled and an inspection action. Failed refresh keeps the last
 listing and reports that it is stale or incomplete.
 
+Loader checks again when you open **Pending saves** or press **Refresh** there.
+Unpublished preparations are kept separately from actual save attempts and
+cannot be replayed. A journal from the same exact CLI code selected through a
+portable config remains eligible even when the original call was direct.
+Historical-runtime evidence is never granted replay just because its files
+still exist. A matching current receipt can settle it without executing a
+write; a cold or unverified receipt and a different store remain visible for
+inspection. Nothing in a read removes, rewrites, or resends a saved request.
+
 Manager retains journals beside its configuration (or database for a direct
 selection). Loader retains its existing user-local pending folder. Bare guarded
 CLI mutations freeze exact UTF-8 request bytes in `cli-pending` beside the

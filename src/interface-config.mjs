@@ -194,6 +194,15 @@ export async function directInterfaceSelection(database = undefined) {
     ...identity, runtimeFingerprint: await codeFingerprint(node, cli, path.dirname(cli), identity) };
 }
 
+// CLI journals are produced by direct dispatch even when Loader selects the
+// same packaged code through a config. Compare that exact source inventory,
+// not arbitrary older fingerprints or a path match alone.
+export async function cliRecoveryFingerprint(selection) {
+  return selection.configPath
+    ? codeFingerprint(selection.node, selection.cli, path.dirname(selection.cli))
+    : selection.runtimeFingerprint;
+}
+
 export async function revalidateSelection(selection) {
   if (selection.configPath) {
     const current = await loadInterfaceConfig(selection.configPath, { requireLoader: false });

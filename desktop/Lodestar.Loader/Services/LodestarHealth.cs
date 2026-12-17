@@ -73,14 +73,19 @@ public static class LodestarHealth
         else
         {
             observed = true;
-            observations.Add(new("Unresolved saves", pendingSaves.Count.ToString(CultureInfo.InvariantCulture),
-                pendingSaves.Count == 0 ? "ok" : "attention"));
-            foreach (var pending in pendingSaves)
+            var unresolved = pendingSaves.Count(item => !item.IsUnpublished);
+            var staged = pendingSaves.Count - unresolved;
+            observations.Add(new("Unresolved saves", unresolved.ToString(CultureInfo.InvariantCulture),
+                unresolved == 0 ? "ok" : "attention"));
+            if (staged > 0)
+                observations.Add(new("Unpublished preparations", staged.ToString(CultureInfo.InvariantCulture),
+                    "observed", "Preserved staging files; not dispatched. Inspect Pending saves for details."));
+            foreach (var pending in pendingSaves.Where(item => !item.IsUnpublished))
                 issues.Add(new(pending.ReplayEligible
                     ? $"Unresolved {pending.OperationId} request {pending.RequestId} for {pending.RecordId}; outcome requires review."
-                    : $"Incomplete {pending.OperationId} journal {pending.RequestId}; replay is blocked. Inspect {pending.JournalDirectory}: {pending.Issue}",
+                    : $"{pending.Label}: {pending.OperationId} {pending.RecordId}; replay is blocked. Inspect {pending.JournalDirectory}: {pending.Issue}",
                     "pending-saves"));
-            if (pendingSaves.Count > 0) attention = true;
+            if (unresolved > 0) attention = true;
         }
 
         if (doctor is null)
