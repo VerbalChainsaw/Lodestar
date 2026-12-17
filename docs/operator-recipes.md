@@ -330,7 +330,8 @@ request by read alone, including an already-committed request with no response.
 
 Loader can resume a previously submitted record edit once at startup when its
 exact native configuration, frozen bytes, original Loader actor and dispatch
-binding all match, and the current store proves there is no receipt. The core
+binding all match, no response is present to overwrite, and the current store
+proves there is no receipt. The core
 records a local one-attempt claim before dispatching. The original record
 preconditions still apply. It does not automatically create records, delete,
 replay other producers' requests, restore archives, resend conflicts, or

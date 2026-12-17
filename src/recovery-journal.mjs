@@ -225,9 +225,7 @@ function mayAutomaticallyResume(journal, receipt, historical) {
     context.recovery_v === undefined && typeof context.config === "string" &&
     identity(context.dispatch_sha256) && request.input.mode === "update" &&
     request.actor?.id?.startsWith("user:") && request.actor.agent === "human" &&
-    request.actor.harness === "loader" && request.actor.session === null &&
-    (response === null || ["database_busy", "response_delivery_failed",
-      "database_commit_outcome_unknown"].includes(response.error?.code));
+    request.actor.harness === "loader" && request.actor.session === null && response === null;
 }
 const receiptDisplay = {
   archive_offline: ["receipt_offline", "The receipt is in the cold archive; its contents could not be checked.",
@@ -347,6 +345,10 @@ export async function listRecovery(selection) {
             try { await lstat(marker); attempted=true; }
             catch(error) { if(error.code!=="ENOENT")throw error; attempted=false; }
             item.automatic_replay_eligible=!attempted;
+            if(!attempted) {
+              item.request_sha256=hash(journal.bytes);
+              item.context_sha256=journal.contextHash;
+            }
             if(attempted) {
               item.state="automatic_attempt_unresolved";
               item.issue="The single automatic retry was already taken; the receipt is still unverified.";
@@ -552,7 +554,8 @@ export async function recoveryReplay(selection,key,execute,{automatic=false}={})
     const db=await openReadDatabase(selection.database);
     let receipt;
     try { receipt=inspectMutationReceipt(db,journal.operation,journal.request); } finally { db.close(); }
-    if(!mayAutomaticallyResume(journal,receipt,false)||journal.request.request_id!==item.request_id)
+    if(!mayAutomaticallyResume(journal,receipt,false)||journal.request.request_id!==item.request_id||
+      hash(journal.bytes)!==item.request_sha256||journal.contextHash!==item.context_sha256)
       throw fail("Automatic retry admission changed. No retry was dispatched.",item.folder);
     const claim=path.join(item.folder,autoAttempt);
     await plain(claim);
