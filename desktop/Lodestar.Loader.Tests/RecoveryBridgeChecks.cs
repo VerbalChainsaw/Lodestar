@@ -75,12 +75,15 @@ public static class RecoveryBridgeChecks
             if (!nativeSaved.Saved) throw new Exception("Native fixture save failed: " + nativeSaved.Error);
             File.Delete(Path.Combine(nativeFolder, "response.json"));
             var shared = await service.ExecuteAsync(new("recovery.list", ["recovery", "list", "--interface-config", runtime.ConfigPath], runtime, TimeSpan.FromSeconds(30)));
-            var nativeRow = shared.Envelope!.Value.GetProperty("data").GetProperty("journals").EnumerateArray().Single(row => row.GetProperty("request_id").GetString() == nativeId);
-            if (!nativeRow.GetProperty("replay_eligible").GetBoolean()) throw new Exception("Public adapter rejected real native fingerprint/context: " + nativeRow);
-            var replay = await service.ExecuteAsync(new("put", ["recovery", "replay", nativeRow.GetProperty("key").GetString()!, "--interface-config", runtime.ConfigPath], runtime, TimeSpan.FromSeconds(30), true, Path.Combine(nativeFolder,"request.json")));
-            if (!replay.Success || !replay.Envelope!.Value.GetProperty("request").GetProperty("replayed").GetBoolean() ||
-                replay.Envelope.Value.GetProperty("revision").GetInt64() != nativeSaved.Cli!.Envelope!.Value.GetProperty("revision").GetInt64())
-                throw new Exception("Public replay of a real native journal lost its original receipt/revision.");
+            var data = shared.Envelope!.Value.GetProperty("data");
+            var nativeRow = data.GetProperty("settled_journals").EnumerateArray()
+                .Single(row => row.GetProperty("request_id").GetString() == nativeId);
+            if (nativeRow.GetProperty("state").GetString() != "confirmed_commit" ||
+                nativeRow.GetProperty("receipt_id").GetString() != nativeSaved.Cli!.Envelope!.Value.GetProperty("receipt_id").GetString() ||
+                data.GetProperty("journals").EnumerateArray().Any(row => row.GetProperty("request_id").GetString() == nativeId) ||
+                File.Exists(Path.Combine(nativeFolder, "response.json")) ||
+                !bytes.AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(nativeFolder, "request.json"))))
+                throw new Exception("Read-only recovery did not verify the real native receipt and preserve the original evidence.");
         }
         finally { Directory.Delete(root, recursive: true); }
     }
