@@ -338,20 +338,25 @@ export async function listRecovery(selection) {
               ?"Keep the saved request. Verify its receipt or original runtime; do not create a new request to replace it."
               :`Use recovery replay ${item.key} with the selected database and interface config; do not prepare a different request.`;
           }
-          if(item.replay_eligible && mayAutomaticallyResume(journal,receipt,historical)){
+          if(item.replay_eligible && typeof journal.context.config==="string"){
             const marker=path.join(folder,autoAttempt);
             await plain(marker);
             let attempted;
             try { await lstat(marker); attempted=true; }
             catch(error) { if(error.code!=="ENOENT")throw error; attempted=false; }
-            item.automatic_replay_eligible=!attempted;
-            if(!attempted) {
-              item.request_sha256=hash(journal.bytes);
-              item.context_sha256=journal.contextHash;
-            }
             if(attempted) {
               item.state="automatic_attempt_unresolved";
-              item.issue="The single automatic retry was already taken; the receipt is still unverified.";
+              const rejection=journal.response?.error?.code;
+              item.issue="The single automatic retry was already taken; the receipt is still unverified."+
+                (rejection?\` Last response: \${rejection}.\`:"");
+              if(["revision_conflict", "missing_precondition"].includes(rejection)) {
+                item.replay_eligible=false;
+                item.action="The original edit basis is stale. Keep the evidence, read the current record, and review any still-needed edit as a separate action.";
+              }
+            } else if(mayAutomaticallyResume(journal,receipt,historical)) {
+              item.automatic_replay_eligible=true;
+              item.request_sha256=hash(journal.bytes);
+              item.context_sha256=journal.contextHash;
             }
           }
         }catch(error){item.replay_eligible=false;item.automatic_replay_eligible=false;item.issue=error.message;item.action=`Preserve '${folder}' and its exact request. ${error.action??item.action}`;}

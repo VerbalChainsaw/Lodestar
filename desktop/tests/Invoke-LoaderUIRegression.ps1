@@ -580,7 +580,8 @@ try {
     } elseif($mode -eq 'native-stale'){
       Wait-Until { Test-Path -LiteralPath $claim } 'automatic dispatch once against originally captured write basis' 30
       Wait-Until { @((Read-RecoveryFixture).journals | Where-Object state -eq 'automatic_attempt_unresolved').Count -eq 1 } 'stale basis remains unresolved' 30
-      Assert (!(Test-Path -LiteralPath $responseFile)) 'Stale basis unexpectedly recorded success.'
+      Assert ((Test-Path -LiteralPath $responseFile) -and
+        ((Get-Content -LiteralPath $responseFile -Raw | ConvertFrom-Json).error.code -eq 'revision_conflict')) 'Stale basis did not preserve a definite conflict response.'
     } else {
       Wait-Until { @((Read-RecoveryFixture).settled_journals | Where-Object state -eq 'confirmed_commit').Count -eq 1 } 'receipt reconciled without dispatch' 25
       Assert (!(Test-Path -LiteralPath $responseFile) -and !(Test-Path -LiteralPath $claim)) 'An already committed request was resent.'
