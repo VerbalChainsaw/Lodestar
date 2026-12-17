@@ -348,7 +348,7 @@ export async function listRecovery(selection) {
               item.state="automatic_attempt_unresolved";
               const rejection=journal.response?.error?.code;
               item.issue="The single automatic retry was already taken; the receipt is still unverified."+
-                (rejection?\` Last response: \${rejection}.\`:"");
+                (rejection?" Last response: "+rejection+".":"");
               if(["revision_conflict", "missing_precondition"].includes(rejection)) {
                 item.replay_eligible=false;
                 item.action="The original edit basis is stale. Keep the evidence, read the current record, and review any still-needed edit as a separate action.";
