@@ -21,11 +21,25 @@ export function retiredReceiptFence(id,revision,archiveSha256){
     _lodestar:{priority:0,revision,semantics:{lifecycle:'historical',context_role:'on_demand',basis:'asserted',applicability:{project:'global',checkout:null}}},
     _lodestar_storage:{format:FORMAT,codec:'retired',id,reason:'director_authorized_corrupt_receipt_removal',archive_sha256:archiveSha256}});
 }
+// Only a previously verified, committed receipt may be distilled. The request
+// hash proves an exact retry without retaining song text, project notes, before
+// images, or a path somebody must keep alive.
+const digest = x => typeof x === 'string' && /^[0-9a-f]{64}$/.test(x);
+export function settledReceiptFence(id,revision,requestSha256){
+  if(!receiptId(id)||!Number.isSafeInteger(revision)||revision<1||!digest(requestSha256))invalid(id);
+  return canonicalStringify({state:'unavailable',reason:'Settled save; historical payload intentionally retired. The request cannot run again.',
+    _lodestar:{priority:0,revision,semantics:{lifecycle:'historical',context_role:'on_demand',basis:'asserted',applicability:{project:'global',checkout:null}}},
+    _lodestar_storage:{format:FORMAT,codec:'retired',id,reason:'settled_payload_retired',payload_sha256:requestSha256}});
+}
 export function isRetiredReceipt(text,{id=null}={}){
   if(!text.includes('"_lodestar_storage"'))return false;
   const outer=parseStored(null,text,id),s=outer?._lodestar_storage;
   if(s?.format!==FORMAT||s.codec!=='retired')return false;
-  if(!receiptId(s.id)||(id!==null&&id!==s.id)||s.reason!=='director_authorized_corrupt_receipt_removal'||!/^[0-9a-f]{64}$/.test(s.archive_sha256)||outer.state!=='unavailable')invalid(id??s.id);
+  if(!receiptId(s.id)||(id!==null&&id!==s.id)||outer.state!=='unavailable')invalid(id??s.id);
+  if(s.reason==='settled_payload_retired'){
+    if(!digest(s.payload_sha256)||!Number.isSafeInteger(outer._lodestar?.revision)||outer._lodestar.revision<1||
+       Object.keys(s).some(k=>!['format','codec','id','reason','payload_sha256'].includes(k)))invalid(s.id);
+  }else if(s.reason!=='director_authorized_corrupt_receipt_removal'||!digest(s.archive_sha256))invalid(s.id);
   return true;
 }
 export function encodeReceiptStorage(text,id){
@@ -68,6 +82,18 @@ function archiveRow(storage){
     return parseStored(new TextDecoder('utf-8',{fatal:true}),bytes,storage.id);
   }
   const manifest=evidence(storage.manifest);
+  // An older database backup can contain the original archive header. A
+  // retired segment keeps a small manifest at that same path, not a dead link.
+  // Never infer retirement merely because a file is absent.
+  if(manifest?.format==='lodestar-settled-segment-v1'){
+    const member=Object.hasOwn(manifest.members??{},storage.id)?manifest.members[storage.id]:null;
+    if(manifest.archive_sha256!==storage.archive_sha256||!member||storage.codec!=='archive'||
+       !digest(member.raw_sha256)||member.raw_sha256!==storage.raw_sha256||!digest(member.payload_sha256)||
+       !Number.isSafeInteger(member.revision)||member.revision<1)invalid(storage.id);
+    throw lodestarError('receipt_retired','This settled save was intentionally retired; the request cannot run again.',
+      {identifiers:{id:storage.id,payload_sha256:member.payload_sha256,revision:member.revision},
+       action:'Read the current record. Do not restore the old payload or replay this request.'});
+  }
   if(manifest?.archive_sha256!==storage.archive_sha256||manifest.format!=='isolated-lean-candidate-v1'
       ||!/^[0-9a-f]{64}$/.test(manifest.snapshot_sha256)
       ||!Number.isSafeInteger(manifest.snapshot_bytes)||manifest.snapshot_bytes<1
@@ -119,6 +145,9 @@ export function decodeReceiptStorage(text,{id=null,allowRetired=false}={}){
   if(s?.format!==FORMAT)return text;
   if(isRetiredReceipt(text,{id})){
     if(allowRetired)return text;
+    if(s.reason==='settled_payload_retired')throw lodestarError('receipt_retired','This settled save was intentionally retired; the request cannot run again.',
+      {identifiers:{id:s.id,payload_sha256:s.payload_sha256,revision:outer._lodestar.revision},
+       action:'Read the current record. Do not restore the old payload or replay this request.'});
     throw lodestarError('receipt_retired','This corrupt receipt was explicitly removed; its request remains permanently fenced.',{identifiers:{id:s.id,archive_sha256:s.archive_sha256},action:'Do not replay this request. Original bytes remain in the compressed recovery archive.'});
   }
   if(s.codec==='archive-pointer'){

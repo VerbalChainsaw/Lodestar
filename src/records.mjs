@@ -856,6 +856,8 @@ export function inspectMutationReceipt(db, operation, request) {
     const value = receiptValue(row, receiptContent(row), metadata.database_instance_id, expected);
     return { id, state: value.payload_sha256 === expected.payload_sha256 ? "confirmed" : "mismatch" };
   } catch (error) {
+    if(error.code==='receipt_retired' && error.identifiers?.payload_sha256)
+      return {id,state:error.identifiers.payload_sha256===expected.payload_sha256?'retired_confirmed':'mismatch'};
     return error.code === "archive_restore_required"
       ? { id, state: "archive_offline", manifest: error.identifiers?.manifest ?? null, action: error.action }
       : { id, state: "unverified" };

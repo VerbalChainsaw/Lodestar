@@ -40,7 +40,10 @@ export function storageReport(db) {
     + "FROM sizes").get(retention, largeReceipt, segmentLimit, segmentLimit);
   return { page_size: pageSize, active_bytes: pageCount * pageSize, reclaimable_bytes: freePages * pageSize,
     receipts, recommended_command: ["repack", "<new-maintenance-directory>"],
-    recommended_keep_receipts: retention, minimum_archive_receipt_bytes: largeReceipt };
+    recommended_keep_receipts: retention, minimum_archive_receipt_bytes: largeReceipt,
+    settled_retention: { plan: ['node','tools/settled-receipts.mjs','inline','--source','<selected-db>','--config','<interfaces.json>'],
+      keep_recent_inline:256, minimum_age_days:30, writes_live_database:false,
+      purpose:'Measure a verified small-fence alternative before creating another lossless historical archive.' } };
 }
 
 async function fingerprint(file, { gunzip = false, maxBytes = Infinity } = {}) {

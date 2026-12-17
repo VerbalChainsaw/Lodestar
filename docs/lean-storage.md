@@ -24,3 +24,55 @@ Run lodestar repack <new-directory> --db <source.db> to build a compact, indepen
 Keep the selected maintenance directory in place, including the manifests and compressed segments. ready.json gives the source identity and revision, verified candidate path, bytes before and after, and the exact restore inputs for each segment. Run the existing explicit restore only for the required segment. Its snapshot size is the value to use for --max-bytes. A retry whose history is offline remains fenced. The source database stays selected while the candidate is prepared. Before any operational replacement, quiesce writers and reconcile the current accepted source revision, archive availability and existing rollback procedure. Repack refuses an existing destination, retains partial evidence on interruption, and does not select or swap either image.
 
 Large new receipts receive stronger lossless compression using the existing format. No size threshold causes ordinary writes to fail.
+
+## When full historical replay is not needed
+
+The current project and its relationships are separate from receipt before-images.
+A settled receipt can become a small permanent fence: its original record ID,
+revision and accepted request digest, with no historical text, field values or
+archive path. Exact retries never re-run; different requests with that ID do
+not match. An unavailable archive is **not** itself evidence of settlement.
+
+For ongoing maintenance, run the read-only inline plan first, instead of
+creating more lossless archives. The plan keeps the newest 256 inline receipts,
+at least 30 days of history, all IDs named in a recovery journal, and references
+from current records or associations. It checks full stored receipt semantics,
+not age alone. Adding `--candidate <new-empty-directory>` constructs a separate
+bounded, compact candidate without creating any new payload archive. It never
+installs the candidate or changes the active database. It processes up to 1,024
+receipts and 64 MiB of stored candidate input per batch. Existing installations
+continue to work unchanged until their readers support the new fence and a
+maintainer qualifies and promotes the change.
+
+    node tools/settled-receipts.mjs inline --source DB --config INTERFACES_JSON
+
+For an existing receipt batch, do not delete files based on their names.
+The offline verifier checks compressed and decoded SHA-256s, ownership, every
+row ID and encoded byte hash, committed revisions, and request identity. It
+uses one temporary SQLite file at a time, refuses links, foreign/extra rows,
+restored caches, unexpected file layouts, and requires explicit byte budgets.
+Scratch space must fit the largest individual decoded segment (512 MiB maximum).
+For indexed batches, every index header must exactly match current storage. No
+historical request or project text is written to the proof. Keep that proof
+locally with the maintenance job, never commit user-specific evidence.
+
+    python tools/verify-settled-archives.py --source DB --batch OWNED_BATCH --scratch SCRATCH --output NEW_PROOF.json --max-compressed N --max-decoded N
+    node tools/settled-receipts.mjs --source DB --config INTERFACES_JSON --batch OWNED_BATCH --proof NEW_PROOF.json --sha256 PROOF_FILE_DIGEST [--candidate NEW_DIRECTORY]
+
+The second command plans or operates **only on a new candidate**, even with a
+proof file that somebody edited. Never take proof or approval digests from
+untrusted inputs. Candidate verification includes a second check of the active
+store, all nonreceipt content and relations, unchanged receipts, recovery
+journals, database identity and SQLite integrity. A segment shared by one
+held receipt is kept in full. Normal receipt-based historical queries report
+incomplete history for intentionally retired saves. Do not promise original
+undo or response bytes once the payload is gone.
+
+Promotion and physical collection are separate operations. Confirm all active
+CLI/Loader/native readers understand the intentional state. Keep a transactionally
+consistent rollback checkpoint. Replacement must be limited to plan-matched
+receipts under a Lodestar-owned transaction. Old, retained backup database headers
+must continue to resolve through the segment manifest; retain a small member-bound
+retirement marker that a compatible reader can verify. Do not remove a compressed
+file while a live header, unmatched backup reader, journal or restore job may
+still need its bytes. A candidate on its own reclaims zero production bytes.

@@ -50,7 +50,9 @@
     "SECURITY.md",
     "LICENSE",
     "docs/lean-storage.md",
-    "tools/restore-archive.py"
+    "tools/restore-archive.py",
+    "tools/settled-receipts.mjs",
+    "tools/verify-settled-archives.py"
   ],
   "scripts": {
     "assets:build": "node scripts/build-managed-assets.mjs --write",
