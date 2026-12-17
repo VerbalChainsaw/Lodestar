@@ -163,7 +163,6 @@ public partial class MainWindow : Window
                 if (row is not null) { ProjectList.SelectedItem = row; await SelectProjectAsync(row.Project); }
                 else SetStatus("Requested project ID is not in the loaded catalog: " + id);
             }
-            if (_service is { } startupService) _ = MaintainRecoveryAsync(startupService);
             if (_initialRecordId is { } recordId)
             {
                 var record = _library?.Records.FirstOrDefault(x => x.Id == recordId);
@@ -172,6 +171,7 @@ public partial class MainWindow : Window
                     await SelectIssueAsync(issue);
                 else SetStatus("Requested record ID is not in the loaded view: " + recordId);
             }
+            if (_service is { } startupService) _ = MaintainRecoveryAsync(startupService);
         }
         catch (Exception error) { App.LogFailure(DiagnosticOperation.Startup, error); ShowStartupError(error); }
     }
