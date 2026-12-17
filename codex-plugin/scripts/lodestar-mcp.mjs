@@ -3,7 +3,7 @@ import { Buffer } from "node:buffer";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { AGENT_BOOTSTRAP } from "../../src/bootstrap.mjs";
+import { readAgentBootstrap } from "../../src/bootstrap.mjs";
 import { COMMANDS, capabilityOperations, MUTATION_INPUTS, READ_OPERATIONS } from "../../src/cli-commands.mjs";
 import { lodestarError } from "../../src/errors.mjs";
 import { decodeUtf8, JSON_INPUT_MAXIMUM_BYTES, parseJsonText } from "../../src/json.mjs";
@@ -192,7 +192,7 @@ export async function callNativeTool(name, input = {}, { env = process.env } = {
     mutation_inputs: MUTATION_OPERATIONS,
     mutation_request: MUTATION_REQUEST_SCHEMA,
     read_operations: READ_OPERATIONS,
-    operating_guide: AGENT_BOOTSTRAP,
+    operating_guide: readAgentBootstrap(),
   };
   if (name === "lodestar_read") {
     const command = READ_COMMANDS[input.operation];

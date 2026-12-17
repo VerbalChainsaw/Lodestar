@@ -7,7 +7,7 @@ Windows desktop (native WPF); companion terminal interface.
 
 ## Stack
 
-Architecture delegated by the Director: existing .NET 10 / WPF and installed Node/Lodestar. No new dependency installation. See the [shared implementation contract](docs/README.md#shared-implementation-contract), [AGENTS.md](AGENTS.md), [the desktop guide](desktop/README.md), and [the schema reference](docs/schema.md).
+Architecture delegated by the Director: existing .NET 10 / WPF and installed Node/Lodestar. No new dependency installation. See the [shared implementation contract](docs/README.md#shared-implementation-contract), [AGENTS.md](AGENTS.md), [the desktop guide](desktop/README.md), and [the schema reference](docs/schema.md). The original rejected-architectures record is a separate historical handoff artifact, not a file shipped with this checkout.
 
 ## Users and purpose
 
@@ -27,7 +27,7 @@ Windows, local data, many development projects, concurrent agent updates. The ex
 
 ## Evidence and limits
 
-Query the selected store for current project counts and recorded status. Recorded updates differ from filesystem changes and current worker liveness. Use [the documentation index](docs/README.md), [operator recipes](docs/operator-recipes.md), [current package notes](docs/releases/v3.0.5.md), and [installation guidance](docs/installation.md) for the maintained behavior. Original design and test snapshots remain in Git history; they do not establish current deployment or acceptance.
+Query the selected store for current project counts and recorded status; historical discovery counts are not a live inventory. No universal project status exists. Recorded updates differ from filesystem changes and current worker liveness. Use [the documentation index](docs/README.md), [operator recipes](docs/operator-recipes.md), [current package notes](docs/releases/v3.0.5.md), and [installation guidance](docs/installation.md). Original design and verification snapshots remain in Git history or separate handoffs. Check the installed core and native adapter independently before asserting live deployment or acceptance.
 
 ## Accessibility
 

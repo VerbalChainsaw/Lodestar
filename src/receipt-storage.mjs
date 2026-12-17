@@ -74,13 +74,13 @@ function archiveRow(storage){
       ||!manifest.snapshot_metadata||typeof manifest.snapshot_metadata!=='object'||Array.isArray(manifest.snapshot_metadata))invalid(storage.id);
   const cache=path.join(path.dirname(storage.manifest),'archive-cache','restored.db');
   const receipt=evidence(cache+'.receipt.json');
+  if(receipt?.state!=='verified_restore'||receipt.sha256!==manifest.snapshot_sha256||receipt.archive_sha256!==manifest.archive_sha256)invalid(storage.id);
   let cachedBytes;
   try{cachedBytes=statSync(cache).size;}catch(error){
     if(error.code==='ENOENT')throw restoreRequired();
     invalid(storage.id);
   }
   if(cachedBytes!==manifest.snapshot_bytes)invalid(storage.id);
-  if(receipt?.state!=='verified_restore'||receipt.sha256!==manifest.snapshot_sha256||receipt.archive_sha256!==manifest.archive_sha256)invalid(storage.id);
   requireCurrentCache(cache,receipt,storage);
   const db=new DatabaseSync(cache,{readOnly:true,timeout:1000,allowExtension:false});
   try{

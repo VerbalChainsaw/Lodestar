@@ -4,6 +4,7 @@ import { mkdtemp, readFile, writeFile, readdir, mkdir, rm } from 'node:fs/promis
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { handleHook } from '../scripts/lodestar-hook.mjs';
 import { authorizePrompt, attestTool, executeWork, executeHandoff, recordTail, captureNotes, extractNotes, parseHandoffCommand, canonical, sessionRecordId } from '../scripts/lodestar-runtime.mjs';
@@ -23,6 +24,17 @@ async function invoke(family,command,args={},override={}) {
  if(family==='handoff'&&command!=='status') await authorizePrompt({...h,prompt:`handoff ${command}`},data);
  const token=await attestTool(h,data);assert.equal(token.allowed,true,token.reason);
  return (family==='work'?executeWork:executeHandoff)(`lodestar__${name}`,token.updatedInput,data,opts);
+}
+const journalFiles = async (directory = data) => (await readdir(path.join(directory, 'requests')))
+  .filter((name) => /^[0-9a-f]{64}\.json$/u.test(name));
+async function loseJournalResponse(file, saved, directory = data) {
+  const scope = createHash('sha256').update(canonical(
+    [saved.host.sessionId, saved.host.cwd, saved.operation.split('.')[0]],
+  )).digest('hex');
+  const pending = path.join(directory, 'request-pending', scope);
+  await mkdir(pending, { recursive: true });
+  await writeFile(path.join(pending, path.basename(file)), '');
+  await writeFile(file, canonical({ ...saved, state: 'unknown', result: undefined }));
 }
 test('exact authorization and tokens bind tool, arguments, TTL and single use',async()=>{
  assert.equal(parseHandoffCommand("don't handoff now"),null);assert.equal(parseHandoffCommand('$handoff now'),'now');
@@ -145,16 +157,16 @@ test('journal keeps exact requests and confirmed replay avoids duplicate dispatc
  const h={...host,turn_id:'recovery',tool_use_id:'same-logical-call',tool_name:'lodestar_work_start',tool_input:{report:'Recovery'}}, token=await attestTool(h,data);
  const first=await executeWork(h.tool_name,token.updatedInput,data,opts);
  const secondToken=await attestTool(h,data);const second=await executeWork(h.tool_name,secondToken.updatedInput,data,opts);assert.deepEqual(second,first);
- const files=await readdir(path.join(data,'requests'));const journals=await Promise.all(files.map(f=>readFile(path.join(data,'requests',f),'utf8').then(JSON.parse)));
+ const files=await journalFiles();const journals=await Promise.all(files.map(f=>readFile(path.join(data,'requests',f),'utf8').then(JSON.parse)));
  assert.ok(journals.every(j=>j.request.v===5&&j.request.write_basis&&j.request.request_id&&j.host.toolUseId));assert.ok(journals.every(j=>j.state==='confirmed'));
 });
 
 test('unknown journal replays exact original receipt; stale original basis is rejected',async()=>{
  const h={...host,turn_id:'unknown-outcome',tool_use_id:'original-request',tool_name:'lodestar_work_start',tool_input:{report:'Original operation'}}, t=await attestTool(h,data);
  const first=await executeWork(h.tool_name,t.updatedInput,data,opts);
- const files=await readdir(path.join(data,'requests'));let file,saved;
+ const files=await journalFiles();let file,saved;
  for(const f of files){const j=JSON.parse(await readFile(path.join(data,'requests',f),'utf8'));if(j.host.turnId===h.turn_id){file=path.join(data,'requests',f);saved=j;break;}}
- const requestBytes=canonical(saved.request);await writeFile(file,canonical({...saved,state:'unknown',result:undefined}));
+ const requestBytes=canonical(saved.request);await loseJournalResponse(file,saved);
  const again=await attestTool({...h,turn_id:'later-reconciliation',tool_use_id:'new-host-call'},data);const replay=await executeWork(h.tool_name,again.updatedInput,data,opts);assert.equal(replay.result.record.id,first.result.record.id);
  const settled=JSON.parse(await readFile(file,'utf8'));assert.equal(canonical(settled.request),requestBytes);assert.equal(settled.result.request.replayed,true);
  const runtime=await import(pathToFileURL(path.join(path.dirname(entry),'codex-plugin/scripts/lodestar-runtime.mjs')));
@@ -177,10 +189,10 @@ test('handoff now recovers unknown second phase before any new checkpoint',async
  const h={...host,turn_id:'two-phase-original',tool_use_id:'two-phase-tool',tool_name:'lodestar_handoff_now',tool_input:args};
  await authorizePrompt({...h,prompt:'handoff now'},data);
  const token=await attestTool(h,data);const first=await executeHandoff(h.tool_name,token.updatedInput,data,opts);
- const files=await readdir(path.join(data,'requests'));let file,saved;
+ const files=await journalFiles();let file,saved;
  for(const name of files){const j=JSON.parse(await readFile(path.join(data,'requests',name),'utf8'));if(j.host.turnId===h.turn_id&&j.operation==='handoff.now'){file=path.join(data,'requests',name);saved=j;break;}}
  assert.ok(saved);const original=canonical(saved.request);
- await writeFile(file,canonical({...saved,state:'unknown',result:undefined}));
+ await loseJournalResponse(file,saved);
  const runtime=await import(pathToFileURL(path.join(path.dirname(entry),'codex-plugin/scripts/lodestar-runtime.mjs')));
  const read=()=>runtime.runInstalledLodestar(['start','--cwd',root,'--session',host.session_id,'--agent','codex','--harness','codex'],{env});
  const before=await read();
@@ -190,7 +202,10 @@ test('handoff now recovers unknown second phase before any new checkpoint',async
  await authorizePrompt({...retry,prompt:'handoff now'},data);const newToken=await attestTool(retry,data);
  const replay=await executeHandoff(h.tool_name,newToken.updatedInput,data,opts);assert.equal(replay.result.record.id,first.result.record.id);
  const settled=JSON.parse(await readFile(file,'utf8'));assert.equal(canonical(settled.request),original);assert.equal(settled.result.request.replayed,true);
- assert.equal((await read()).revision,before.revision);assert.equal((await readdir(path.join(data,'requests'))).length,files.length);
+ await authorizePrompt({...retry,prompt:'handoff now'},data);
+ const duplicate=await attestTool(retry,data);
+ assert.deepEqual(await executeHandoff(h.tool_name,duplicate.updatedInput,data,opts),replay);
+ assert.equal((await read()).revision,before.revision);assert.equal((await journalFiles()).length,files.length);
 });
 
 test('committed work survives response disconnect and exact replay prevents another dispatch', async (t) => {
@@ -209,7 +224,7 @@ test('committed work survives response disconnect and exact replay prevents anot
  const exit=await closed;clearTimeout(timer);
  assert.equal(exit.status,1);assert.equal(exit.signal,null);assert.match(stderr,/^Lodestar MCP response delivery failed/);assert.doesNotMatch(stderr,/Unhandled|\n\s+at /);
  const committed=await read();assert.equal(committed.revision,before.revision+1);
- const journals=await Promise.all((await readdir(path.join(data,'requests'))).map(file=>readFile(path.join(data,'requests',file),'utf8').then(JSON.parse)));
+ const journals=await Promise.all((await journalFiles()).map(file=>readFile(path.join(data,'requests',file),'utf8').then(JSON.parse)));
  const saved=journals.find(j=>j.host.turnId===h.turn_id);
  assert.equal(saved.state,'confirmed');assert.equal(saved.result.request.committed_revision,committed.revision);
  assert.equal(journals.filter(j=>j.host.turnId===h.turn_id).length,1);
@@ -217,4 +232,82 @@ test('committed work survives response disconnect and exact replay prevents anot
  const retry=await attestTool(h,data);
  await executeWork(h.tool_name,retry.updatedInput,data,opts);
  assert.equal((await read()).revision,committed.revision);
+});
+
+test('bound journal retries preserve the original store, request and receipt', async () => {
+  const runtime = await import(pathToFileURL(path.join(path.dirname(entry), 'codex-plugin/scripts/lodestar-runtime.mjs')));
+  const other = { ...env, LODESTAR_DB: path.join(root, 'other-store.db') };
+  await runtime.runInstalledLodestar(['init'], { env: other });
+  const check = (selected) => runtime.runInstalledLodestar(['doctor', '--quick'], { env: selected });
+  const otherBefore = await check(other);
+  const storeData = path.join(root, 'store-rebind-plugin');
+  const h = { ...host, turn_id: 'rebind-a', tool_use_id: 'stable-tool-call', tool_name: 'lodestar_work_start',
+    tool_input: { report: 'Receipt remains in the original store' } };
+  async function submit(selected) {
+    const token = await attestTool(h, storeData);
+    return executeWork(h.tool_name, token.updatedInput, storeData, { env: selected });
+  }
+  const initial = await submit(env);
+  const [name] = await journalFiles(storeData);
+  const file = path.join(storeData, 'requests', name);
+  const confirmed = JSON.parse(await readFile(file, 'utf8'));
+  await assert.rejects(submit(other), /different database instance or epoch/u);
+  assert.equal((await check(other)).revision, otherBefore.revision);
+  await loseJournalResponse(file, confirmed, storeData);
+  const before = await readFile(file, 'utf8');
+  await assert.rejects(submit(other), /different database instance or epoch/u);
+  assert.equal(await readFile(file, 'utf8'), before);
+  const originalRevision = (await check(env)).revision;
+  assert.deepEqual(await submit(env), initial);
+  const reconciled = JSON.parse(await readFile(file, 'utf8'));
+  assert.deepEqual(reconciled.request, confirmed.request);
+  assert.match(reconciled.result.receipt_id, /^mutation-receipt:/u);
+  assert.equal(reconciled.result.receipt_id, confirmed.result.receipt_id);
+  assert.equal(reconciled.result.request.replayed, true);
+  assert.equal((await check(env)).revision, originalRevision);
+  assert.equal((await check(other)).revision, otherBefore.revision);
+});
+
+test('legacy malformed journals are preserved and excluded from unrelated writes', async () => {
+  const storeData = path.join(root, 'legacy-plugin');
+  const pendingRoot = path.join(storeData, 'requests');
+  await mkdir(pendingRoot, { recursive: true });
+  const h = { ...host, turn_id: 'legacy-damage', tool_use_id: 'original', tool_name: 'lodestar_work_start',
+    tool_input: { report: 'Legacy work' } };
+  const key = (text) => createHash('sha256').update(text).digest('hex');
+  const name = `${key(`codex-plugin:${key(canonical([h.session_id, h.turn_id, h.tool_use_id, 'work.start']))}`)}.json`;
+  await writeFile(path.join(pendingRoot, name), '{');
+  async function submit(input) {
+    const token = await attestTool(input, storeData);
+    return executeWork(input.tool_name, token.updatedInput, storeData, opts);
+  }
+  const next = { ...h, session_id: 'other-session' };
+  await submit(next);
+  assert.equal(await readFile(path.join(pendingRoot, 'quarantined', name), 'utf8'), '{');
+  await assert.rejects(submit(h), /original Lodestar request is quarantined/u);
+  await writeFile(path.join(pendingRoot, `${'f'.repeat(64)}.json`), '{');
+  await submit({ ...next, turn_id: 'warm-index' });
+});
+
+test('missing indexed journal blocks a new request only in the affected scope', async (t) => {
+  const storeData = await mkdtemp(path.join(root, 'orphaned-journal-fixture-'));
+  t.after(() => rm(storeData, { recursive: true, force: true }));
+  const runtime = await import(pathToFileURL(path.join(path.dirname(entry), 'codex-plugin/scripts/lodestar-runtime.mjs')));
+  const h = { ...host, session_id: 'orphan-fixture-session', turn_id: 'original-turn',
+    tool_use_id: 'same-tool', tool_name: 'lodestar_work_start', tool_input: { report: 'Original' } };
+  async function submit(input) {
+    const token = await attestTool(input, storeData);
+    return executeWork(input.tool_name, token.updatedInput, storeData, opts);
+  }
+  await submit(h);
+  const [name] = await journalFiles(storeData);
+  const file = path.join(storeData, 'requests', name);
+  await loseJournalResponse(file, JSON.parse(await readFile(file, 'utf8')), storeData);
+  await rm(file);
+  const check = () => runtime.runInstalledLodestar(['doctor', '--quick'], { env });
+  const before = (await check()).revision;
+  await assert.rejects(submit({ ...h, turn_id: 'new-turn' }), /indexed Lodestar request is missing/u);
+  assert.equal((await check()).revision, before);
+  await submit({ ...h, session_id: 'unrelated-orphan-test-session' });
+  assert.equal((await check()).revision, before + 1);
 });

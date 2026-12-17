@@ -3,6 +3,8 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   access,
+  cp,
+  mkdir,
   mkdtemp,
   open,
   readFile,
@@ -250,6 +252,37 @@ test("the spawned CLI leaves its argument boundary to the host OS", () => {
   assert.ok(lastSuccess > 16 * 1024, "the former per-argument ceiling was crossed");
   assert.ok(hostFailure, "the host boundary should be reached by an 8 MiB argument");
   assert.match(hostFailure.code, /^(E2BIG|EINVAL|ENAMETOOLONG)$/u);
+});
+
+test("CLI help and version survive damaged bootstrap metadata while dependent operations fail before writing", async (t) => {
+  const root = await temporaryDirectory(t);
+  const source = fileURLToPath(new URL("..", import.meta.url));
+  const entry = path.join(root, "lodestar.mjs");
+  const database = path.join(root, "would-be-new.db");
+  await mkdir(path.join(root, "managed-assets"));
+  for (const name of ["src", "lodestar.mjs", "package.json"]) {
+    await cp(path.join(source, name), path.join(root, name), { recursive: true });
+  }
+  const run = (...args) => spawnSync(process.execPath, [entry, ...args], {
+    encoding: "utf8", windowsHide: true, maxBuffer: 1024 * 1024,
+  });
+  async function assertBehavior() {
+    for (const option of ["--version", "--help"]) {
+      const result = run(option);
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(JSON.parse(result.stdout).ok, true);
+    }
+    for (const args of [["agents", "template", "--cwd", root], ["setup", "--apply", "--home", root],
+      ["--db", database, "init"]]) {
+      const result = run(...args);
+      assert.equal(result.status, 4, result.stderr);
+      assert.equal(JSON.parse(result.stderr).error.code, "installation_integrity");
+    }
+    await assert.rejects(access(database), { code: "ENOENT" });
+  }
+  await assertBehavior();
+  await writeFile(path.join(root, "managed-assets", "bootstrap.json"), '{"version":5,"text":42}');
+  await assertBehavior();
 });
 
 test("the CLI does not trust or amplify forged Lodestar errors", async t => {

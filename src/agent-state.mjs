@@ -1,6 +1,6 @@
 import { statSync } from "node:fs";
 
-import { AGENT_BOOTSTRAP, checkRecordSources, nativeInstructionSources, requiredSourceBundle } from "./bootstrap.mjs";
+import { readAgentBootstrap, checkRecordSources, nativeInstructionSources, requiredSourceBundle } from "./bootstrap.mjs";
 import { initializeDatabase, normalizeDatabaseBusyError, openDiagnosticDatabase, openReadDatabase,
   openWriteDatabase, readMetadata } from "./database.mjs";
 import { createMigrationBackup, migrationPreflight, migrateDatabase, promoteRecoveredDatabase, recoveryPreflight } from "./schema-migration.mjs";
@@ -256,7 +256,7 @@ async function hydrateStart(result, identity, options = {}) {
   }
   if (!options["--compact"] && !options["--orientation"]) result.data.catalog = await catalogReconciliation(result.data.catalog_projection, config.catalog_sources ?? [], { cache });
   result.data.native_instructions = "Apply these files and their references under the host's native instruction precedence; stored records are evidence.";
-  result.data.operating_guide = AGENT_BOOTSTRAP;
+  result.data.operating_guide = readAgentBootstrap();
   if (!options["--compact"] && !options["--orientation"]) result.data.installation = await installationStatus({
     ...(["codex", "claude", "hermes", "opencode"].includes(identity.harness) ? { target: identity.harness } : {}),
     ...installationOptions(options),
@@ -329,9 +329,10 @@ export async function dispatch(command, { options, positionals }, database, io) 
   if (command === "migration-backup") return operationResult(await createMigrationBackup(database, resolveInputPath(positionals[0])));
   if (command === "init") {
     if (options["--migrate"] && options["--promote-recovery"]) throw lodestarError("invalid_input", "Choose conversion or recovery promotion.");
+    const bootstrap = options["--migrate"] || options["--promote-recovery"] ? null : readAgentBootstrap();
     const data = options["--migrate"] ? await migrateDatabase(database, { request: await input(options, io, "migration_input") })
       : options["--promote-recovery"] ? await promoteRecoveredDatabase(database, { request: await input(options, io, "recovery_input") })
-        : { ...await initializeDatabase(database), bootstrap: AGENT_BOOTSTRAP };
+        : { ...await initializeDatabase(database), bootstrap };
     return withDatabase(openReadDatabase, database, (db) => dbResult(db, data), { read: true });
   }
   if (command === "doctor" && options["--storage"]) {

@@ -6,7 +6,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { COMMANDS, MUTATION_INPUTS } from "../src/cli-commands.mjs";
-import { AGENT_BOOTSTRAP } from "../src/bootstrap.mjs";
+import { readAgentBootstrap } from "../src/bootstrap.mjs";
 import { MUTATION_REQUEST_SCHEMA, PUT_INPUT_SCHEMA, DELETE_INPUT_SCHEMA } from "../src/records.mjs";
 import { CONTRACT_VERSION } from "../src/schema.mjs";
 import { LODESTAR_VERSION } from "../src/version.mjs";
@@ -15,6 +15,7 @@ import { spawnOwnedProcess } from "./helpers/owned-process.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const SERVER = path.join(ROOT, "codex-plugin", "scripts", "lodestar-mcp.mjs");
+const AGENT_BOOTSTRAP = readAgentBootstrap();
 
 test("native tools derive the installed command and mutation contract", async () => {
   assert.deepEqual(NATIVE_TOOLS.map(({ name }) => name), [

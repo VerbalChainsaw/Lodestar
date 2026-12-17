@@ -7,12 +7,13 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import test from "node:test";
 import { runCli } from "../src/cli.mjs";
-import { AGENT_BOOTSTRAP } from "../src/bootstrap.mjs";
+import { readAgentBootstrap } from "../src/bootstrap.mjs";
 import { runInstalledLodestar } from "../codex-plugin/scripts/lodestar-runtime.mjs";
 import { renderWindowsPosixShim, renderWslShim } from "../src/windows-install.mjs";
 import { fixture } from "./helpers/contract.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
+const AGENT_BOOTSTRAP = readAgentBootstrap();
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 test("Lodestar's native and plugin metadata permit automatic Codex invocation", async () => {

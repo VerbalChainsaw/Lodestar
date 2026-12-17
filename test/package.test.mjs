@@ -6,10 +6,11 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { AGENT_BOOTSTRAP } from "../src/bootstrap.mjs";
+import { readAgentBootstrap } from "../src/bootstrap.mjs";
 import { LODESTAR_VERSION } from "../src/cli.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const AGENT_BOOTSTRAP = readAgentBootstrap();
 
 function parsePackageArtifact(stdout) {
   const result = JSON.parse(stdout);

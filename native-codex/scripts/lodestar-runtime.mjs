@@ -368,7 +368,9 @@ export async function coreMcpBinding(env = process.env, resolveRuntime) {
 }
 
 async function runLodestar(args, input = "", options = {}) {
+  options.signal?.throwIfAborted();
   const runtime = await installed(options);
+  options.signal?.throwIfAborted();
   // Carry the selected installation into the transport without changing the host environment.
   const env = { ...(options.env ?? process.env),
     LODESTAR_NODE: runtime.launch.command, LODESTAR_ENTRY: runtime.launch.args[0] };
@@ -409,26 +411,136 @@ function verifyOwner(record, family, start, host) {
     throw new Error("Exact target does not belong to this project, checkout and host session");
   }
 }
-async function unresolvedRequests(host, dataDir, family) {
+const requestFamily = (operation) => operation.split(".")[0];
+const pendingState = (saved) => saved.state === "unknown" || saved.state === "prepared";
+const requestName = /^[0-9a-f]{64}\.json$/u;
+const pendingDirectory = (dataDir, host, family) =>
+  path.join(dataDir, "request-pending", digest([host.sessionId, host.cwd, family]));
+
+async function readRequestJournal(file) {
+  const saved = await readJson(file);
+  if (!saved?.host || typeof saved.host.sessionId !== "string" || typeof saved.host.cwd !== "string" ||
+      typeof saved.operation !== "string" || typeof saved.suffix !== "string" ||
+      saved.request?.v !== 5 || typeof saved.request.request_id !== "string" || !saved.request.write_basis ||
+      path.basename(file) !== `${key(saved.request.request_id)}.json` ||
+      !["prepared", "unknown", "confirmed", "rejected"].includes(saved.state) ||
+      (saved.state === "confirmed" && !saved.result)) {
+    throw new SyntaxError(`Invalid Lodestar request journal: ${file}`);
+  }
+  return saved;
+}
+
+async function directoryEntries(directory) {
+  try { return await readdir(directory); }
+  catch (error) { if (error.code === "ENOENT") return []; throw error; }
+}
+
+async function indexPendingRequest(dataDir, saved, journal) {
+  const directory = pendingDirectory(dataDir, saved.host, requestFamily(saved.operation));
+  await mkdir(directory, { recursive: true });
+  await (await open(path.join(directory, path.basename(journal)), "a", 0o600)).close();
+}
+
+async function ensurePendingIndex(dataDir, signal) {
   const directory = path.join(dataDir, "requests");
-  let files = [];
-  try { files = await readdir(directory); } catch (error) { if (error.code !== "ENOENT") throw error; }
+  const ready = path.join(directory, "pending-index-v1");
+  if (existsSync(ready)) return;
+  const release = await acquireLocalGuard(path.join(directory, "pending-index.sqlite"));
+  try {
+    if (existsSync(ready)) return;
+    for (const name of await directoryEntries(directory)) {
+      signal?.throwIfAborted();
+      if (!requestName.test(name)) continue;
+      const file = path.join(directory, name);
+      let saved;
+      try { saved = await readRequestJournal(file); }
+      catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+        const quarantine = path.join(directory, "quarantined");
+        await mkdir(quarantine, { recursive: true });
+        const destination = path.join(quarantine, name);
+        if (existsSync(destination)) throw new Error(`A quarantined Lodestar request already exists: ${destination}`);
+        await rename(file, destination);
+        continue;
+      }
+      if (pendingState(saved)) await indexPendingRequest(dataDir, saved, file);
+    }
+    await atomicWrite(ready, { version: 1 });
+  } finally { release(); }
+}
+
+async function unresolvedRequests(host, dataDir, family, options = {}) {
+  await ensurePendingIndex(dataDir, options.signal);
+  const directory = pendingDirectory(dataDir, host, family);
   const pending = [];
-  for (const name of files.filter((file) => file.endsWith(".json"))) {
-    const file = path.join(directory, name), saved = await readJson(file);
-    if (["unknown", "prepared"].includes(saved.state)
-        && saved.host.sessionId === host.sessionId && saved.host.cwd === host.cwd
-        && saved.operation.split(".")[0] === family) pending.push({ file, saved });
+  for (const name of await directoryEntries(directory)) {
+    options.signal?.throwIfAborted();
+    if (!requestName.test(name)) continue;
+    const file = path.join(dataDir, "requests", name);
+    let saved;
+    try { saved = await readRequestJournal(file); }
+    catch (error) {
+      if (error.code === "ENOENT") {
+        throw new Error(`An indexed Lodestar request is missing. Reconcile before writing in this scope: ${file}`);
+      }
+      throw error;
+    }
+    if (saved.host.sessionId !== host.sessionId || saved.host.cwd !== host.cwd ||
+        requestFamily(saved.operation) !== family) throw new Error(`Pending request index identity mismatch: ${file}`);
+    if (pendingState(saved)) pending.push({ file, saved });
   }
   return pending;
 }
+
+async function withinRequestScope(host, dataDir, family, options, run) {
+  await ensurePendingIndex(dataDir, options.signal);
+  const release = await acquireLocalGuard(path.join(dataDir, "request-guards", `${digest([host.sessionId, family])}.sqlite`));
+  try { return await run(); }
+  finally { release(); }
+}
+
+async function clearPendingIndex(dataDir, saved, journal) {
+  const file = path.join(pendingDirectory(dataDir, saved.host, requestFamily(saved.operation)), path.basename(journal));
+  try { await unlink(file); }
+  catch (error) { if (error.code !== "ENOENT") throw error; }
+}
+function verifyJournalStore(saved, current) {
+  const basis = saved.request.write_basis;
+  if (current.database_instance_id !== basis.database_instance_id || current.database_epoch !== basis.database_epoch) {
+    throw new Error("The saved Lodestar request belongs to a different database instance or epoch. Select its original store before reconciling.");
+  }
+}
+const hostRequestId = (host, suffix) => `codex-plugin:${digest([host.sessionId, host.turnId, host.toolUseId, suffix])}`;
+
+async function exactJournal(host, dataDir, suffix) {
+  const directory = path.join(dataDir, "requests");
+  const name = `${key(hostRequestId(host, suffix))}.json`;
+  const journal = path.join(directory, name);
+  try { return { journal, saved: await readRequestJournal(journal) }; }
+  catch (error) { if (error.code !== "ENOENT") throw error; }
+  const quarantined = path.join(directory, "quarantined", name);
+  if (existsSync(quarantined)) throw new Error(`The original Lodestar request is quarantined and needs reconciliation: ${quarantined}`);
+  const alias = path.join(directory, "reconciliations", name);
+  let original;
+  try { ({ original } = await readJson(alias)); }
+  catch (error) { if (error.code === "ENOENT") return { journal, alias }; throw error; }
+  if (typeof original !== "string" || !requestName.test(original) || original === name) {
+    throw new Error(`Invalid Lodestar reconciliation reference: ${alias}`);
+  }
+  const target = path.join(directory, original);
+  return { journal: target, saved: await readRequestJournal(target), reconciled: true };
+}
+
 async function mutateOwned(operation, host, dataDir, buildInput, options = {}, suffix = operation, observed = null) {
-  const requestId = `codex-plugin:${key(canonical([host.sessionId, host.turnId, host.toolUseId, suffix]))}`;
-  let journal = path.join(dataDir, "requests", `${key(requestId)}.json`);
-  let saved;
-  try { saved = await readJson(journal); } catch (error) { if (error.code !== "ENOENT") throw error; }
+  if (!options.requestScopeHeld) {
+    return withinRequestScope(host, dataDir, requestFamily(operation), options, () =>
+      mutateOwned(operation, host, dataDir, buildInput, { ...options, requestScopeHeld: true }, suffix, observed));
+  }
+  const requestId = hostRequestId(host, suffix);
+  let { journal, saved, reconciled, alias } = await exactJournal(host, dataDir, suffix);
+  let preparedHere = false;
   if (!saved) {
-    const pending = await unresolvedRequests(host, dataDir, operation.split(".")[0]);
+    const pending = await unresolvedRequests(host, dataDir, requestFamily(operation), options);
     for (const { file, saved: candidate } of pending) {
       if (candidate.operation !== operation || candidate.suffix !== suffix
           || candidate.host.argsDigest !== host.argsDigest) {
@@ -439,18 +551,20 @@ async function mutateOwned(operation, host, dataDir, buildInput, options = {}, s
     if (pending.length) {
       saved = pending[0].saved;
       journal = pending[0].file;
-      host = saved.host;
+      reconciled = true;
+      await atomicWrite(alias, { original: path.basename(journal) });
     }
   }
 
   if (saved && (saved.operation !== operation || saved.host.cwd !== host.cwd || saved.host.sessionId !== host.sessionId
-      || saved.host.turnId !== host.turnId || saved.host.toolUseId !== host.toolUseId
+      || (!reconciled && (saved.host.turnId !== host.turnId || saved.host.toolUseId !== host.toolUseId))
       || saved.host.argsDigest !== host.argsDigest || saved.suffix !== suffix)) {
     throw new Error("Recovery journal identity mismatch");
   }
+  if (reconciled) host = saved.host;
   if (!saved) {
     const start = observed?.start ?? await readMutationContext(host, options);
-    const family = operation.split(".")[0];
+    const family = requestFamily(operation);
     const id = family === "pending" ? `codex-plugin:pending:${key(requestId)}`
       : sessionRecordId(family, start.data.project, host);
     const exact = observed?.exact ?? await exactRecord(id, host, options, start.revision);
@@ -465,23 +579,36 @@ async function mutateOwned(operation, host, dataDir, buildInput, options = {}, s
     }
     const input = buildInput(id, record, start);
     saved = { operation, suffix, host, request: { v: 5, request_id: requestId, write_basis: writeBasis, input }, state: "prepared" };
-    await atomicWrite(journal, saved);
+    await indexPendingRequest(dataDir, saved, journal);
+    try { await atomicWrite(journal, saved); }
+    catch (error) { await clearPendingIndex(dataDir, saved, journal); throw error; }
+    preparedHere = true;
   }
-  if (saved.state === "confirmed") return saved.result;
   if (saved.state === "rejected") throw new Error("This logical request was rejected; use a new host tool call after correcting the failure");
+  if (!preparedHere) {
+    const current = observed?.start ?? await runLodestar(["doctor", "--quick"], "", options);
+    verifyJournalStore(saved, current);
+  }
+  if (saved.state === "confirmed") {
+    return saved.result;
+  }
   const runtime = await installed(options);
+  let result;
   try {
-    const result = await runLodestar([...runtime.mutationCommand(operation, saved.request),
+    result = await runLodestar([...runtime.mutationCommand(operation, saved.request),
       "--session", host.sessionId, "--agent", "codex", "--harness", "codex"],
     canonical(saved.request), { ...options, operation, effect: "domain_write" });
-    await atomicWrite(journal, { ...saved, state: "confirmed", result });
-    return result;
   } catch (error) {
-    await atomicWrite(journal, { ...saved, state: error.toolResult?.write_outcome === "rejected" ? "rejected" : "unknown",
+    const state = preparedHere && error.toolResult?.write_outcome === "rejected" ? "rejected" : "unknown";
+    await atomicWrite(journal, { ...saved, state,
       failure: error.toolResult ?? { message: error.message } });
+    if (state === "rejected") await clearPendingIndex(dataDir, saved, journal);
     error.message += ` Recovery journal: ${journal}. Replay only this exact original request.`;
     throw error;
   }
+  await atomicWrite(journal, { ...saved, state: "confirmed", result });
+  await clearPendingIndex(dataDir, saved, journal);
+  return result;
 }
 function validatePacket(value, schema = HANDOFF_PACKET_SCHEMA, label = "packet") {
   const kind = Array.isArray(value) ? "array" : value === null ? "null" : typeof value;
@@ -550,24 +677,30 @@ export async function executeHandoff(toolName, rawInput, dataDir, options = {}) 
   const { host, args } = await consume(toolName, rawInput, dataDir, options.now?.() ?? Date.now());
   const command = toolCommand(toolName);
   if (command === "status") return { command, result: (await runLodestar(["handoff", "status", ...identityArgs(host)], "", options)).data };
-  if (command === "now") {
-    // A lost second-phase response must settle before another checkpoint is written.
-    const pending = await unresolvedRequests(host, dataDir, "handoff");
-    for (const { file, saved } of pending) {
-      const samePhase = saved.operation === "handoff.now" && saved.suffix === "handoff.now"
-        || saved.operation === "handoff.checkpoint" && saved.suffix === "handoff.now.checkpoint";
-      if (!samePhase || saved.host.argsDigest !== host.argsDigest) {
-        throw new Error(`An earlier mutation has an unresolved outcome. Reconcile its exact original request before a new write: ${file}`);
-      }
+  return withinRequestScope(host, dataDir, "handoff", options, async () => {
+    const scoped = { ...options, requestScopeHeld: true };
+    if (command === "now") await prepareHandoffNow(host, args, dataDir, scoped);
+    const envelope = await mutateOwned(`handoff.${command}`, host, dataDir, (id) =>
+      ["arm", "checkpoint"].includes(command) ? { id, checkpoint: checkpointFromPacket(args.packet) }
+        : { id, reason: command === "now" ? "Host-authorized handoff now" : "Host-authorized handoff disarm" }, scoped);
+    return { command, result: envelope.data };
+  });
+}
+
+async function prepareHandoffNow(host, args, dataDir, options) {
+  // A lost second-phase response must settle before another checkpoint is written.
+  if ((await exactJournal(host, dataDir, "handoff.now")).saved) return;
+  const pending = await unresolvedRequests(host, dataDir, "handoff", options);
+  for (const { file, saved } of pending) {
+    const samePhase = saved.operation === "handoff.now" && saved.suffix === "handoff.now"
+      || saved.operation === "handoff.checkpoint" && saved.suffix === "handoff.now.checkpoint";
+    if (!samePhase || saved.host.argsDigest !== host.argsDigest) {
+      throw new Error(`An earlier mutation has an unresolved outcome. Reconcile its exact original request before a new write: ${file}`);
     }
-    if (pending.length > 1) throw new Error("Multiple unresolved handoff phases require explicit reconciliation");
-    const finalPhasePending = pending.some(({ saved }) => saved.operation === "handoff.now");
-    if (!finalPhasePending) await mutateOwned("handoff.checkpoint", host, dataDir, (id) => ({ id, checkpoint: checkpointFromPacket(args.packet) }), options, "handoff.now.checkpoint");
   }
-  const envelope = await mutateOwned(`handoff.${command}`, host, dataDir, (id) =>
-    ["arm", "checkpoint"].includes(command) ? { id, checkpoint: checkpointFromPacket(args.packet) }
-      : { id, reason: command === "now" ? "Host-authorized handoff now" : "Host-authorized handoff disarm" }, options);
-  return { command, result: envelope.data };
+  if (pending.length > 1) throw new Error("Multiple unresolved handoff phases require explicit reconciliation");
+  const finalPhasePending = pending.some(({ saved }) => saved.operation === "handoff.now");
+  if (!finalPhasePending) await mutateOwned("handoff.checkpoint", host, dataDir, (id) => ({ id, checkpoint: checkpointFromPacket(args.packet) }), options, "handoff.now.checkpoint");
 }
 export async function recordTail(input, role, text, options = {}) {
   if (typeof text !== "string" || !text.trim()) return false;
@@ -668,9 +801,16 @@ async function compactionBinding(input) {
   }
   return binding;
 }
-const compactionOptions = (binding, options) => binding.database
-  ? { ...options, env: { ...(options.env ?? process.env), LODESTAR_DB: binding.database } }
-  : options;
+function compactionOptions(binding, options) {
+  if (!binding.database) return options;
+  const root = realpathSync(binding.project_root);
+  const database = realpathSync(binding.database);
+  const relative = path.relative(root, database);
+  if (!relative || relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) {
+    throw new Error("Workspace database binding escaped the checkout.");
+  }
+  return { ...options, env: { ...(options.env ?? process.env), LODESTAR_DB: database } };
+}
 
 // Startup and resume need no write basis or multi-read compaction recovery.
 // Only an existing explicit checkout+session binding can opt into a read.
@@ -690,16 +830,6 @@ export async function recoverWorkOnResume(input, options = {}) {
   const deadline = AbortSignal.timeout(5_000);
   const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
   try {
-    // The project binding may name a disposable database, never a symlink
-    // redirect outside that project.
-    if (binding.database) {
-      const root = realpathSync(input.cwd);
-      const database = realpathSync(binding.database);
-      const relative = path.relative(root, database);
-      if (!relative || relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) {
-        throw new Error("Workspace database binding escaped the checkout.");
-      }
-    }
     const result = await runLodestar(args, "", {
       ...compactionOptions(binding, options), signal, timeoutMs: 5_000, maxOutputBytes: 1_048_576,
     });
@@ -729,9 +859,13 @@ export async function recoverWorkOnResume(input, options = {}) {
   }
 }
 
-async function compactionRead(input, binding, options) {
+async function compactionRead(input, binding, options, pending = null) {
   const host = { sessionId: input.session_id, cwd: input.cwd };
   const start = await readMutationContext(host, options);
+  if (pending && (pending.database_instance_id !== start.database_instance_id ||
+      pending.database_epoch !== start.database_epoch)) {
+    throw new Error("The pending compact checkpoint belongs to a different database instance or epoch.");
+  }
   const check = await runLodestar(["work", "check", "--cwd", host.cwd,
     "--at-revision", String(start.revision), "--", binding.intent_record_id], "", options);
   if (check.more !== false || check.data?.complete !== true) {
@@ -744,41 +878,82 @@ async function compactionRead(input, binding, options) {
     .map((field) => [field, check.data[field]]));
   return { host, start, check, exact, id, projection, semantic: digest(projection) };
 }
-async function replayCompactionPending(host, dataDir, options) {
-  const pending = await unresolvedRequests(host, dataDir, "handoff");
+async function replayCompactionPending(host, binding, dataDir, options) {
+  const pending = await unresolvedRequests(host, dataDir, "handoff", options);
   if (pending.length > 1) throw new Error("Multiple pending handoff requests require explicit reconciliation");
   if (!pending.length) return;
   const { file, saved } = pending[0];
   if (saved.operation !== "handoff.checkpoint" || !saved.suffix.startsWith("compact:")) {
     throw new Error(`A non-compaction handoff request is unresolved: ${file}`);
   }
+  const references = saved.request.input?.checkpoint?.references;
+  if (!Array.isArray(references) || !references.some((reference) =>
+    reference.kind === "lodestar-work-check" && reference.intent_record_id === binding.intent_record_id)) {
+    throw new Error(`An unresolved compaction request belongs to a different work binding: ${file}`);
+  }
   if ((saved.automatic_replays ?? 0) >= 1) {
     throw new Error(`Automatic exact replay was already attempted; reconcile the saved request: ${file}`);
   }
+  const current = await runLodestar(["doctor", "--quick"], "", options);
+  verifyJournalStore(saved, current);
   // Save the replay count before dispatch. The guarded original request and ID stay intact.
   await atomicWrite(file, { ...saved, automatic_replays: 1 });
   await mutateOwned(saved.operation, saved.host, dataDir,
-    () => { throw new Error("Exact replay must never build a new request"); }, options, saved.suffix);
+    () => { throw new Error("Exact replay must never build a new request"); }, options, saved.suffix, { start: current });
 }
-function compactRecoveryMarker(input, dataDir) {
+function compactScope(input) {
   for (const field of ["session_id", "cwd"]) safe(input[field], field, 32_768);
-  return path.join(dataDir, "compact-recovery", `${key(canonical([path.resolve(input.cwd), input.session_id]))}.pending`);
+  return digest([path.resolve(input.cwd), input.session_id]);
 }
 
-async function markCompactRecovery(input, dataDir) {
-  const file = compactRecoveryMarker(input, dataDir);
+// The file carries no application state. SQLite's OS lock releases even if a
+// host kills the hook, and cannot be reclaimed while another owner is active.
+async function acquireLocalGuard(file) {
   await mkdir(path.dirname(file), { recursive: true });
-  try { await (await open(file, "wx", 0o600)).close(); }
-  catch (error) { if (error.code !== "EEXIST") throw error; }
+  const { DatabaseSync } = await import("node:sqlite");
+  const guard = new DatabaseSync(file, { timeout: 0 });
+  try { guard.exec("BEGIN IMMEDIATE"); }
+  catch (error) {
+    guard.close();
+    if (error.errcode === 5 || error.errcode === 6) {
+      throw Object.assign(new Error("A Lodestar operation already owns this local guard; retry after it finishes."), { code: "lodestar_guard_busy" });
+    }
+    throw error;
+  }
+  return () => guard.close();
+}
+
+const compactGuard = (input, dataDir) => acquireLocalGuard(path.join(dataDir, "compaction", `${compactScope(input)}.sqlite`));
+const compactRecoveryMarker = (input, dataDir) => path.join(dataDir, "compact-recovery", `${compactScope(input)}.pending`);
+const compactBindingId = (binding) => digest([binding.intent_record_id, binding.database ?? null]);
+
+async function markCompactRecovery(input, dataDir, binding, start) {
+  await atomicWrite(compactRecoveryMarker(input, dataDir), {
+    generation: randomBytes(16).toString("hex"), binding: compactBindingId(binding),
+    database_instance_id: start.database_instance_id, database_epoch: start.database_epoch,
+  });
+}
+async function readRecoveryMarker(file) {
+  if (!file) return null;
+  try { return await readFile(file, "utf8"); }
+  catch (error) { if (error.code === "ENOENT") return null; throw error; }
 }
 
 export async function recoverCompactForHook(input, dataDir, options = {}, { pendingOnly = false } = {}) {
   const marker = dataDir && compactRecoveryMarker(input, dataDir);
-  if (pendingOnly && (!marker || !existsSync(marker))) return null;
-  const context = await compactRecoveryContext(input, dataDir, options);
-  if (context !== null && marker) {
-    try { await unlink(marker); }
-    catch (error) { if (error.code !== "ENOENT") throw error; }
+  const pending = await readRecoveryMarker(marker);
+  if (pendingOnly && pending === null) return null;
+  const context = await compactRecoveryContext(input, dataDir, options,
+    pending ? JSON.parse(pending) : null);
+  if (context !== null && pending !== null) {
+    options.onRecoveryEmission?.(async () => {
+      let release;
+      try { release = await compactGuard(input, dataDir); }
+      catch (error) { if (error.code === "lodestar_guard_busy") return; throw error; }
+      try {
+        if (await readRecoveryMarker(marker) === pending) await unlink(marker);
+      } finally { release(); }
+    });
   }
   return context;
 }
@@ -789,21 +964,19 @@ export async function checkpointForCompaction(input, dataDir, options = {}) {
   options = compactionOptions(binding, options);
   const host = hookHost(input, "PreCompact");
   if (!dataDir) throw new Error("Compaction checkpoint requires the plugin journal directory");
-  const lock = path.join(dataDir, "compaction", `${key(canonical([host.cwd, host.sessionId]))}.lock`);
-  await mkdir(path.dirname(lock), { recursive: true });
-  let handle;
-  try { handle = await open(lock, "wx", 0o600); }
-  catch (error) { if (error.code === "EEXIST") throw new Error(`Compaction attempt is already locked; inspect before recovery: ${lock}`); throw error; }
+  const release = await compactGuard(input, dataDir);
   try {
-    await replayCompactionPending(host, dataDir, options);
+    await withinRequestScope(host, dataDir, "handoff", options, () =>
+      replayCompactionPending(host, binding, dataDir, { ...options, requestScopeHeld: true }));
     const read = await compactionRead(input, binding, options);
     if (read.exact.ok && read.exact.data.data.state !== "open") {
       throw new Error("Bound session handoff is closed or cancelled; explicit rearming is required");
     }
     const previous = read.exact.ok ? read.exact.data.data.checkpoint.references : [];
+    await markCompactRecovery(input, dataDir, binding, read.start);
     if (previous.some((reference) => reference.kind === "lodestar-work-check"
+        && reference.intent_record_id === binding.intent_record_id
         && reference.semantic_sha256 === read.semantic)) {
-      await markCompactRecovery(input, dataDir);
       return { bound: true, changed: false, handoff_id: read.id, revision: read.exact.data.revision };
     }
     const requestHost = { ...host, argsDigest: read.semantic };
@@ -821,29 +994,32 @@ export async function checkpointForCompaction(input, dataDir, options = {}) {
       } };
     }, { ...options, basisReads: [read.check] },
     `compact:${read.semantic}:${read.exact.ok ? read.exact.data.revision : "absent"}`, { start: read.start });
-    await markCompactRecovery(input, dataDir);
     return { bound: true, changed: true, handoff_id: read.id,
       revision: result.data.record.revision, receipt: result.request };
-  } finally { await handle.close(); await unlink(lock); }
+  } finally { release(); }
 }
-export async function compactRecoveryContext(input, dataDir, options = {}) {
+export async function compactRecoveryContext(input, dataDir, options = {}, pending = null) {
   const binding = await compactionBinding(input);
   if (!binding) return null;
+  if (pending && pending.binding !== compactBindingId(binding)) {
+    throw new Error("The pending compact checkpoint belongs to a different work binding.");
+  }
   options = compactionOptions(binding, options);
-  const read = await compactionRead(input, binding, options);
-  const pending = await unresolvedRequests(read.host, dataDir, "handoff");
+  const read = await compactionRead(input, binding, options, pending);
+  const unresolved = await unresolvedRequests(read.host, dataDir, "handoff", options);
   const status = read.exact.ok ? read.exact.data.data.state : "not_saved";
   const saved = read.exact.ok ? read.exact.data.data.checkpoint.references
     .find((reference) => reference.kind === "lodestar-work-check") : null;
   const launch = options.resolveRuntime?.() ?? resolveLaunch(options.env ?? process.env);
   const context = { version: 1, source: "current public Lodestar reads; supplied results are not test proof",
-    checkpoint_status: status, pending_requests: pending.map(({ file }) => file),
-    saved_checkpoint_matches_current: saved?.semantic_sha256 === read.semantic,
+    checkpoint_status: status, pending_requests: unresolved.map(({ file }) => file),
+    saved_checkpoint_matches_current: saved?.intent_record_id === binding.intent_record_id &&
+      saved.semantic_sha256 === read.semantic,
     read_access: { node: launch.command, cli: launch.args[0],
       database: (options.env ?? process.env).LODESTAR_DB ?? null,
       current_work_check_args: ["work", "check", "--cwd", input.cwd, "--", binding.intent_record_id],
       saved_handoff_get_args: ["get", "--", read.id] },
-    must_read_before_action: status !== "open" || pending.length > 0
+    must_read_before_action: status !== "open" || unresolved.length > 0
       || read.projection.continuity?.complete !== true,
     current: redact(read.projection).value };
   const prefix = "Lodestar compact recovery (v1):\n";

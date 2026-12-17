@@ -9,6 +9,8 @@ import { resolvePluginData } from "./lodestar-mcp.mjs";
 import { assertJsonValue, readHookJson } from "./lodestar-json.mjs";
 
 const script = fileURLToPath(import.meta.url);
+// Leave time for the final journal write and stdout before the host timeout.
+const HOOK_BUDGET_MS = { PreCompact: 15_000, SessionStart: 15_000, UserPromptSubmit: 7_000, Stop: 7_000 };
 const captureResult = (errors) => ({ continue: true, ...(errors.length ? {
   captureErrors: errors, systemMessage: `Lodestar optional capture failed: ${errors.join("; ")}` } : {}) });
 async function optionalCapture(run, label, errors) {
@@ -21,6 +23,12 @@ export async function handleHook(input, dataDir, options = {}) {
   }
   catch { return { continue: false, stopReason: "lodestar_invalid_input",
     systemMessage: "Lodestar hook input contains unsupported JSON values." }; }
+  const budget = Object.hasOwn(HOOK_BUDGET_MS, input.hook_event_name)
+    ? HOOK_BUDGET_MS[input.hook_event_name] : undefined;
+  if (budget) {
+    const deadline = AbortSignal.timeout(budget);
+    options = { ...options, signal: options.signal ? AbortSignal.any([options.signal, deadline]) : deadline };
+  }
   if (input.hook_event_name === "PreCompact") {
     try {
       const result = await checkpointForCompaction(input, dataDir, options);
@@ -82,6 +90,25 @@ if (process.argv[1] && path.resolve(process.argv[1]) === script) {
   }
   if (inputReady) {
     const dataDir = resolvePluginData();
-    process.stdout.write(JSON.stringify(await handleHook(input, dataDir, boundRuntimeOptions(dataDir))));
+    let afterEmission;
+    const output = await handleHook(input, dataDir, {
+      ...boundRuntimeOptions(dataDir), onRecoveryEmission: (complete) => { afterEmission = complete; },
+    });
+    try {
+      await new Promise((resolve, reject) => {
+        process.stdout.once("error", reject);
+        process.stdout.write(JSON.stringify(output), (error) => {
+          if (error) reject(error);
+          else {
+            process.stdout.off("error", reject);
+            resolve();
+          }
+        });
+      });
+      await afterEmission?.();
+    } catch {
+      process.stderr.write("Lodestar hook could not finish emitting its result or clearing its recovery marker.\n");
+      process.exitCode = 1;
+    }
   }
 }

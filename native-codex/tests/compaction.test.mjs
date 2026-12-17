@@ -4,7 +4,8 @@ import { mkdtemp, mkdir, writeFile, readFile, readdir, realpath, rm, unlink } fr
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { createHash, randomUUID } from 'node:crypto';
 import { handleHook } from '../scripts/lodestar-hook.mjs';
 import { canonical, authorizePrompt, attestTool, executeHandoff } from '../scripts/lodestar-runtime.mjs';
@@ -68,23 +69,34 @@ async function fixture(t) {
 const pre = (f, extra = {}) => handleHook({ ...f.host, hook_event_name: 'PreCompact', trigger: 'manual', ...extra }, f.data, f.options);
 const start = f => read(f, ['start', '--cwd', f.root, ...identity(f)]);
 const resume = f => handleHook({ session_id: f.host.session_id, cwd: f.root, source: 'compact', hook_event_name: 'SessionStart' }, f.data, f.options);
-const resumeWork = (f, extra = {}) => {
+const runHook = (f, input) => {
   const processResult = spawnSync(process.execPath, [hook], {
     env: { ...f.env, PLUGIN_DATA: f.data }, encoding: 'utf8', windowsHide: true,
-    timeout: 10_000, maxBuffer: 1024 * 1024, input: JSON.stringify({
-      session_id: f.host.session_id, cwd: f.root, hook_event_name: 'SessionStart', source: 'resume', ...extra }) });
+    timeout: 20_000, maxBuffer: 1024 * 1024,
+    input: JSON.stringify({ ...f.host, ...input }),
+  });
   assert.equal(processResult.error, undefined, processResult.error?.message);
   assert.equal(processResult.status, 0, processResult.stderr);
   return JSON.parse(processResult.stdout);
 };
+const resumeWork = (f, extra = {}) => runHook(f, { hook_event_name: 'SessionStart', source: 'resume', ...extra });
 async function journal(f) {
   const folder = path.join(f.data, 'requests');
   const files = await readdir(folder);
-  for (const name of files) {
+  for (const name of files.filter((entry) => /^[0-9a-f]{64}\.json$/u.test(entry))) {
     const file = path.join(folder, name), saved = JSON.parse(await readFile(file, 'utf8'));
     if (saved.suffix.startsWith('compact:')) return { file, saved };
   }
   throw new Error('No compaction request journal');
+}
+async function loseJournalResponse(f, file, saved) {
+  const scope = createHash('sha256').update(canonical(
+    [saved.host.sessionId, saved.host.cwd, 'handoff'],
+  )).digest('hex');
+  const directory = path.join(f.data, 'request-pending', scope);
+  await mkdir(directory, { recursive: true });
+  await writeFile(path.join(directory, path.basename(file)), '');
+  await writeFile(file, canonical({ ...saved, state: 'unknown', result: undefined }));
 }
 
 // These tests exercise hook/core process integration; they do not dispatch native
@@ -182,13 +194,65 @@ test('next prompt recovers a missed compact-start once, with zero database write
   const unavailable = await submit({}, { ...f.options,
     env: { ...f.env, LODESTAR_ENTRY: path.join(f.root, 'fake-missing-core.mjs') } });
   assert.match(unavailable.systemMessage, /compact recovery/);
-  const recovered = await submit();
+  const withoutEmission = await submit();
+  assert.match(withoutEmission.hookSpecificOutput.additionalContext, /Preserve the synthetic goal/);
+  const child = spawn(process.execPath, [hook], {
+    env: { ...f.env, PLUGIN_DATA: f.data }, windowsHide: true,
+  });
+  t.after(() => child.kill());
+  const closed = once(child, 'close');
+  let stderr = '';
+  child.stderr.setEncoding('utf8').on('data', (text) => { stderr += text; });
+  child.stdout.destroy();
+  child.stdin.end(JSON.stringify({ ...f.host, hook_event_name: 'UserPromptSubmit', prompt: 'Closed stdout' }));
+  assert.deepEqual(await closed, [1, null]);
+  assert.match(stderr, /could not finish emitting/u);
+  const recovered = runHook(f, { hook_event_name: 'UserPromptSubmit', prompt: 'Continue the synthetic work' });
   assert.equal(recovered.continue, true, recovered.systemMessage);
   assert.equal(recovered.hookSpecificOutput.hookEventName, 'UserPromptSubmit');
   assert.match(recovered.hookSpecificOutput.additionalContext, /Preserve the synthetic goal/);
   assert.match(recovered.hookSpecificOutput.additionalContext, /Local-only Codex can deliver/);
   assert.deepEqual(await submit(), { continue: true });
   assert.equal((await start(f)).revision, before);
+});
+
+test('emitting an older recovery cannot retire a newer compaction generation', async (t) => {
+  const f = await fixture(t);
+  assert.equal((await pre(f)).continue, true);
+  let finishOldEmission;
+  const input = { ...f.host, hook_event_name: 'UserPromptSubmit', prompt: 'Continue the synthetic work' };
+  const prepared = await handleHook(input, f.data, {
+    ...f.options, onRecoveryEmission: (fn) => { finishOldEmission = fn; },
+  });
+  assert.ok(prepared.hookSpecificOutput?.additionalContext);
+  const later = await pre(f, { turn_id: 'newer-compaction-generation' });
+  assert.match(later.systemMessage, /unchanged/u);
+  await finishOldEmission();
+  assert.ok(runHook(f, input).hookSpecificOutput?.additionalContext);
+  assert.deepEqual(runHook(f, input), { continue: true });
+});
+
+test('compaction guard remains held by a live process and recovers after termination', async (t) => {
+  const f = await fixture(t);
+  const scope = createHash('sha256').update(canonical([f.root, f.host.session_id])).digest('hex');
+  const directory = path.join(f.data, 'compaction');
+  await mkdir(directory, { recursive: true });
+  const child = spawn(process.execPath, ['--input-type=module', '-e',
+    "import { DatabaseSync } from 'node:sqlite'; const db = new DatabaseSync(process.argv[1]);" +
+    "db.exec('BEGIN IMMEDIATE'); console.log('locked'); setInterval(() => {}, 1000);",
+    path.join(directory, `${scope}.sqlite`)], { windowsHide: true });
+  const closed = once(child, 'close');
+  t.after(() => child.kill());
+  const [ready] = await once(child.stdout, 'data');
+  assert.match(ready.toString(), /locked/u);
+  const blocked = await pre(f);
+  assert.equal(blocked.continue, false);
+  assert.match(blocked.systemMessage, /already owns this local guard/u);
+  child.kill();
+  await closed;
+  const recovered = await pre(f, { turn_id: 'after-killed-hook' });
+  assert.equal(recovered.continue, true, recovered.systemMessage);
+  assert.match(recovered.systemMessage, /saved/u);
 });
 test('unbound and wrong-session events do nothing; invalid matching binding stops before compaction', async (t) => {
   const f = await fixture(t), before = (await start(f)).revision;
@@ -236,13 +300,13 @@ test('missing bound intent fails visibly and does not write a guessed checkpoint
 test('unknown committed response replays the exact journal once; unresolved second attempt blocks', async (t) => {
   const f = await fixture(t); assert.equal((await pre(f)).continue, true);
   const { file, saved } = await journal(f), original = canonical(saved.request);
-  await writeFile(file, canonical({ ...saved, state: 'unknown', result: undefined }));
+  await loseJournalResponse(f, file, saved);
   const before = (await start(f)).revision;
   const result = await pre(f, { turn_id: 'later-replay-turn' }); assert.equal(result.continue, true, result.systemMessage);
   const recovered = JSON.parse(await readFile(file, 'utf8'));
   assert.equal(canonical(recovered.request), original); assert.equal(recovered.automatic_replays, 1);
   assert.equal(recovered.result.request.replayed, true); assert.equal((await start(f)).revision, before);
-  await writeFile(file, canonical({ ...recovered, state: 'unknown', result: undefined }));
+  await loseJournalResponse(f, file, recovered);
   const blocked = await pre(f, { turn_id: 'third-turn' }); assert.equal(blocked.continue, false);
   assert.match(blocked.systemMessage, /already attempted/); assert.equal((await start(f)).revision, before);
 });
@@ -258,7 +322,9 @@ test('oversized recovery names full literal reads; post-checkpoint decision chan
   assert(JSON.stringify(check.data.continuity).includes('Reopened on new fixture evidence'));
 });
 
-async function traceCompaction(t, f, { beforeCheckpoint = async () => {}, beforeFreshness = async () => {} } = {}) {
+async function traceCompaction(t, f, {
+  beforeCheckpoint = async () => {}, beforeFreshness = async () => {}, onCall = () => {},
+} = {}) {
   // Forward through the real CLI while exposing the per-hook process boundary.
   // The wrapper lives only in this disposable fixture and uses its exact DB.
   const root = path.join(f.root, 'traced-install');
@@ -274,6 +340,7 @@ async function traceCompaction(t, f, { beforeCheckpoint = async () => {}, before
     'export { combineReadBases } from ' + source('src/operator-actions.mjs') + ';\n');
   globalThis[symbol] = async (args, options) => {
     calls.push(['handoff', 'work'].includes(args[0]) ? args.slice(0, 2).join(' ') : args[0]);
+    onCall(args, options);
     if (calls.length === 4 && args[0] === 'get') await beforeFreshness(args);
     if (args[0] === 'handoff' && args[1] === 'checkpoint') await beforeCheckpoint();
     return core.runInstalledLodestar(args, { ...options, env: f.env });
@@ -282,6 +349,28 @@ async function traceCompaction(t, f, { beforeCheckpoint = async () => {}, before
   f.options.env = { ...f.env, LODESTAR_ENTRY: path.join(root, 'lodestar.mjs') };
   return calls;
 }
+
+test('the compact prompt shares one cancellation deadline across its complete read sequence', async (t) => {
+  const f = await fixture(t);
+  assert.equal((await pre(f)).continue, true);
+  const before = (await start(f)).revision;
+  const abort = new AbortController();
+  const signals = [];
+  const calls = await traceCompaction(t, f, { onCall: (_args, options) => {
+    signals.push(options.signal);
+    if (signals.length === 2) abort.abort();
+  } });
+  const submit = (options) => handleHook({ ...f.host, hook_event_name: 'UserPromptSubmit',
+    prompt: 'Continue after compact' }, f.data, options);
+  const cancelled = await submit({ ...f.options, signal: abort.signal });
+  assert.equal(cancelled.continue, true);
+  assert.match(cancelled.systemMessage, /compact recovery/u);
+  assert.deepEqual(calls, ['start', 'work check']);
+  assert.ok(signals[0] instanceof AbortSignal);
+  assert.equal(signals[1], signals[0]);
+  assert.ok((await submit(f.options)).hookSpecificOutput?.additionalContext);
+  assert.equal((await start(f)).revision, before);
+});
 
 test('bound checkpoint uses one startup and an exact revision refresh; other sessions do not view it', async (t) => {
   const f = await fixture(t);
@@ -292,6 +381,29 @@ test('bound checkpoint uses one startup and an exact revision refresh; other ses
   assert.equal(saved.continue, true, saved.systemMessage);
   assert.match(saved.systemMessage, /saved/);
   assert.deepEqual(calls, ['start', 'work check', 'get', 'get', 'handoff checkpoint']);
+});
+
+test('compaction leaves an unresolved original request untouched after rebinding work in the same store', async (t) => {
+  const f = await fixture(t);
+  const before = (await start(f)).revision;
+  let attempted = 0;
+  await traceCompaction(t, f, { beforeCheckpoint: () => {
+    attempted++;
+    throw new Error('Fixture disconnected before dispatch');
+  } });
+  assert.equal((await pre(f)).continue, false);
+  assert.equal(attempted, 1);
+  const { file, saved } = await journal(f);
+  assert.equal(saved.state, 'unknown');
+  await writeFile(path.join(f.root, '.omx/lodestar-compaction.json'), JSON.stringify({
+    ...f.binding, intent_record_id: 'knowledge:different-bound-work',
+  }));
+  const retry = await pre(f, { turn_id: 'after-binding-change' });
+  assert.equal(retry.continue, false);
+  assert.match(retry.systemMessage, /different work binding/u);
+  assert.equal(attempted, 1);
+  assert.deepEqual(JSON.parse(await readFile(file, 'utf8')), saved);
+  assert.equal((await start(f)).revision, before);
 });
 
 test('checkpoint still rejects when a linked work-check decision changes before write', async (t) => {
