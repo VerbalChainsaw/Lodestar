@@ -214,7 +214,7 @@ function Start-Ui([object]$fixture,[bool]$waitReady=$true) {
   $script:app=[Diagnostics.Process]::Start($psi)
   Assert ($null -ne $script:app) 'Loader process did not start.'
   $script:stderrTask=$script:app.StandardError.ReadToEndAsync()
-  Assert-AppIdentity
+  Wait-Until { Assert-AppIdentity; $true } 'selected Loader executable identity' 5
   if ($waitReady) { Wait-Until { Visible @('EditRecord') } 'editable fixture detail' 45 }
 }
 function Track-Child([int]$id) {
@@ -596,7 +596,7 @@ try {
   $failed=$true
   $script:report.result='FAIL'
   $script:report.errors += [ordered]@{case=$script:activeCase;at=[DateTimeOffset]::UtcNow.ToString('o');message=$_.Exception.Message;
-    position=$_.InvocationInfo.PositionMessage}
+    position=$_.InvocationInfo.PositionMessage;stack=$_.ScriptStackTrace}
 } finally {
   Cleanup-Owned
   Write-Report
