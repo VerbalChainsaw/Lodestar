@@ -9,7 +9,7 @@
 [Operator recipes](docs/operator-recipes.md) · [Reference](docs/README.md) · [3.0.5 release notes](docs/releases/v3.0.5.md) · [FAQ](Q&A.md)
 
 This checkout targets **Lodestar 3.0.5**, paired with native Codex adapter
-**1.4.12**. An explicit checkout and session binding lets Codex recover the current
+**1.4.13**. An explicit checkout and session binding lets Codex recover the current
 work and next action on startup or resume. Unbound startup shows a routing hint
 without reading the database.
 See the [release notes](docs/releases/v3.0.5.md). Check GitHub Releases for
