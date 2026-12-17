@@ -319,7 +319,7 @@ entries excluded by the selected database path. A malformed entry stays visible
 with replay disabled and an inspection action. Failed refresh keeps the last
 listing and reports that it is stale or incomplete.
 
-Loader checks again when you open **Pending saves** or press **Refresh** there.
+Open **Pending saves** in Loader and press **Refresh** for a fresh receipt check.
 Unpublished preparations are kept separately from actual save attempts and
 cannot be replayed. A journal from the same exact CLI code selected through a
 portable config remains eligible even when the original call was direct.

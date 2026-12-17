@@ -790,7 +790,7 @@ public partial class MainWindow : Window
             ShowDetailPane();
             return;
         }
-        PageSubtitle.Text = "Review saved requests and preserved evidence. Only eligible items can be replayed. Nothing is resent automatically.";
+        PageSubtitle.Text = "Use Refresh to check receipts again. Only eligible items can be replayed. Nothing is resent automatically.";
         SpecialList.ItemsSource = pending.Count > 0 ? rows.Select(x => (object)new PendingRow(x)).ToArray() :
             [new NoteRow("No unresolved journaled saves.")];
     }
@@ -1462,12 +1462,11 @@ public partial class MainWindow : Window
         ClearDetailForNavigation();
         _workspace = "commands"; ConfigureWorkspace();
     }
-    private async void RecoveryClicked(object sender, RoutedEventArgs e)
+    private void RecoveryClicked(object sender, RoutedEventArgs e)
     {
         if (!CanLeaveDraft()) return;
         ClearDetailForNavigation();
         _workspace = "recovery"; ConfigureWorkspace();
-        await RefreshRecoveryUiAsync();
     }
     private void ConnectionClicked(object sender, RoutedEventArgs e)
     {
