@@ -82,7 +82,13 @@ public static class LodestarHealth
                     "observed", "Older runtime, offline archive, other store or unpublished evidence. Not an active queue."));
             if (unresolved > 0)
             {
-                issues.Add(new($"{unresolved} current saved request(s) need attention. Open Pending saves for details.", "pending-saves"));
+                var single = unresolved == 1 ? pendingSaves.Single(item => !item.IsRetainedHistory) : null;
+                var message = single is null
+                    ? $"{unresolved} current saved requests need attention. Open Pending saves for details."
+                    : single.ReplayEligible
+                        ? $"Unresolved {single.OperationId} for {single.RecordId}. Open Pending saves for details."
+                        : $"{single.Label}: replay is blocked. {single.Issue} Open Pending saves for details.";
+                issues.Add(new(message, "pending-saves"));
                 attention = true;
             }
         }
