@@ -297,8 +297,10 @@ identify the retained bytes and corrective action.
 ### Shared recovery and journal ownership
 
 Use the same database and interface configuration in both applications. Loader
-refreshes shared recovery during capability discovery and explicit library
-refresh. Manager's Recovery menu includes a shared CLI/Loader section.
+reconciles exact receipts on startup, after choosing a runtime, and on explicit
+refresh. While open, it makes a bounded read-only follow-up on unavailable
+receipts or incomplete recovery reads. Manager's Recovery menu includes a
+shared CLI/Loader section.
 
 ```json
 ["--db", "<database>", "recovery", "list", "--interface-config", "<interfaces.json>"]
@@ -319,10 +321,22 @@ entries excluded by the selected database path. A malformed entry stays visible
 with replay disabled and an inspection action. Failed refresh keeps the last
 listing and reports that it is stale or incomplete.
 
-Open **Pending saves** in Loader and press **Refresh** for a fresh receipt check.
-Unpublished preparations are kept separately from actual save attempts and
-cannot be replayed. A journal from the same exact CLI code selected through a
-portable config remains eligible even when the original call was direct.
+Open **Pending saves** for active cases. **Show retained save history** lists
+unpublished preparations, different-store entries, previous-runtime requests
+with no proof, and receipts whose cold archive is offline. Those are not an
+active retry queue. **Refresh** rechecks receipts without dispatching writes.
+A matching request ID, normalized payload and store epoch settle the saved
+request by read alone, including an already-committed request with no response.
+
+Loader can resume a previously submitted record edit once at startup when its
+exact native configuration, frozen bytes, original Loader actor and dispatch
+binding all match, and the current store proves there is no receipt. The core
+records a local one-attempt claim before dispatching. The original record
+preconditions still apply. It does not automatically create records, delete,
+replay other producers' requests, restore archives, resend conflicts, or
+promote preparations. The claim does not alter the original saved request.
+A journal from the same exact CLI code selected through a portable config
+remains eligible for deliberate replay when its outcome is still unresolved.
 Historical-runtime evidence is never granted replay just because its files
 still exist. A matching current receipt can settle it without executing a
 write; a cold or unverified receipt and a different store remain visible for

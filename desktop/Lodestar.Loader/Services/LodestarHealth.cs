@@ -73,19 +73,18 @@ public static class LodestarHealth
         else
         {
             observed = true;
-            var unresolved = pendingSaves.Count(item => !item.IsUnpublished);
-            var staged = pendingSaves.Count - unresolved;
+            var unresolved = pendingSaves.Count(item => !item.IsRetainedHistory);
+            var retained = pendingSaves.Count - unresolved;
             observations.Add(new("Unresolved saves", unresolved.ToString(CultureInfo.InvariantCulture),
                 unresolved == 0 ? "ok" : "attention"));
-            if (staged > 0)
-                observations.Add(new("Unpublished preparations", staged.ToString(CultureInfo.InvariantCulture),
-                    "observed", "Preserved staging files; not dispatched. Inspect Pending saves for details."));
-            foreach (var pending in pendingSaves.Where(item => !item.IsUnpublished))
-                issues.Add(new(pending.ReplayEligible
-                    ? $"Unresolved {pending.OperationId} request {pending.RequestId} for {pending.RecordId}; outcome requires review."
-                    : $"{pending.Label}: {pending.OperationId} {pending.RecordId}; replay is blocked. Inspect {pending.JournalDirectory}: {pending.Issue}",
-                    "pending-saves"));
-            if (unresolved > 0) attention = true;
+            if (retained > 0)
+                observations.Add(new("Retained save history", retained.ToString(CultureInfo.InvariantCulture),
+                    "observed", "Older runtime, offline archive, other store or unpublished evidence. Not an active queue."));
+            if (unresolved > 0)
+            {
+                issues.Add(new($"{unresolved} current saved request(s) need attention. Open Pending saves for details.", "pending-saves"));
+                attention = true;
+            }
         }
 
         if (doctor is null)

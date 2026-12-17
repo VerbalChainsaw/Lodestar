@@ -78,7 +78,7 @@ public sealed record SaveResult(bool Saved, bool MayHaveCommitted, bool Requires
     string RequestId, string? Error, CliResult? Cli);
 
 public sealed record PendingSaveListing(IReadOnlyList<PendingSave> Items, string? Error,
-    string JournalRoot, string? Category = null);
+    string JournalRoot, string? Category = null, int Settled = 0);
 
 public sealed record RefreshOutcome(bool Complete, long? Revision, DateTimeOffset? ReadAt,
     string? Error);
@@ -104,9 +104,11 @@ public sealed record PendingSave(string RequestId, string RecordId, string Datab
     DateTimeOffset CreatedAt, string JournalDirectory, bool ReplayEligible = true, string? Issue = null,
     string OperationId = "put", string? ProjectRoot = null, bool CommitReported = false,
     long? CommittedRevision = null, string? ReceiptId = null, string? RecoveryKey = null,
-    string? RecoveryState = null)
+    string? RecoveryState = null, bool AutomaticReplayEligible = false)
 {
     public bool IsUnpublished => RecoveryState == "unpublished_preparation";
+    public bool IsRetainedHistory => RecoveryState is "previous_runtime" or "receipt_offline" or
+        "other_store_epoch" or "unpublished_preparation";
     public string Label => RecoveryState switch
     {
         "unpublished_preparation" => "Unpublished preparation",
@@ -114,7 +116,8 @@ public sealed record PendingSave(string RequestId, string RecordId, string Datab
         "receipt_conflict" => "Receipt does not match",
         "receipt_unverified" => "Receipt needs verification",
         "other_store_epoch" => "Different store or recovery epoch",
-        "previous_runtime" => "Previous runtime · needs review",
+        "previous_runtime" => "Previous runtime · retained",
+        "automatic_attempt_unresolved" => "Automatic attempt did not settle the save",
         _ => CommitReported ? "Commit reported · verify receipt" :
             ReplayEligible ? "Unknown outcome · exact replay available" : "Journal needs inspection"
     };

@@ -2,13 +2,13 @@
 import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, stat, writeFile } from 'node:fs/promises';
 import { dirname, resolve, join } from 'node:path';
 import { Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 
 const [rootArg, cliArg, nodeArg, loaderArg, recoveryMode] = process.argv.slice(2);
-if (recoveryMode && !['before-dispatch', 'after-commit'].includes(recoveryMode)) throw new Error('Unknown fixture recovery mode.');
+if (recoveryMode && !['before-dispatch', 'after-commit', 'native-startup', 'native-conflict', 'native-stale'].includes(recoveryMode)) throw new Error('Unknown fixture recovery mode.');
 if (!rootArg || !cliArg || !nodeArg || !loaderArg) throw new Error('Expected new fixture root, packaged CLI, Node, Loader.');
 const root = resolve(rootArg), cli = resolve(cliArg), node = resolve(nodeArg), loader = resolve(loaderArg);
 if (existsSync(root)) throw new Error('Fixture root already exists; refusing reuse: ' + root);
@@ -75,22 +75,57 @@ if (recoveryMode) {
   // wrapper around its mutation transport. A wrapper correctly fails the
   // production same-runtime guard and cannot qualify replay.
   const core = name => import(pathToFileURL(join(dirname(cli), 'src', name)).href);
-  const { directInterfaceSelection } = await core('interface-config.mjs');
+  const { directInterfaceSelection, loadInterfaceConfig, sourceDigest } = await core('interface-config.mjs');
   const { prepareCliJournal } = await core('recovery-journal.mjs');
   const { dispatch } = await core('agent-state.mjs');
   const id = 'fact:loader-editable';
   const original = good('read exact editable fixture', call('get', id));
   const name = 'Replay exact frozen fixture request';
-  const request = { v: 5, request_id: 'fixture-' + randomUUID(), write_basis: original.data.write_basis,
-    input: { mode: 'update', id, set: { name }, remove: [] } };
+  const basis = original.data.write_basis;
+  const input = { mode: 'update', id, set: { name }, remove: [] };
+  const hash = value => createHash('sha256').update(value).digest('hex');
+  const native = recoveryMode.startsWith('native-');
+  const request = native ? {
+    v: 5, request_id: 'll-' + randomUUID(),
+    database_instance_id: basis.database_instance_id, database_epoch: basis.database_epoch,
+    project_scope: basis.project_scope, checkout: basis.checkout,
+    actor: { id: 'user:fixture', agent: 'human', harness: 'loader', session: null },
+    preconditions: basis.targets.map(({ expected_revision, ...target }) => ({ target, expected_revision })),
+    input,
+  } : { v: 5, request_id: 'fixture-' + randomUUID(), write_basis: basis, input };
   const body = JSON.stringify(request);
   const parsed = { options: {}, positionals: [] };
-  const journal = await prepareCliJournal(await directInterfaceSelection(database), 'put', parsed,
-    ['put'], { stdin: Readable.from([body]) });
-  // Deliberately simulate a missing acknowledgement: do not store or retire a
-  // response. The "after" case has an authoritative Store receipt already.
-  if (recoveryMode === 'after-commit') await dispatch('put', parsed, database, {});
-  recovery = { mode: recoveryMode, folder: journal.folder, id: request.request_id,
-    sha256: createHash('sha256').update(body).digest('hex'), before_revision: original.revision };
+  let folder;
+  if (native) {
+    folder = join(root, 'pending', request.request_id);
+    await mkdir(folder, { recursive: true });
+    const configured = await loadInterfaceConfig(configPath, { requireLoader: false });
+    const executable = await stat(node, { bigint: true });
+    const ticks = executable.mtimeNs / 100n + 621355968000000000n;
+    const digest = await sourceDigest(root, cli);
+    const nativeFingerprint = hash([configured.generation, node, String(executable.size), String(ticks),
+      cli, digest, database].join('\n'));
+    const ctx = { request_id: request.request_id, record_id: id, request_sha256: hash(body),
+      operation: 'put', project_root: null, project_scope: null, project_id: null,
+      config: configPath, generation: configured.generation, fingerprint: nativeFingerprint,
+      database, database_instance_id: request.database_instance_id, database_epoch: request.database_epoch,
+      prior_outcome_unknown: false, dispatch_sha256: hash(JSON.stringify({operation:'put',cwd:null,request_sha256:hash(body)})) };
+    await writeFile(join(folder, 'request.json'), body);
+    await writeFile(join(folder, 'context.json'), JSON.stringify(ctx));
+    if (recoveryMode !== 'native-startup') {
+      const changed = { ...request, ...(recoveryMode === 'native-stale' ? { request_id: 'fixture-' + randomUUID() } : {}),
+        input: {...input, set: { name: 'Never replace this committed value' } } };
+      const file = join(root, 'competing-write.json');
+      await writeFile(file, JSON.stringify(changed));
+      good('commit competing edit', call('put', '--file', file));
+    }
+  } else {
+    const journal = await prepareCliJournal(await directInterfaceSelection(database), 'put', parsed,
+      ['put'], { stdin: Readable.from([body]) });
+    folder = journal.folder;
+    if (recoveryMode === 'after-commit') await dispatch('put', parsed, database, {});
+  }
+  recovery = { mode: recoveryMode, folder, id: request.request_id,
+    sha256: hash(body), before_revision: original.revision };
 }
 console.log(JSON.stringify({ root, config: configPath, database, projectId, recordId: 'fact:loader-editable', recovery }));
