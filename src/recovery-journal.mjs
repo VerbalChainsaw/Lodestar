@@ -302,8 +302,8 @@ export async function listRecovery(selection) {
             }
             receipt=receiptForJournal(journal);
             receiptId=receipt.id;
-            if(receipt.state==="confirmed"){
-              state="confirmed_commit";
+            if(receipt.state==="confirmed"||receipt.state==="retired_confirmed"){
+              state=receipt.state==="confirmed"?"confirmed_commit":"confirmed_retired_commit";
             } else if(receiptDisplay[receipt.state]){
               const [kind,issue,action]=receiptDisplay[receipt.state];
               const reported=journal.settled && journal.response?.ok===true;
