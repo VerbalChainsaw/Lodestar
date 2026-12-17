@@ -743,7 +743,8 @@ public sealed partial class LodestarService : IAsyncDisposable
         {
             var items = MergeSharedRecovery(EnumeratePendingSaves(enumerate ?? Directory.EnumerateDirectories));
             _lastPendingSaves = items;
-            return new(items, _sharedRecoveryError, _journalRoot, _sharedRecoveryError is null ? null : "shared_recovery_incomplete");
+            return new(items, _sharedRecoveryError, _journalRoot,
+                _sharedRecoveryError is null ? null : "shared_recovery_incomplete", _sharedSettled.Count);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or SecurityException)
         {
@@ -1463,7 +1464,8 @@ public sealed partial class LodestarService : IAsyncDisposable
         var shared = _sharedPending.Where(item => item.RequestId == requestId || item.RecoveryKey == requestId).ToArray();
         if (shared.Length > 1) return new(false, true, true, requestId,
             "Several journals share this request ID. Select the specific journal key from recovery list before replay.", null);
-        if (shared.Length == 1 && !EnumeratePendingSaves(Directory.EnumerateDirectories).Any(item => item.RequestId == requestId && item.ReplayEligible))
+        if (shared.Length == 1 && (!shared[0].ReplayEligible ||
+            !EnumeratePendingSaves(Directory.EnumerateDirectories).Any(item => item.RequestId == requestId && item.ReplayEligible)))
             return await RecoverSharedAsync(shared[0], cancellation);
         var item = PendingSaves().FirstOrDefault(p => p.RequestId == requestId);
         if (item is null) return new(false, false, false, requestId, "No unresolved request with that ID was found.", null);

@@ -164,7 +164,7 @@ test('rejection delivered through complete output file retires its exact stored 
   assert.deepEqual(await readdir(rootFor(f)),[]);
 });
 
-test('earlier unknown committed dispatch survives a later busy rejection and exact recovery returns its receipt', async t => {
+test('earlier unknown committed dispatch survives a later busy rejection and read-only recovery verifies both exact journals', async t => {
   const f = await fixture(t), body = await bodyFor(f, 'note:unknown-before-rejection');
   const original = await commitBeforeResponse(f, 'put', body);
   const bytes = await readFile(path.join(original.folder, 'request.json'));
@@ -176,12 +176,13 @@ test('earlier unknown committed dispatch survives a later busy rejection and exa
     if (name !== path.basename(original.folder)) assert.equal(context.prior_outcome_unknown, true);
   }
   const listing = await f.cli(['recovery', 'list']);
-  assert.equal(listing.value.data.journals.length, 2);
-  assert.equal(listing.value.data.settled_journals.length, 0);
-  const saved = listing.value.data.journals.find(row => row.folder === original.folder);
-  const replay = await f.cli(['recovery', 'replay', saved.key]);
-  assert.equal(replay.code, 0); assert.equal(replay.value.request.replayed, true);
-  assert.equal(replay.value.receipt_id, original.value.receipt_id);
+  assert.equal(listing.value.data.journals.length, 0);
+  assert.equal(listing.value.data.settled_journals.length, 2);
+  for (const settled of listing.value.data.settled_journals) {
+    assert.equal(settled.state, 'confirmed_commit');
+    assert.equal(settled.receipt_id, original.value.receipt_id);
+  }
+  assert.equal((await f.cli(['get', 'note:unknown-before-rejection'])).value.revision, original.value.revision);
   assert.deepEqual(await readFile(path.join(original.folder, 'request.json')), bytes);
 });
 
