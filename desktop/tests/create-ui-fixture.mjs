@@ -1,11 +1,14 @@
 // Creates only a new disposable fixture directory, using the selected bundle's core.
 import { spawnSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { resolve, join } from 'node:path';
+import { dirname, resolve, join } from 'node:path';
+import { Readable } from 'node:stream';
+import { pathToFileURL } from 'node:url';
 
-const [rootArg, cliArg, nodeArg, loaderArg] = process.argv.slice(2);
+const [rootArg, cliArg, nodeArg, loaderArg, recoveryMode] = process.argv.slice(2);
+if (recoveryMode && !['before-dispatch', 'after-commit'].includes(recoveryMode)) throw new Error('Unknown fixture recovery mode.');
 if (!rootArg || !cliArg || !nodeArg || !loaderArg) throw new Error('Expected new fixture root, packaged CLI, Node, Loader.');
 const root = resolve(rootArg), cli = resolve(cliArg), node = resolve(nodeArg), loader = resolve(loaderArg);
 if (existsSync(root)) throw new Error('Fixture root already exists; refusing reuse: ' + root);
@@ -66,4 +69,28 @@ const configPath = join(root, 'interfaces.json');
 await writeFile(configPath, JSON.stringify(config, null, 2));
 await writeFile(join(root, 'fixture-owner.json'), JSON.stringify({ kind: 'lodestar-loader-ui-regression', v: 1,
   packaged_cli: cli, loader, database, config: configPath }, null, 2));
-console.log(JSON.stringify({ root, config: configPath, database, projectId, recordId: 'fact:loader-editable' }));
+let recovery;
+if (recoveryMode) {
+  // Use the actual bundle's capture/dispatch boundary, not an executable
+  // wrapper around its mutation transport. A wrapper correctly fails the
+  // production same-runtime guard and cannot qualify replay.
+  const core = name => import(pathToFileURL(join(dirname(cli), 'src', name)).href);
+  const { directInterfaceSelection } = await core('interface-config.mjs');
+  const { prepareCliJournal } = await core('recovery-journal.mjs');
+  const { dispatch } = await core('agent-state.mjs');
+  const id = 'fact:loader-editable';
+  const original = good('read exact editable fixture', call('get', id));
+  const name = 'Replay exact frozen fixture request';
+  const request = { v: 5, request_id: 'fixture-' + randomUUID(), write_basis: original.data.write_basis,
+    input: { mode: 'update', id, set: { name }, remove: [] } };
+  const body = JSON.stringify(request);
+  const parsed = { options: {}, positionals: [] };
+  const journal = await prepareCliJournal(await directInterfaceSelection(database), 'put', parsed,
+    ['put'], { stdin: Readable.from([body]) });
+  // Deliberately simulate a missing acknowledgement: do not store or retire a
+  // response. The "after" case has an authoritative Store receipt already.
+  if (recoveryMode === 'after-commit') await dispatch('put', parsed, database, {});
+  recovery = { mode: recoveryMode, folder: journal.folder, id: request.request_id,
+    sha256: createHash('sha256').update(body).digest('hex'), before_revision: original.revision };
+}
+console.log(JSON.stringify({ root, config: configPath, database, projectId, recordId: 'fact:loader-editable', recovery }));

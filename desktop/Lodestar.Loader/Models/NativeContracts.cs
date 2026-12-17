@@ -103,4 +103,19 @@ public static class SavedRefreshStatus
 public sealed record PendingSave(string RequestId, string RecordId, string DatabasePath,
     DateTimeOffset CreatedAt, string JournalDirectory, bool ReplayEligible = true, string? Issue = null,
     string OperationId = "put", string? ProjectRoot = null, bool CommitReported = false,
-    long? CommittedRevision = null, string? ReceiptId = null, string? RecoveryKey = null);
+    long? CommittedRevision = null, string? ReceiptId = null, string? RecoveryKey = null,
+    string? RecoveryState = null)
+{
+    public bool IsUnpublished => RecoveryState == "unpublished_preparation";
+    public string Label => RecoveryState switch
+    {
+        "unpublished_preparation" => "Unpublished preparation",
+        "receipt_offline" => "Receipt in offline archive",
+        "receipt_conflict" => "Receipt does not match",
+        "receipt_unverified" => "Receipt needs verification",
+        "other_store_epoch" => "Different store or recovery epoch",
+        "previous_runtime" => "Previous runtime · needs review",
+        _ => CommitReported ? "Commit reported · verify receipt" :
+            ReplayEligible ? "Unknown outcome · exact replay available" : "Journal needs inspection"
+    };
+}

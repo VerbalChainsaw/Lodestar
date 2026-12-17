@@ -10,10 +10,14 @@ public sealed partial class LodestarService
     private Dictionary<string, (string Context, string Request)> _sharedSettled = new(StringComparer.OrdinalIgnoreCase);
 
     // Refresh belongs to explicit discovery/library refresh, never a polling loop.
-    private async Task RefreshSharedRecoveryAsync(CancellationToken cancellation)
+    private int _recoveryReadGeneration;
+    internal async Task RefreshSharedRecoveryAsync(CancellationToken cancellation)
     {
         if (Capabilities?.Operations.Any(operation => operation.Id == "recovery.list") != true) return;
-        var result = await CallAsync("recovery.list", ["recovery", "list", "--interface-config", Runtime.ConfigPath], cancellation);
+        var runtime = Runtime;
+        var generation = Interlocked.Increment(ref _recoveryReadGeneration);
+        var result = await CallAsync("recovery.list", ["recovery", "list", "--interface-config", runtime.ConfigPath], cancellation);
+        if (runtime != Runtime || generation != Volatile.Read(ref _recoveryReadGeneration) || cancellation.IsCancellationRequested) return;
         try
         {
             if (!result.Success || result.Envelope is not { } envelope ||
@@ -35,7 +39,8 @@ public sealed partial class LodestarService
                 items.Add(new(id, JsonData.String(row, "record_id") ?? "", JsonData.String(row, "database") ?? "",
                     created, folder, eligible,
                     (JsonData.String(row, "issue") ?? "") + " Action: " + JsonData.String(row, "action"),
-                    JsonData.String(row, "operation") ?? "unknown", RecoveryKey: key));
+                    JsonData.String(row, "operation") ?? "unknown", ReceiptId: JsonData.String(row, "receipt_id"),
+                    RecoveryKey: key, RecoveryState: JsonData.String(row, "state")));
             }
             var settled = new Dictionary<string, (string, string)>(StringComparer.OrdinalIgnoreCase);
             if (JsonData.TryArray(data, "settled_journals", out var completed))

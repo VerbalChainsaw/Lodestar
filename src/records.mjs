@@ -841,6 +841,25 @@ function receiptValue(row, content, databaseInstanceId, expected = null) {
   return validateStoredReceipt(content, { id: row.id, databaseInstanceId, expected });
 }
 
+// Read-only recovery proof: exact normalized payload in the current store,
+// not just a receipt-shaped filename or a matching request ID.
+export function inspectMutationReceipt(db, operation, request) {
+  const metadata = readMetadata(db);
+  const id = receiptId(request);
+  if (request.database_instance_id !== metadata.database_instance_id ||
+      request.database_epoch !== metadata.database_epoch) return { id, state: "different_store" };
+  const row = rawRecordById(db, id);
+  if (!row) return { id, state: "not_found" };
+  const expected = { request_id: request.request_id, database_epoch: request.database_epoch,
+    operation, payload_sha256: createHash("sha256").update(canonicalStringify([operation, request])).digest("hex") };
+  try {
+    const value = receiptValue(row, receiptContent(row), metadata.database_instance_id, expected);
+    return { id, state: value.payload_sha256 === expected.payload_sha256 ? "confirmed" : "mismatch" };
+  } catch (error) {
+    return { id, state: error.code === "archive_restore_required" ? "archive_offline" : "unverified" };
+  }
+}
+
 const sameReceiptRow = (left, right) => right !== null &&
   ["id", "type", "name", "scope", "content_json", "created_at", "updated_at"]
     .every(field => left[field] === right[field]);

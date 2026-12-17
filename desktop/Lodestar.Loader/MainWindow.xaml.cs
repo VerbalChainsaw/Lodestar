@@ -66,10 +66,10 @@ public partial class MainWindow : Window
     }
     private sealed record PendingRow(PendingSave Item)
     {
-        public string Name => Item.RecordId;
-        public string Secondary => (Item.CommitReported ? "CLI reports commit · verify receipt" :
-            "Save outcome unknown") + " · " + Item.CreatedAt.ToLocalTime().ToString("g");
-        public override string ToString() => Item.RecordId + " · " + Secondary;
+        public string Name => string.IsNullOrWhiteSpace(Item.RecordId) ? Item.Label : Item.RecordId;
+        public string Secondary => Item.Label + " · " +
+            (Item.CreatedAt == DateTimeOffset.MinValue ? "date unknown" : Item.CreatedAt.ToLocalTime().ToString("g"));
+        public override string ToString() => Name + " · " + Secondary;
     }
     private sealed record NoteRow(string Text)
     {
@@ -661,11 +661,14 @@ public partial class MainWindow : Window
                     FillRecordErrors();
                     break;
             }
-            MetricOne.Text = _workspace == "global" ? _library?.CatalogOnly == true ?
-                "Global records loading" : $"{_library?.GlobalKnowledge.Length ?? 0} global records" : "Selected runtime";
-            MetricTwo.Text = _workspace == "global" ? _library?.CatalogOnly == true ?
-                "Unassigned records loading" : $"{_library?.Unassigned.Length ?? 0} unassigned" : "One-shot CLI";
-            MetricThree.Text = _workspace == "global" ? $"{_library?.Issues.Length ?? 0} needs correction" : "No resident service";
+            if (_workspace != "recovery")
+            {
+                MetricOne.Text = _workspace == "global" ? _library?.CatalogOnly == true ?
+                    "Global records loading" : $"{_library?.GlobalKnowledge.Length ?? 0} global records" : "Selected runtime";
+                MetricTwo.Text = _workspace == "global" ? _library?.CatalogOnly == true ?
+                    "Unassigned records loading" : $"{_library?.Unassigned.Length ?? 0} unassigned" : "One-shot CLI";
+                MetricThree.Text = _workspace == "global" ? $"{_library?.Issues.Length ?? 0} needs correction" : "No resident service";
+            }
         }
         ConfigureRecordWorkspace();
         UpdateDomainActions();
@@ -769,12 +772,17 @@ public partial class MainWindow : Window
     {
         var listing = _service?.ReadPendingSaves();
         var pending = listing?.Items ?? [];
+        MetricOne.Text = listing is null ? "Not checked" : $"{pending.Count(item => item.ReplayEligible)} ready for exact replay";
+        MetricTwo.Text = $"{pending.Count(item => !item.ReplayEligible && !item.IsUnpublished)} need review";
+        MetricThree.Text = $"{pending.Count(item => item.IsUnpublished)} unpublished";
+        IEnumerable<PendingSave> rows = pending.OrderBy(item => item.IsUnpublished)
+            .ThenByDescending(item => item.ReplayEligible).ThenByDescending(item => item.CreatedAt);
         if (listing?.Error is { } error)
         {
             var notice = error + " Journal root: " + listing.JournalRoot;
             PageSubtitle.Text = "Pending saves read failed. Previous items remain listed when available.";
             SpecialList.ItemsSource = new object[] { new NoteRow(notice) }
-                .Concat(pending.Select(x => (object)new PendingRow(x))).ToArray();
+                .Concat(rows.Select(x => (object)new PendingRow(x))).ToArray();
             DetailTitle.Text = "Pending saves needs attention";
             DetailMeta.Text = listing.Category ?? "journal_read_failed";
             DetailText.Text = notice;
@@ -782,7 +790,8 @@ public partial class MainWindow : Window
             ShowDetailPane();
             return;
         }
-        SpecialList.ItemsSource = pending.Count > 0 ? pending.Select(x => (object)new PendingRow(x)).ToArray() :
+        PageSubtitle.Text = "Use Refresh to check receipts again. Only eligible items can be replayed. Nothing is resent automatically.";
+        SpecialList.ItemsSource = pending.Count > 0 ? rows.Select(x => (object)new PendingRow(x)).ToArray() :
             [new NoteRow("No unresolved journaled saves.")];
     }
 
@@ -1388,7 +1397,49 @@ public partial class MainWindow : Window
         };
         ApplyFilters();
     }
-    private async void RefreshClicked(object sender, RoutedEventArgs e) => await RefreshAsync();
+    private async void RefreshClicked(object sender, RoutedEventArgs e)
+    {
+        if (_workspace == "recovery") await RefreshRecoveryUiAsync();
+        else await RefreshAsync();
+    }
+
+    private bool _refreshingRecovery;
+    private async Task RefreshRecoveryUiAsync()
+    {
+        var service = _service;
+        if (service is null || _refreshingRecovery || _saving || _editing || _disposed ||
+            _shutdownStarted || _switchingRuntime) return;
+        _refreshingRecovery = true;
+        SetStatus("Checking saved requests and receipts...");
+        try
+        {
+            await service.RefreshSharedRecoveryAsync(_lifetime.Token);
+            if (!Current()) return;
+            var previouslySelected = _pending;
+            FillRecovery();
+            var listing = service.ReadPendingSaves();
+            if (previouslySelected is not null && listing.Error is null &&
+                SpecialList.ItemsSource is IEnumerable<object> recoveryRows)
+            {
+                var refreshed = recoveryRows.OfType<PendingRow>().FirstOrDefault(row =>
+                    string.Equals(row.Item.JournalDirectory, previouslySelected.JournalDirectory,
+                        StringComparison.OrdinalIgnoreCase));
+                if (refreshed is not null) SpecialList.SelectedItem = refreshed;
+                else ClearDetailForNavigation();
+            }
+            if (listing.Error is null)
+                SetStatus("Pending saves refreshed. Nothing was resent.");
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            App.LogFailure(DiagnosticOperation.Recovery, error);
+            if (Current()) SetStatus("Pending saves could not refresh; the prior read may be stale.");
+        }
+        finally { _refreshingRecovery = false; }
+        bool Current() => !_disposed && !_shutdownStarted && _workspace == "recovery" &&
+            ReferenceEquals(service, _service);
+    }
     private void ProjectsClicked(object sender, RoutedEventArgs e)
     {
         if (!CanLeaveDraft()) return;
@@ -1754,8 +1805,8 @@ public partial class MainWindow : Window
         _pending = pending;
         _operation = null;
         SetDetailActions(false);
-        DetailTitle.Text = pending.RecordId;
-        DetailMeta.Text = (pending.ReplayEligible ? "Replay available" : "Journal needs inspection") + " · " + pending.RequestId;
+        DetailTitle.Text = string.IsNullOrWhiteSpace(pending.RecordId) ? pending.Label : pending.RecordId;
+        DetailMeta.Text = pending.Label + " · " + pending.RequestId;
         DetailText.Text = (pending.Issue is { } issue ? issue + (pending.ReplayEligible
                 ? "\n\nExact replay will verify the original request with Lodestar. Unverified response bytes remain preserved.\n\n"
                 : "\n\nReplay is disabled for this journal. Preserve its files while inspecting the failure.\n\n") :
@@ -1769,7 +1820,7 @@ public partial class MainWindow : Window
                 JsonSerializer.Serialize(new[] { currentService.Runtime.NodePath, currentService.Runtime.CliPath,
                     "--db", currentService.Runtime.DatabasePath, "recovery", "list", "--interface-config", currentService.Runtime.ConfigPath }) +
                 "\nRead the reported journal issue and action. Preserve request.json, context.json and response evidence; never reset a malformed journal to make replay available." : "") +
-            (pending.CommitReported && pending.ReceiptId is { } receipt && _service is { } service
+            (pending.ReceiptId is { } receipt && _service is { } service
                 ? "\n\nRead-only receipt command argv (selected runtime)\n" +
                     JsonSerializer.Serialize(new[] { service.Runtime.NodePath, service.Runtime.CliPath,
                         "--db", pending.DatabasePath, "get", receipt }) +

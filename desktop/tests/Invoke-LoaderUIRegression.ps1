@@ -84,11 +84,11 @@ function Record([object]$fixture) {
   Assert ($result.code -eq 0 -and $result.envelope.ok) 'Packaged core could not read editable fixture.'
   return $result.envelope
 }
-function New-Fixture([string]$name,[string]$delayOperation='') {
+function New-Fixture([string]$name,[string]$delayOperation='',[string]$recoveryMode='') {
   $directory=Join-Path $script:run $name
   Assert (-not (Test-Path -LiteralPath $directory)) "Fixture root exists: $directory"
   $prior=$ErrorActionPreference; $ErrorActionPreference='Continue'
-  try { $output=@(& $script:node (Join-Path $PSScriptRoot 'create-ui-fixture.mjs') $directory $script:cli $script:node $script:exe 2>&1) }
+  try { $output=@(& $script:node (Join-Path $PSScriptRoot 'create-ui-fixture.mjs') $directory $script:cli $script:node $script:exe $recoveryMode 2>&1) }
   finally { $ErrorActionPreference=$prior }
   $code=$LASTEXITCODE
   Assert ($code -eq 0) "Fixture generator failed ($code): $(($output|ForEach-Object {$_.ToString()}) -join ' ')"
@@ -535,38 +535,36 @@ try {
   Pass 'slow-read-runtime-switch-close' @{child_pid=$read.pid;guard=$guardMessage;exit=0;child_cleanup='verified'}
   }
 
-  $script:activeCase='delayed-save-exact-replay'
-  $fixture=New-Fixture 'delayed-save-exact-replay' 'put'
-  $before=Record $fixture
-  Start-Ui $fixture; Invoke-Id @('EditRecord'); Set-Id @('EditName') 'Replay exact frozen fixture request'
-  Invoke-Id @('ReviewEdit'); Wait-Until { Visible @('SaveEdit') } 'reviewed delayed Save'
-  Invoke-Id @('SaveEdit')
-  $marker=Join-Path $fixture.root 'put-started.json'
-  Wait-Until { Test-Path -LiteralPath $marker } 'delayed put marker' 20
-  $put=Get-Content -LiteralPath $marker -Raw | ConvertFrom-Json
-  Track-Child ([int]$put.pid)
-  $journal=Join-Path $fixture.root 'journal'
-  Wait-Until { @(Get-ChildItem -LiteralPath $journal -Filter request.json -Recurse -ErrorAction SilentlyContinue).Count -eq 1 } 'durable exact request' 10
-  $requestFile=@(Get-ChildItem -LiteralPath $journal -Filter request.json -Recurse)[0].FullName
-  $requestHash=(Get-FileHash -LiteralPath $requestFile -Algorithm SHA256).Hash
-  $requestBody=Get-Content -LiteralPath $requestFile -Raw | ConvertFrom-Json
-  Assert ($requestBody.input.id -eq 'fact:loader-editable' -and $requestBody.input.set.name -eq 'Replay exact frozen fixture request') 'Journal contains the wrong frozen request.'
-  Request-Close; Click-Dialog 'Yes'; Finish-Close 'interrupted save close'
-  Assert ((Record $fixture).revision -eq $before.revision) 'Delayed Save committed before replay.'
-  Start-Ui $fixture; Invoke-Id @('RecoveryNavigation')
-  Select-Child @('SpecialList') 'fact:loader-editable' | Out-Null
-  Wait-Until { Visible @('ReplayPending') } 'pending exact request'
-  Invoke-Id @('ReplayPending'); Click-Dialog 'Yes'
-  Wait-Until { (Record $fixture).revision -gt $before.revision } 'exact replay commit' 35
-  $replayed=Record $fixture
-  Assert ($replayed.data.name -eq 'Replay exact frozen fixture request') 'Replay committed the wrong value.'
-  Assert ((Get-FileHash -LiteralPath $requestFile -Algorithm SHA256).Hash -eq $requestHash) 'Replay changed the original request bytes.'
-  Wait-Until { Test-Path -LiteralPath (Join-Path (Split-Path $requestFile -Parent) 'response.json') } 'journal response' 10
-  Invoke-Id @('RecoveryNavigation')
-  Wait-Until { $pending=Element @('ReplayPending'); !$pending -or $pending.Current.IsOffscreen } 'resolved pending control hidden' 8
-  Request-Close; Finish-Close 'replay close'
-  Pass 'interrupted-save-restart-exact-replay' @{before=$before.revision;after=$replayed.revision;request_id=$requestBody.request_id;
-    request_sha256=$requestHash;response_retained=$true;unresolved_pending=$false;child_pid=$put.pid}
+  foreach($mode in @('before-dispatch','after-commit')){
+    $script:activeCase="packaged-recovery-$mode"
+    $fixture=New-Fixture $script:activeCase '' $mode
+    $capture=$fixture.recovery
+    $folder=Full $capture.folder
+    Assert (IsInside $folder (Join-Path $fixture.root 'cli-pending')) 'Saved request escapes this disposable fixture.'
+    $requestFile=Join-Path $folder 'request.json'
+    $responseFile=Join-Path $folder 'response.json'
+    $originalHash=(Get-FileHash -LiteralPath $requestFile -Algorithm SHA256).Hash
+    Assert ($originalHash -ieq $capture.sha256 -and !(Test-Path -LiteralPath $responseFile)) 'Initial request or missing-response boundary is incorrect.'
+    $preReplay=Record $fixture
+    $priorCommit=$mode -eq 'after-commit'
+    Assert ($preReplay.revision -eq ($capture.before_revision+[int]$priorCommit)) 'Unexpected store revision before replay.'
+    Start-Ui $fixture; Invoke-Id @('RecoveryNavigation')
+    Select-Child @('SpecialList') 'fact:loader-editable' | Out-Null
+    Wait-Until { Visible @('ReplayPending') } 'pending exact packaged request'
+    Invoke-Id @('ReplayPending'); Click-Dialog 'Yes'
+    Wait-Until { Test-Path -LiteralPath $responseFile } 'journal response' 35
+    $saved=Get-Content -LiteralPath $responseFile -Raw | ConvertFrom-Json
+    $replayed=Record $fixture
+    Assert ($saved.ok -and $saved.request.id -eq $capture.id -and $saved.request.replayed -eq $priorCommit) 'Replay response did not identify the expected original request and commit.'
+    Assert ($saved.request.committed_revision -eq $replayed.revision -and $replayed.revision -eq ($capture.before_revision+1)) 'Replay made no commit or a duplicate commit.'
+    Assert ($replayed.data.name -eq 'Replay exact frozen fixture request') 'Replay committed the wrong value.'
+    Assert ((Get-FileHash -LiteralPath $requestFile -Algorithm SHA256).Hash -eq $originalHash) 'Replay changed the original request bytes.'
+    Invoke-Id @('RecoveryNavigation')
+    Wait-Until { $pending=Element @('ReplayPending'); !$pending -or $pending.Current.IsOffscreen } 'resolved pending control hidden' 8
+    Request-Close; Finish-Close "packaged recovery $mode"
+    Pass $script:activeCase @{before=$capture.before_revision;after=$replayed.revision;request_id=$capture.id;
+      request_sha256=$originalHash;response_retained=$true;prior_commit=$priorCommit;receipt=$saved.receipt_id;unresolved_pending=$false}
+  }
 
   $script:report.result=if(@($script:report.cases|Where-Object {$_.result -eq 'SKIP'}).Count){'PARTIAL'}else{'PASS'}
 } catch {
