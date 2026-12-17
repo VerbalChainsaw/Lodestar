@@ -9,7 +9,7 @@ public sealed partial class LodestarService
     private string? _sharedRecoveryError;
     private Dictionary<string, (string Context, string Request)> _sharedSettled = new(StringComparer.OrdinalIgnoreCase);
 
-    // Refresh belongs to explicit discovery/library refresh, never a polling loop.
+    // One-shot receipt checks; the window owns bounded startup follow-ups.
     private int _recoveryReadGeneration;
     internal async Task RefreshSharedRecoveryAsync(CancellationToken cancellation)
     {
@@ -40,7 +40,8 @@ public sealed partial class LodestarService
                     created, folder, eligible,
                     (JsonData.String(row, "issue") ?? "") + " Action: " + JsonData.String(row, "action"),
                     JsonData.String(row, "operation") ?? "unknown", ReceiptId: JsonData.String(row, "receipt_id"),
-                    RecoveryKey: key, RecoveryState: JsonData.String(row, "state")));
+                    RecoveryKey: key, RecoveryState: JsonData.String(row, "state"),
+                    AutomaticReplayEligible: JsonData.TryBool(row, "automatic_replay_eligible", out var auto) && auto));
             }
             var settled = new Dictionary<string, (string, string)>(StringComparer.OrdinalIgnoreCase);
             if (JsonData.TryArray(data, "settled_journals", out var completed))
@@ -75,7 +76,10 @@ public sealed partial class LodestarService
             // Keep the existing native validator/replay for its own valid journals.
             // A Manager descriptor can replace a local format-mismatch descriptor.
             var key = Path.GetFullPath(item.JournalDirectory);
-            if (!result.TryGetValue(key, out var own) || !own.ReplayEligible) result[key] = item;
+            if (!result.TryGetValue(key, out var own) || !own.ReplayEligible || !item.ReplayEligible)
+                result[key] = item;
+            else if (item.AutomaticReplayEligible)
+                result[key] = own with { AutomaticReplayEligible = true, RecoveryKey = item.RecoveryKey };
         }
         return result.Values.OrderBy(item => item.JournalDirectory, StringComparer.OrdinalIgnoreCase).ToArray();
     }
@@ -98,7 +102,15 @@ public sealed partial class LodestarService
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
     }
 
-    private async Task<SaveResult> RecoverSharedAsync(PendingSave item, CancellationToken cancellation)
+    internal async Task<SaveResult> ResumeSubmittedEditAsync(string key, CancellationToken cancellation)
+    {
+        var item = _sharedPending.SingleOrDefault(row => row.RecoveryKey == key);
+        if (_sharedRecoveryError is not null || item is null || !item.AutomaticReplayEligible)
+            return new(false, false, false, item?.RequestId ?? "", "No complete current automatic admission.", null);
+        return await RecoverSharedAsync(item, cancellation, automatic: true);
+    }
+
+    private async Task<SaveResult> RecoverSharedAsync(PendingSave item, CancellationToken cancellation, bool automatic = false)
     {
         try
         {
@@ -115,8 +127,10 @@ public sealed partial class LodestarService
             var frozen = new FrozenMutation(item.RequestId, item.RecordId, Runtime,
                 JsonData.String(context, "database_instance_id") ?? "",
                 JsonData.String(context, "database_epoch") ?? "", bytes, item.JournalDirectory, item.OperationId);
-            var result = await CallAsync(item.OperationId,
-                ["recovery", "replay", item.RecoveryKey, "--interface-config", Runtime.ConfigPath],
+            var arguments = new List<string> { "recovery", "replay", item.RecoveryKey,
+                "--interface-config", Runtime.ConfigPath };
+            if (automatic) arguments.Add("--automatic");
+            var result = await CallAsync(item.OperationId, arguments,
                 cancellation, mutation: true, requestFile: requestFile);
             if (result.Envelope is { } envelope)
                 result = ValidateMutationResponse(envelope, frozen, result.ExitCode,

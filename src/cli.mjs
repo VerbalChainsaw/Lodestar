@@ -528,7 +528,7 @@ export async function runCli(
       const selection = parsed.options["--interface-config"]
         ? await loadInterfaceConfig(parsed.options["--interface-config"], { database, requireLoader: false })
         : await directInterfaceSelection(database);
-      if (parsed.positionals[0] === "list" && parsed.positionals.length === 1) {
+      if (parsed.positionals[0] === "list" && parsed.positionals.length === 1 && !parsed.options["--automatic"]) {
         await writeSuccess(io, attemptedOperation, operationResult(await listRecovery(selection)), global.human);
         return 0;
       }
@@ -541,7 +541,7 @@ export async function runCli(
         const replayParsed = parseCommand(saved.args[0], saved.args.slice(1));
         const result = await dispatch(saved.args[0], replayParsed, database, io);
         return { result, envelope: successEnvelope(saved.operation, result) };
-      });
+      }, { automatic: parsed.options["--automatic"] === true });
       io = { ...io, recoveryJournal: null };
       await writeSuccess(io, attemptedOperation, replay.result, global.human);
       return 0;

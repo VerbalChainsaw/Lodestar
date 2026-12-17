@@ -71,6 +71,12 @@ public partial class MainWindow : Window
             (Item.CreatedAt == DateTimeOffset.MinValue ? "date unknown" : Item.CreatedAt.ToLocalTime().ToString("g"));
         public override string ToString() => Name + " · " + Secondary;
     }
+    private sealed record RecoveryHistoryRow(PendingSave[] Items, bool Expanded)
+    {
+        public string Name => Expanded ? "Hide retained save history" : "Show retained save history";
+        public string Secondary => string.Join(" · ", Items.GroupBy(item => item.Label)
+            .Select(group => $"{group.Count()} {group.Key.ToLowerInvariant()}"));
+    }
     private sealed record NoteRow(string Text)
     {
         public string Name => Text;
@@ -165,6 +171,7 @@ public partial class MainWindow : Window
                     await SelectIssueAsync(issue);
                 else SetStatus("Requested record ID is not in the loaded view: " + recordId);
             }
+            if (_service is { } startupService) _ = MaintainRecoveryAsync(startupService);
         }
         catch (Exception error) { App.LogFailure(DiagnosticOperation.Startup, error); ShowStartupError(error); }
     }
@@ -772,17 +779,26 @@ public partial class MainWindow : Window
     {
         var listing = _service?.ReadPendingSaves();
         var pending = listing?.Items ?? [];
-        MetricOne.Text = listing is null ? "Not checked" : $"{pending.Count(item => item.ReplayEligible)} ready for exact replay";
-        MetricTwo.Text = $"{pending.Count(item => !item.ReplayEligible && !item.IsUnpublished)} need review";
-        MetricThree.Text = $"{pending.Count(item => item.IsUnpublished)} unpublished";
-        IEnumerable<PendingSave> rows = pending.OrderBy(item => item.IsUnpublished)
-            .ThenByDescending(item => item.ReplayEligible).ThenByDescending(item => item.CreatedAt);
+        var current = pending.Where(item => !item.IsRetainedHistory).OrderBy(item => item.ReplayEligible)
+            .ThenByDescending(item => item.CreatedAt).ToArray();
+        var retained = pending.Where(item => item.IsRetainedHistory).OrderBy(item => item.Label)
+            .ThenByDescending(item => item.CreatedAt).ToArray();
+        MetricOne.Text = listing is null ? "Not checked" : $"{current.Length} need attention";
+        MetricTwo.Text = $"{retained.Length} retained history";
+        MetricThree.Text = $"{listing?.Settled ?? 0} reconciled";
+        var rows = new List<object>();
+        rows.AddRange(current.Select(item => new PendingRow(item)));
+        if (retained.Length > 0)
+        {
+            rows.Add(new RecoveryHistoryRow(retained, _showRecoveryHistory));
+            if (_showRecoveryHistory) rows.AddRange(retained.Select(item => new PendingRow(item)));
+        }
         if (listing?.Error is { } error)
         {
             var notice = error + " Journal root: " + listing.JournalRoot;
             PageSubtitle.Text = "Pending saves read failed. Previous items remain listed when available.";
             SpecialList.ItemsSource = new object[] { new NoteRow(notice) }
-                .Concat(rows.Select(x => (object)new PendingRow(x))).ToArray();
+                .Concat(rows).ToArray();
             DetailTitle.Text = "Pending saves needs attention";
             DetailMeta.Text = listing.Category ?? "journal_read_failed";
             DetailText.Text = notice;
@@ -790,9 +806,8 @@ public partial class MainWindow : Window
             ShowDetailPane();
             return;
         }
-        PageSubtitle.Text = "Use Refresh to check receipts again. Only eligible items can be replayed. Nothing is resent automatically.";
-        SpecialList.ItemsSource = pending.Count > 0 ? rows.Select(x => (object)new PendingRow(x)).ToArray() :
-            [new NoteRow("No unresolved journaled saves.")];
+        PageSubtitle.Text = "Lodestar checks receipts automatically. It can resume one exact, previously submitted edit once. Retained history is not a save queue.";
+        SpecialList.ItemsSource = rows.Count > 0 ? rows.ToArray() : [new NoteRow("No unresolved journaled saves.")];
     }
 
     private void FillConnection()
@@ -1337,6 +1352,11 @@ public partial class MainWindow : Window
             case CommandRow command: ShowCommand(command.Operation); break;
             case RecoveryQuestionRow: RecoveryClicked(this, new RoutedEventArgs()); break;
             case PendingRow pending: ShowPending(pending.Item); break;
+            case RecoveryHistoryRow:
+                _showRecoveryHistory = !_showRecoveryHistory;
+                ClearDetailForNavigation();
+                FillRecovery();
+                break;
         }
     }
     private void TabChanged(object sender, SelectionChangedEventArgs e)
@@ -1404,6 +1424,83 @@ public partial class MainWindow : Window
     }
 
     private bool _refreshingRecovery;
+    private bool _showRecoveryHistory;
+
+    // Own one finite startup pass while this window lives. Historical evidence
+    // is only reread, never sent. An individual edit also has a durable,
+    // cross-window one-attempt limit at the real CLI dispatch boundary.
+    private async Task MaintainRecoveryAsync(LodestarService service)
+    {
+        var resumed = false;
+        var observed = new HashSet<string>(StringComparer.Ordinal);
+        bool Current() => !_disposed && !_shutdownStarted && !_lifetime.IsCancellationRequested &&
+            ReferenceEquals(service, _service);
+        try
+        {
+            foreach (var delay in new[] { 0, 3, 12, 45 })
+            {
+                if (delay > 0) await Task.Delay(TimeSpan.FromSeconds(delay), _lifetime.Token);
+                if (!Current()) return;
+                bool Idle() => Current() && !_editing && !_loading && !_saving && !_preparingAction &&
+                    !_refreshingRecovery && !_switchingRuntime;
+                if (!Idle()) continue;
+                if (service.Capabilities?.Operations.Any(operation => operation.Id == "recovery.list") != true)
+                {
+                    if (delay > 0) await service.DiscoverAsync(cancellation: _lifetime.Token);
+                    if (service.Capabilities?.Operations.Any(operation => operation.Id == "recovery.list") != true) continue;
+                }
+                else if (delay > 0) await service.RefreshSharedRecoveryAsync(_lifetime.Token);
+                if (!Idle()) continue;
+                var listing = service.ReadPendingSaves();
+                if (listing.Error is null)
+                    foreach (var item in listing.Items.Where(item => item.AutomaticReplayEligible && item.RecoveryKey is not null))
+                    {
+                        if (!Idle()) break;
+                        if (!observed.Add(item.RecoveryKey!)) continue;
+                        _saving = true;
+                        UpdateContinueState();
+                        try
+                        {
+                            var result = await service.ResumeSubmittedEditAsync(item.RecoveryKey!, _lifetime.Token);
+                            resumed |= result.Saved;
+                        }
+                        finally { _saving = false; if (Current()) UpdateContinueState(); }
+                    }
+                if (!Idle()) continue;
+                if (resumed) { resumed = false; await RefreshAsync(); }
+                if (!Idle()) continue;
+                if (_workspace == "recovery") UpdateRecoveryRows(service);
+                else if (_workspace == "health") RenderHealth();
+                listing = service.ReadPendingSaves();
+                if (listing.Error is null && !listing.Items.Any(item => item.AutomaticReplayEligible ||
+                    item.RecoveryState is "receipt_offline" or "receipt_unverified")) break;
+            }
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            App.LogFailure(DiagnosticOperation.Recovery, error);
+            if (Current() && _workspace == "recovery")
+                SetStatus("Automatic recovery could not refresh. The original files are retained.");
+        }
+    }
+
+    private PendingSaveListing UpdateRecoveryRows(LodestarService service)
+    {
+        var previous = _pending;
+        FillRecovery();
+        var listing = service.ReadPendingSaves();
+        if (previous is not null && listing.Error is null &&
+            SpecialList.ItemsSource is IEnumerable<object> recoveryRows)
+        {
+            var refreshed = recoveryRows.OfType<PendingRow>().FirstOrDefault(row =>
+                string.Equals(row.Item.JournalDirectory, previous.JournalDirectory, StringComparison.OrdinalIgnoreCase));
+            if (refreshed is not null) SpecialList.SelectedItem = refreshed;
+            else ClearDetailForNavigation();
+        }
+        return listing;
+    }
+
     private async Task RefreshRecoveryUiAsync()
     {
         var service = _service;
@@ -1415,18 +1512,7 @@ public partial class MainWindow : Window
         {
             await service.RefreshSharedRecoveryAsync(_lifetime.Token);
             if (!Current()) return;
-            var previouslySelected = _pending;
-            FillRecovery();
-            var listing = service.ReadPendingSaves();
-            if (previouslySelected is not null && listing.Error is null &&
-                SpecialList.ItemsSource is IEnumerable<object> recoveryRows)
-            {
-                var refreshed = recoveryRows.OfType<PendingRow>().FirstOrDefault(row =>
-                    string.Equals(row.Item.JournalDirectory, previouslySelected.JournalDirectory,
-                        StringComparison.OrdinalIgnoreCase));
-                if (refreshed is not null) SpecialList.SelectedItem = refreshed;
-                else ClearDetailForNavigation();
-            }
+            var listing = UpdateRecoveryRows(service);
             if (listing.Error is null)
                 SetStatus("Pending saves refreshed. Nothing was resent.");
         }
@@ -1934,6 +2020,7 @@ public partial class MainWindow : Window
             _switchingRuntime = false;
             await RefreshAsync();
             ConfigureWorkspace();
+            if (_service is { } selectedService) _ = MaintainRecoveryAsync(selectedService);
         }
         catch (Exception error) { App.LogFailure(DiagnosticOperation.RuntimeSelection, error); SetStatus("Runtime selection failed · " + error.Message); }
         finally { _switchingRuntime = false; SelectRuntimeButton.IsEnabled = SelectRuntimeTopButton.IsEnabled = true; }

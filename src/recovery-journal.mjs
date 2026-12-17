@@ -216,6 +216,17 @@ function rejectionArguments(args){
 }
 const cliPreparation = /^cli-[a-f0-9]{64}-[a-f0-9]{64}-([a-f0-9-]{36})\.preparing$/u;
 const managerPreparation = /^ll-[0-9a-f-]{36}\.[0-9a-f-]{36}\.preparing$/iu;
+const autoAttempt = "automatic-replay.json";
+function mayAutomaticallyResume(journal, receipt, historical) {
+  const { context, request, response, operation } = journal;
+  // The Loader already captured an explicitly submitted edit, not a draft or
+  // a CLI/Manager command. Replaying retains the exact ID, body and write basis.
+  return !historical && receipt.state === "not_found" && operation === "put" &&
+    context.recovery_v === undefined && typeof context.config === "string" &&
+    identity(context.dispatch_sha256) && request.input.mode === "update" &&
+    request.actor?.id?.startsWith("user:") && request.actor.agent === "human" &&
+    request.actor.harness === "loader" && request.actor.session === null && response === null;
+}
 const receiptDisplay = {
   archive_offline: ["receipt_offline", "The receipt is in the cold archive; its contents could not be checked.",
     "Keep the files. Verify the archived receipt before assuming another write is needed."],
@@ -242,6 +253,12 @@ export async function listRecovery(selection) {
   const proof=await proofs(selection), journals=[], settled=[], errors=[]; let otherDatabases=0;
   const configured={...selection,cliFingerprint:await cliRecoveryFingerprint(selection)};
   let database, databaseError;
+  function receiptForJournal(journal) {
+    try {
+      if (databaseError) return { id: receiptFor(journal.request), state: "unverified" };
+      return inspectMutationReceipt(database, journal.operation, journal.request);
+    } catch { return { id: receiptFor(journal.request), state: "unverified" }; }
+  }
   try {
     for(const root of rootList(selection)){
       let entries;
@@ -276,27 +293,29 @@ export async function listRecovery(selection) {
             historical=true;
           }
           let receiptId=journal.response?.receipt_id??null;
-          let state=journal.settled && !historical ? "recorded_response" : null;
-          // Preserve existing exact-replay workflow for currently bound pending
-          // requests; historical reads must not execute the old runtime.
-          if(!state && historical){
-            let receipt;
-            try {
-              if (!database && !databaseError) {
-                try { database=await openReadDatabase(selection.database); }
-                catch(error){databaseError=error;}
-              }
-              if(databaseError)throw databaseError;
-              receipt=inspectMutationReceipt(database,journal.operation,journal.request);
-            } catch { receipt={ id:receiptFor(journal.request),state:"unverified" }; }
+          let state=journal.settled && journal.response?.ok===false && !historical ? "recorded_response" : null;
+          let receipt;
+          if(!state){
+            if (!database && !databaseError) {
+              try { database=await openReadDatabase(selection.database); }
+              catch(error){ databaseError=error; }
+            }
+            receipt=receiptForJournal(journal);
+            receiptId=receipt.id;
             if(receipt.state==="confirmed"){
               state="confirmed_commit";
-              receiptId=receipt.id;
             } else if(receiptDisplay[receipt.state]){
               const [kind,issue,action]=receiptDisplay[receipt.state];
               const reported=journal.settled && journal.response?.ok===true;
               Object.assign(item,{state:kind,issue:(reported?"The saved response reports a commit. ":"")+issue,
-                action,receipt_id:receipt.id});
+                action: receipt.manifest
+                  ? action + " Expected manifest: " + receipt.manifest + ". " + (receipt.action ?? "") : action,
+                receipt_id:receipt.id});
+            } else if(journal.settled && journal.response?.ok===true) {
+              Object.assign(item,{state:"receipt_unverified",
+                issue:"The recorded response reports a commit but its receipt is not in the selected store.",
+                action:"Reconcile the exact receipt against the accepted store; do not resend this request.",
+                receipt_id:receipt.id});
             }
           }
           if(state){
@@ -306,7 +325,8 @@ export async function listRecovery(selection) {
             continue;
           }
           Object.assign(item,{request_id:journal.request.request_id,record_id:subject(journal.request),
-            operation:journal.operation,replay_eligible:!historical && item.state==="needs_inspection"});
+            operation:journal.operation,replay_eligible:!historical && item.state==="needs_inspection",
+            receipt_id:receiptId});
           if(item.state==="needs_inspection"){
             item.state=historical?"previous_runtime":"unknown_outcome";
             const original=journal.response?.ok===false?journal.response.error?.code:null;
@@ -318,7 +338,28 @@ export async function listRecovery(selection) {
               ?"Keep the saved request. Verify its receipt or original runtime; do not create a new request to replace it."
               :`Use recovery replay ${item.key} with the selected database and interface config; do not prepare a different request.`;
           }
-        }catch(error){item.issue=error.message;item.action=`Preserve '${folder}' and its exact request. ${error.action??item.action}`;}
+          if(item.replay_eligible && typeof journal.context.config==="string"){
+            const marker=path.join(folder,autoAttempt);
+            await plain(marker);
+            let attempted;
+            try { await lstat(marker); attempted=true; }
+            catch(error) { if(error.code!=="ENOENT")throw error; attempted=false; }
+            if(attempted) {
+              item.state="automatic_attempt_unresolved";
+              const rejection=journal.response?.error?.code;
+              item.issue="The single automatic retry was already taken; the receipt is still unverified."+
+                (rejection?" Last response: "+rejection+".":"");
+              if(["revision_conflict", "missing_precondition"].includes(rejection)) {
+                item.replay_eligible=false;
+                item.action="The original edit basis is stale. Keep the evidence, read the current record, and review any still-needed edit as a separate action.";
+              }
+            } else if(mayAutomaticallyResume(journal,receipt,historical)) {
+              item.automatic_replay_eligible=true;
+              item.request_sha256=hash(journal.bytes);
+              item.context_sha256=journal.contextHash;
+            }
+          }
+        }catch(error){item.replay_eligible=false;item.automatic_replay_eligible=false;item.issue=error.message;item.action=`Preserve '${folder}' and its exact request. ${error.action??item.action}`;}
         journals.push(item);
       }
     }
@@ -503,13 +544,35 @@ export async function retireCliJournal(journal,envelope){
   await verifyDirectory();await rmdir(folder);ownedCliJournals.delete(journal);
   return true;
 }
-export async function recoveryReplay(selection,key,execute){
+export async function recoveryReplay(selection,key,execute,{automatic=false}={}){
   if(!/^[0-9a-f]{64}$/u.test(key??""))throw fail("Recovery key must be one listed opaque key; no replay was dispatched.",recoveryRoot(selection));
   const listing=await listRecovery(selection),item=listing.journals.find(row=>row.key===key);
   if(!item && !listing.complete)throw fail("Recovery roots could not be fully inspected; restore their reported access before selecting a request. No replay was dispatched.",recoveryRoot(selection));
   if(!item||!item.replay_eligible)throw fail(item?.issue??"No eligible saved request with that key was found.",item?.folder??recoveryRoot(selection));
+  if(automatic&&(!listing.complete||!item.automatic_replay_eligible))
+    throw fail("No previously submitted Loader edit is eligible for an automatic retry.",item.folder);
   await revalidateSelection(selection);
   const journal=await admit({...selection,cliFingerprint:await cliRecoveryFingerprint(selection)},item.folder,await proofs(selection));
+  if(automatic){
+    // Match the fresh receipt and current frozen edit before claiming its one
+    // automatic attempt. A marker is local evidence, not a store or permission.
+    const db=await openReadDatabase(selection.database);
+    let receipt;
+    try { receipt=inspectMutationReceipt(db,journal.operation,journal.request); } finally { db.close(); }
+    if(!mayAutomaticallyResume(journal,receipt,false)||journal.request.request_id!==item.request_id||
+      hash(journal.bytes)!==item.request_sha256||journal.contextHash!==item.context_sha256)
+      throw fail("Automatic retry admission changed. No retry was dispatched.",item.folder);
+    const claim=path.join(item.folder,autoAttempt);
+    await plain(claim);
+    try {
+      await writeFile(claim,JSON.stringify({ request_id:journal.request.request_id,
+        request_sha256:hash(journal.bytes),context_sha256:journal.contextHash,
+        at:new Date().toISOString() })+"\n",{flag:"wx",flush:true,mode:0o600});
+    } catch(error){
+      if(error.code!=="EEXIST")throw error;
+      throw fail("The single automatic retry was already taken. No retry was dispatched.",item.folder);
+    }
+  }
   // Preserve prior uncertainty before the deliberate replay. A later rejection
   // never proves that an earlier dispatched attempt did not commit.
   const marker={kind:"MissingResponse",mayHaveCommitted:true,operation:journal.operation,request_id:journal.request.request_id,

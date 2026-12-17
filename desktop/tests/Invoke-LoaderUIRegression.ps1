@@ -2,7 +2,9 @@ param(
   [Parameter(Mandatory=$true)][string]$BundleRoot,
   [Parameter(Mandatory=$true)][string]$OutputDirectory,
   [string]$WorkRoot,
-  [ValidateSet('All','Recovery')][string]$CaseScope = 'All'
+  [ValidateSet('All','Recovery')][string]$CaseScope = 'All',
+  [ValidateSet('before-dispatch','after-commit','native-startup','native-conflict','native-stale')]
+  [string[]]$RecoveryModes = @('native-startup','after-commit','native-conflict','native-stale','before-dispatch')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -214,7 +216,7 @@ function Start-Ui([object]$fixture,[bool]$waitReady=$true) {
   $script:app=[Diagnostics.Process]::Start($psi)
   Assert ($null -ne $script:app) 'Loader process did not start.'
   $script:stderrTask=$script:app.StandardError.ReadToEndAsync()
-  Assert-AppIdentity
+  Wait-Until { Assert-AppIdentity; $true } 'selected Loader executable identity' 5
   if ($waitReady) { Wait-Until { Visible @('EditRecord') } 'editable fixture detail' 45 }
 }
 function Track-Child([int]$id) {
@@ -535,35 +537,74 @@ try {
   Pass 'slow-read-runtime-switch-close' @{child_pid=$read.pid;guard=$guardMessage;exit=0;child_cleanup='verified'}
   }
 
-  foreach($mode in @('before-dispatch','after-commit')){
+  foreach($mode in $RecoveryModes){
     $script:activeCase="packaged-recovery-$mode"
     $fixture=New-Fixture $script:activeCase '' $mode
     $capture=$fixture.recovery
     $folder=Full $capture.folder
-    Assert (IsInside $folder (Join-Path $fixture.root 'cli-pending')) 'Saved request escapes this disposable fixture.'
+    $native=$mode.StartsWith('native-')
+    $parent=Join-Path $fixture.root $(if ($native) {'pending'} else {'cli-pending'})
+    Assert (IsInside $folder $parent) 'Saved request escapes this disposable fixture.'
     $requestFile=Join-Path $folder 'request.json'
+    $contextFile=Join-Path $folder 'context.json'
     $responseFile=Join-Path $folder 'response.json'
+    $claim=Join-Path $folder 'automatic-replay.json'
     $originalHash=(Get-FileHash -LiteralPath $requestFile -Algorithm SHA256).Hash
+    $contextHash=(Get-FileHash -LiteralPath $contextFile -Algorithm SHA256).Hash
     Assert ($originalHash -ieq $capture.sha256 -and !(Test-Path -LiteralPath $responseFile)) 'Initial request or missing-response boundary is incorrect.'
-    $preReplay=Record $fixture
-    $priorCommit=$mode -eq 'after-commit'
-    Assert ($preReplay.revision -eq ($capture.before_revision+[int]$priorCommit)) 'Unexpected store revision before replay.'
-    Start-Ui $fixture; Invoke-Id @('RecoveryNavigation')
-    Select-Child @('SpecialList') 'fact:loader-editable' | Out-Null
-    Wait-Until { Visible @('ReplayPending') } 'pending exact packaged request'
-    Invoke-Id @('ReplayPending'); Click-Dialog 'Yes'
-    Wait-Until { Test-Path -LiteralPath $responseFile } 'journal response' 35
-    $saved=Get-Content -LiteralPath $responseFile -Raw | ConvertFrom-Json
-    $replayed=Record $fixture
-    Assert ($saved.ok -and $saved.request.id -eq $capture.id -and $saved.request.replayed -eq $priorCommit) 'Replay response did not identify the expected original request and commit.'
-    Assert ($saved.request.committed_revision -eq $replayed.revision -and $replayed.revision -eq ($capture.before_revision+1)) 'Replay made no commit or a duplicate commit.'
-    Assert ($replayed.data.name -eq 'Replay exact frozen fixture request') 'Replay committed the wrong value.'
-    Assert ((Get-FileHash -LiteralPath $requestFile -Algorithm SHA256).Hash -eq $originalHash) 'Replay changed the original request bytes.'
-    Invoke-Id @('RecoveryNavigation')
-    Wait-Until { $pending=Element @('ReplayPending'); !$pending -or $pending.Current.IsOffscreen } 'resolved pending control hidden' 8
+    $priorCommit=$mode -in @('after-commit','native-conflict','native-stale')
+    Assert ((Record $fixture).revision -eq ($capture.before_revision+[int]$priorCommit)) 'Unexpected store revision before Loader starts.'
+    Start-Ui $fixture
+    function Read-RecoveryFixture {
+      $observed=Call-Core $fixture.database @('recovery','list','--interface-config',$fixture.config)
+      Assert ($observed.code -eq 0 -and $observed.envelope.ok -and $observed.envelope.data.complete) 'Could not inspect the exact fixture journal.'
+      return $observed.envelope.data
+    }
+    if($mode -eq 'before-dispatch') {
+      $listed=@((Read-RecoveryFixture).journals)
+      Assert ($listed.Count -eq 1 -and $listed[0].replay_eligible -and !(Test-Path -LiteralPath $claim)) 'A CLI request unexpectedly entered automatic dispatch.'
+      $manual=Call-Core $fixture.database @('recovery','replay',$listed[0].key,'--interface-config',$fixture.config)
+      Assert ($manual.code -eq 0 -and $manual.envelope.ok) 'A current CLI request could not be replayed deliberately.'
+    }
+    if($mode -in @('before-dispatch','native-startup')){
+      Wait-Until {
+        if(Test-Path -LiteralPath $responseFile){ return $true }
+        throw "Last Loader status: $(Name-Id @('StatusText'))"
+      } 'journal response' 30
+      $saved=Get-Content -LiteralPath $responseFile -Raw | ConvertFrom-Json
+      Assert ($saved.ok -and $saved.request.id -eq $capture.id -and !$saved.request.replayed) 'Recovery did not send the original ID exactly once.'
+      if($mode -eq 'native-startup'){ Assert (Test-Path -LiteralPath $claim) 'Native submitted edit did not acquire a durable automatic admission.' }
+    } elseif($mode -eq 'native-conflict'){
+      Wait-Until { @((Read-RecoveryFixture).journals | Where-Object {$_.state -eq 'receipt_conflict' -and !$_.replay_eligible}).Count -eq 1 } 'receipt conflict blocks replay'
+      Assert (!(Test-Path -LiteralPath $claim)) 'Receipt conflict acquired automatic admission.'
+    } elseif($mode -eq 'native-stale'){
+      Wait-Until { Test-Path -LiteralPath $claim } 'automatic dispatch once against originally captured write basis' 30
+      Wait-Until { @((Read-RecoveryFixture).journals | Where-Object state -eq 'automatic_attempt_unresolved').Count -eq 1 } 'stale basis remains unresolved' 30
+      Assert ((Test-Path -LiteralPath $responseFile) -and
+        ((Get-Content -LiteralPath $responseFile -Raw | ConvertFrom-Json).error.code -eq 'revision_conflict')) 'Stale basis did not preserve a definite conflict response.'
+    } else {
+      Wait-Until { @((Read-RecoveryFixture).settled_journals | Where-Object state -eq 'confirmed_commit').Count -eq 1 } 'receipt reconciled without dispatch' 25
+      Assert (!(Test-Path -LiteralPath $responseFile) -and !(Test-Path -LiteralPath $claim)) 'An already committed request was resent.'
+    }
+    $read=Record $fixture
+    if ($mode -match '^native-(conflict|stale)$') { $expected='Never replace this committed value' } else { $expected='Replay exact frozen fixture request' }
+    Assert ($read.revision -eq ($capture.before_revision+1) -and $read.data.name -eq $expected) 'Recovery changed the wrong record or added a duplicate revision.'
+    Assert ((Get-FileHash -LiteralPath $requestFile -Algorithm SHA256).Hash -eq $originalHash -and
+      (Get-FileHash -LiteralPath $contextFile -Algorithm SHA256).Hash -eq $contextHash) 'Recovery changed the original saved body or context.'
+    if($mode -in @('before-dispatch','after-commit','native-startup')){
+      Wait-Until { @((Read-RecoveryFixture).settled_journals | Where-Object state -eq 'confirmed_commit').Count -eq 1 } 'completed recovery settles before closing' 30
+    }
+    Start-Sleep -Milliseconds 2300
     Request-Close; Finish-Close "packaged recovery $mode"
-    Pass $script:activeCase @{before=$capture.before_revision;after=$replayed.revision;request_id=$capture.id;
-      request_sha256=$originalHash;response_retained=$true;prior_commit=$priorCommit;receipt=$saved.receipt_id;unresolved_pending=$false}
+    $claimHash=if(Test-Path -LiteralPath $claim){(Get-FileHash -LiteralPath $claim).Hash}else{$null}
+    Start-Ui $fixture
+    Start-Sleep -Milliseconds 3300
+    Assert ((Record $fixture).revision -eq $read.revision) 'Restart changed the store revision.'
+    if($claimHash){ Assert ((Get-FileHash -LiteralPath $claim).Hash -eq $claimHash) 'Restart claimed a second automatic dispatch.' }
+    if($mode -in @('after-commit','native-conflict')){ Assert (!(Test-Path -LiteralPath $claim)) 'Restart dispatched a blocked or settled request.' }
+    Request-Close; Finish-Close "packaged recovery restart $mode"
+    Pass $script:activeCase @{before=$capture.before_revision;after=$read.revision;request_id=$capture.id;
+      request_sha256=$originalHash;automatic_claim=($null -ne $claimHash);prior_commit=$priorCommit;restarted=$true}
   }
 
   $script:report.result=if(@($script:report.cases|Where-Object {$_.result -eq 'SKIP'}).Count){'PARTIAL'}else{'PASS'}
@@ -571,7 +612,7 @@ try {
   $failed=$true
   $script:report.result='FAIL'
   $script:report.errors += [ordered]@{case=$script:activeCase;at=[DateTimeOffset]::UtcNow.ToString('o');message=$_.Exception.Message;
-    position=$_.InvocationInfo.PositionMessage}
+    position=$_.InvocationInfo.PositionMessage;stack=$_.ScriptStackTrace}
 } finally {
   Cleanup-Owned
   Write-Report
