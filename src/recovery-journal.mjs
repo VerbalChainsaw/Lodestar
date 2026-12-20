@@ -252,7 +252,14 @@ async function inspectHistoricalCli(selection, folder, context) {
 export async function listRecovery(selection) {
   const proof=await proofs(selection), journals=[], settled=[], errors=[]; let otherDatabases=0;
   const configured={...selection,cliFingerprint:await cliRecoveryFingerprint(selection)};
+  const cliReplayGroups=new Map();
   let database, databaseError;
+  async function ensureReceiptDatabase() {
+    if (!database && !databaseError) {
+      try { database=await openReadDatabase(selection.database); }
+      catch(error){ databaseError=error; }
+    }
+  }
   function receiptForJournal(journal) {
     try {
       if (databaseError) return { id: receiptFor(journal.request), state: "unverified" };
@@ -302,10 +309,7 @@ export async function listRecovery(selection) {
           let state=journal.settled && !historical && (!loader || journal.response?.ok===false) ? "recorded_response" : null;
           let receipt;
           if(!state && (historical || loader)){
-            if (!database && !databaseError) {
-              try { database=await openReadDatabase(selection.database); }
-              catch(error){ databaseError=error; }
-            }
+            await ensureReceiptDatabase();
             receipt=receiptForJournal(journal);
             receiptId=receipt.id;
             if(receipt.state==="confirmed"||receipt.state==="retired_confirmed"){
@@ -344,6 +348,13 @@ export async function listRecovery(selection) {
               ?"Keep the saved request. Verify its receipt or original runtime; do not create a new request to replace it."
               :`Use recovery replay ${item.key} with the selected database and interface config; do not prepare a different request.`;
           }
+          if(item.replay_eligible && !historical && journal.context.recovery_v===1 &&
+            identity(journal.context.binding_sha256)) {
+            const binding=journal.context.binding_sha256;
+            const group=cliReplayGroups.get(binding)??[];
+            group.push({item,journal});
+            cliReplayGroups.set(binding,group);
+          }
           if(item.replay_eligible && loader){
             const marker=path.join(folder,autoAttempt);
             await plain(marker);
@@ -369,8 +380,27 @@ export async function listRecovery(selection) {
         journals.push(item);
       }
     }
+    // Multiple invocation-owned journals can preserve the same exact CLI
+    // request after an uncertain dispatch and a subsequent rejection. A fresh
+    // matching receipt settles the whole admitted group without another write.
+    // A solitary, current-runtime unresolved dispatch keeps manual exact replay.
+    const reconciled=new Set();
+    if(!errors.length)for(const group of cliReplayGroups.values()) {
+      if(group.length<2 || !group.some(({journal})=>journal.context.prior_outcome_unknown===true &&
+        journal.response?.ok===false)) continue;
+      await ensureReceiptDatabase();
+      const receipt=receiptForJournal(group[0].journal);
+      if(!["confirmed","retired_confirmed"].includes(receipt.state))continue;
+      for(const {item,journal} of group){
+        reconciled.add(item.key);
+        settled.push({folder:item.folder,request_id:journal.request.request_id,receipt_id:receipt.id,
+          state:receipt.state==="confirmed"?"confirmed_commit":"confirmed_retired_commit",
+          context_sha256:journal.contextHash,request_sha256:hash(journal.bytes)});
+      }
+    }
     journals.sort((a,b)=>a.folder<b.folder?-1:a.folder>b.folder?1:0);
-    return {journals,settled_journals:settled,errors,complete:errors.length===0,other_database_journals:otherDatabases};
+    return {journals:journals.filter(item=>!reconciled.has(item.key)),settled_journals:settled,
+      errors,complete:errors.length===0,other_database_journals:otherDatabases};
   } finally { database?.close(); }
 }
 
