@@ -132,7 +132,7 @@
       "source_entrypoint": "skills/director-protocol/SKILL.md",
       "source_identity": {
         "algorithm": "sha256",
-        "value": "295ec8c4deb2c6d0b924007eafb3db6ba1646573f653af843ad694d7da6414bf"
+        "value": "b76f690f4b1758e9a2a272f46a4b43b7e07ee7efd89bbbebab223006657ffcaa"
       },
       "payload_root": "skills/director-protocol",
       "files": [
@@ -143,8 +143,8 @@
         },
         {
           "path": "SKILL.md",
-          "bytes": 1239,
-          "sha256": "fbac6701fb15874f4b70978d137e0d980342165d9abfc3b911dd1b7d13091efb"
+          "bytes": 1049,
+          "sha256": "ba85754aedd2d4e793ab788ce28ce4b92aca27ed3b603adace4930fd3f9a6664"
         }
       ],
       "distribution_owner": "npm:lodestar-agent-context"
