@@ -5,13 +5,22 @@ and handoff tools, pending-note capture, and opt-in compaction continuity. It us
 the separately installed Lodestar core through that core's maintained transport.
 
 The adapter and core have independent versions. See `.codex-plugin/plugin.json`
-for the adapter version. This adapter targets Lodestar core 3.0.6.
+for the adapter version. This adapter targets Lodestar core 3.0.7.
 CI qualifies the native archive against the exact packed core from
 the same source revision on Windows. The core package's optional generic MCP plugin does
 not provide these native hooks; replacing this adapter with it would remove
 native continuity capabilities. Enable one Lodestar plugin for this host. The
 native adapter exposes both host-attested work/handoff tools and the selected
 core's checked describe, read, and mutate tools through the same server.
+
+On Codex builds that negotiate MCP 2026-07-28 and connection sharing, compatible
+local threads can use one stdio process. Codex opens a separate lease for each
+thread and supplies that thread's identity on tool requests. Lodestar checks
+host-attested work and handoff against that identity before consuming an
+attestation. Closing a thread cancels only operations on its lease; it does not
+close peers' connections or change their journals. Older Codex clients still
+use the legacy stdio path. This is not an HTTP daemon and does not share across
+Codex parent processes or different executor/transport identities.
 
 Startup without a matching explicit work binding (and unbound compaction)
 never reads the core database. For substantive project work, follow the current project instructions
