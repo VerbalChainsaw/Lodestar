@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.6 - 2026-12-20
+
+- Reconcile the exact receipts for interrupted Loader saves and resume only one previously submitted eligible edit. Preserve explicit CLI and Manager replay.
+- Provide opt-in staged maintenance for settled receipts while retaining replay fences and referenced records. No automatic storage conversion.
+- Refresh managed Director Protocol reference guidance and pair the release with native Codex adapter 1.4.14. The native changes are version and pairing documentation, not a new hook path.
+
+See the [release notes](docs/releases/v3.0.6.md).
+
 ## Native Codex adapter 1.4.13 - 2026-12-17
 
 - Preserve the exact pending request across interrupted compaction and handoff. Before starting another checkpoint, finish or report the pending request for that scope.

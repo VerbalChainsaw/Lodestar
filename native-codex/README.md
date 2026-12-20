@@ -5,7 +5,7 @@ and handoff tools, pending-note capture, and opt-in compaction continuity. It us
 the separately installed Lodestar core through that core's maintained transport.
 
 The adapter and core have independent versions. See `.codex-plugin/plugin.json`
-for the adapter version. This adapter targets Lodestar core 3.0.5.
+for the adapter version. This adapter targets Lodestar core 3.0.6.
 CI qualifies the native archive against the exact packed core from
 the same source revision on Windows. The core package's optional generic MCP plugin does
 not provide these native hooks; replacing this adapter with it would remove

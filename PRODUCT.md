@@ -27,7 +27,7 @@ Windows, local data, many development projects, concurrent agent updates. The ex
 
 ## Evidence and limits
 
-Query the selected store for current project counts and recorded status; historical discovery counts are not a live inventory. No universal project status exists. Recorded updates differ from filesystem changes and current worker liveness. Use [the documentation index](docs/README.md), [operator recipes](docs/operator-recipes.md), [current package notes](docs/releases/v3.0.5.md), and [installation guidance](docs/installation.md). Original design and verification snapshots remain in Git history or separate handoffs. Check the installed core and native adapter independently before asserting live deployment or acceptance.
+Query the selected store for current project counts and recorded status; historical discovery counts are not a live inventory. No universal project status exists. Recorded updates differ from filesystem changes and current worker liveness. Use [the documentation index](docs/README.md), [operator recipes](docs/operator-recipes.md), [current package notes](docs/releases/v3.0.6.md), and [installation guidance](docs/installation.md). Original design and verification snapshots remain in Git history or separate handoffs. Check the installed core and native adapter independently before asserting live deployment or acceptance.
 
 ## Accessibility
 
