@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.7 - 2026-12-20
+
+- Share the native Codex stdio helper across compatible local threads using the negotiated MCP protocol and Codex's per-thread connection leases. Closing a thread cancels its own calls without interrupting peers.
+- Verify the host's thread ID against the adapter's existing one-time work and handoff attestations. Reject a mismatched thread without consuming the valid attestation.
+- Pair with native Codex adapter 1.4.15. Keep the legacy stdio path for older hosts; no HTTP service, database migration, or change to other MCP integrations.
+
 ## 3.0.6 - 2026-12-20
 
 - Reconcile the exact receipts for interrupted Loader saves and resume only one previously submitted eligible edit. Preserve explicit CLI and Manager replay.

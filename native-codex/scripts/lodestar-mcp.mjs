@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { makeModernTransport } from "./modern-stdio.mjs";
 import { JSON_MAXIMUM_BYTES, parseNativeJson } from "./lodestar-json.mjs";
 
 import {
@@ -122,9 +123,34 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   let core;
   const bind = async () => core ??= await coreMcpBinding(runtimeOptions.env, runtimeOptions.resolveRuntime);
 
-  let outputFailure = false;
+  const catalog = async () => {
+    let available = [];
+    try { available = (await bind()).tools.filter(({ name }) => coreTools.has(name)); }
+    catch { /* Keep native tool discovery available while the core is offline. */ }
+    return [...tools, ...available];
+  };
+
+  const execute = async (params, options = {}) => {
+    const name = params.name, args = params.arguments ?? {};
+    let result;
+    if (coreTools.has(name)) result = await (await bind()).call(name, args, options);
+    else if (tools.some((tool) => tool.name === name)) {
+      const run = workToolCommand(name) ? executeWork : executeHandoff;
+      result = await run(`lodestar__${name}`, args, dataDir, { ...runtimeOptions, ...options });
+    } else throw new Error(`Tool not found: ${name}`);
+    return { content: [{ type: "text", text: JSON.stringify(result) }],
+      structuredContent: result, isError: false };
+  };
+
+  let outputFailure = false, modernError;
   // A failed write also emits a stream error after rejecting its callback.
   process.stdout.on("error", () => { outputFailure = true; });
+  const modern = makeModernTransport(() => ({ name: "lodestar", version: pluginVersion() }),
+    reply, catalog, execute, (error) => {
+      outputFailure ||= Boolean(error?.mcpOutput);
+      modernError ??= error;
+      process.stdin.destroy();
+    });
   try {
     for await (const frame of messageFrames(process.stdin)) {
       if (frame.error) { await reply(null, null, frame.error); continue; }
@@ -142,6 +168,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
           new Error("Invalid Request"), -32600);
         continue;
       }
+      if (modern.handle(message)) continue;
       if (message.id === undefined) continue;
       try {
         if (message.method === "initialize") await reply(message.id, {
@@ -150,28 +177,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
           serverInfo: { name: "lodestar", version: pluginVersion() },
         });
         else if (message.method === "ping") await reply(message.id, {});
-        else if (message.method === "tools/list") {
-          let available = [];
-          try { available = (await bind()).tools.filter(({ name }) => coreTools.has(name)); }
-          catch { /* Keep native tool discovery available while the core is offline. */ }
-          await reply(message.id, { tools: [...tools, ...available] });
-        } else if (message.method === "tools/call" && coreTools.has(message.params?.name)) {
-          const result = await (await bind()).call(message.params.name, message.params.arguments ?? {});
-          await reply(message.id, { content: [{ type: "text", text: JSON.stringify(result) }],
-            structuredContent: result, isError: false });
-        }
-        else if (message.method === "tools/call"
-            && tools.some(({ name }) => name === message.params?.name)) {
-          const run = workToolCommand(message.params.name) ? executeWork : executeHandoff;
-          const result = await run(
-            `lodestar__${message.params.name}`,
-            message.params.arguments ?? {},
-            dataDir,
-            runtimeOptions,
-          );
-          await reply(message.id, { content: [{ type: "text", text: JSON.stringify(result) }],
-            structuredContent: result, isError: false });
-        } else await reply(message.id, null, new Error(`Method not found: ${message.method}`), -32601);
+        else if (message.method === "tools/list") await reply(message.id, { tools: await catalog() });
+        else if (message.method === "tools/call") await reply(message.id, await execute(message.params ?? {}));
+        else await reply(message.id, null, new Error(`Method not found: ${message.method}`), -32601);
       } catch (error) {
         if (outputFailure || error?.mcpOutput) throw error;
         if (message.method === "tools/call" && coreTools.has(message.params?.name) && (error?.toolResult || error?.envelope)) {
@@ -181,7 +189,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         } else await reply(message.id, null, error);
       }
     }
+    await modern.close();
+    if (modernError) throw modernError;
   } catch (error) {
+    await modern.close();
     const code = typeof error?.code === "string" && /^[A-Z0-9_]{1,40}$/u.test(error.code)
       ? error.code : "transport_error";
     const operation = outputFailure || error?.mcpOutput ? "response delivery" : "transport";

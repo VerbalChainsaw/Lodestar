@@ -190,13 +190,19 @@ export async function attestTool(input, dataDir, now = Date.now()) {
   return { matched: true, allowed: true, updatedInput: { ...args, _attestation: token } };
 }
 
-async function consume(toolName, rawInput, dataDir, now = Date.now()) {
+async function consume(toolName, rawInput, dataDir, now = Date.now(), expectedSessionId) {
   assertJsonValue(rawInput);
   const token = rawInput?._attestation;
   if (typeof token !== "string" || !/^[a-f0-9]{64}$/u.test(token)) {
     throw new Error("Missing host attestation");
   }
   const file = paths(dataDir, "unused").attest(token);
+  if (expectedSessionId) {
+    let owner;
+    try { owner = (await readJson(file)).sessionId; }
+    catch { throw new Error("Invalid or replayed host attestation"); }
+    if (owner !== expectedSessionId) throw new Error("Host attestation belongs to a different Codex thread");
+  }
   const claimed = `${file}.${process.pid}.used`;
   try { await rename(file, claimed); }
   catch { throw new Error("Invalid or replayed host attestation"); }
@@ -205,7 +211,8 @@ async function consume(toolName, rawInput, dataDir, now = Date.now()) {
     // Either family may have issued the token; the command must still match the tool it
     // was minted for, so a work attestation can never be replayed as a continuity one.
     const expected = toolCommand(toolName) ?? workToolCommand(toolName);
-    if (record.expiresAt < now || record.token !== token
+    if (expectedSessionId && record.sessionId !== expectedSessionId
+        || record.expiresAt < now || record.token !== token
         || record.toolName !== canonicalToolName(toolName)
         || record.command !== expected || record.argsDigest !== digest(args)) {
       throw new Error("Invalid, expired, mismatched, or replayed host attestation");
@@ -364,7 +371,7 @@ export async function coreMcpBinding(env = process.env, resolveRuntime) {
     throw new Error("The installed core does not expose typed Lodestar MCP operations");
   }
   const bound = { ...env, LODESTAR_NODE: launch.command, LODESTAR_ENTRY: launch.args[0] };
-  return { tools: module.NATIVE_TOOLS, call: (name, args) => module.callNativeTool(name, args, { env: bound }) };
+  return { tools: module.NATIVE_TOOLS, call: (name, args, options = {}) => module.callNativeTool(name, args, { env: bound, signal: options.signal }) };
 }
 
 async function runLodestar(args, input = "", options = {}) {
@@ -660,7 +667,7 @@ async function issueAttestation(input, dataDir, now, command) {
 }
 
 export async function executeWork(toolName, rawInput, dataDir, options = {}) {
-  const { host, args } = await consume(toolName, rawInput, dataDir, options.now?.() ?? Date.now());
+  const { host, args } = await consume(toolName, rawInput, dataDir, options.now?.() ?? Date.now(), options.expectedSessionId);
   const command = workToolCommand(toolName);
   if (command === "status") return { command, result: (await runLodestar(["work", "status", ...identityArgs(host)], "", options)).data };
   const envelope = await mutateOwned(`work.${command}`, host, dataDir, (id, record) => {
@@ -674,7 +681,7 @@ export async function executeWork(toolName, rawInput, dataDir, options = {}) {
   return { command, result: envelope.data };
 }
 export async function executeHandoff(toolName, rawInput, dataDir, options = {}) {
-  const { host, args } = await consume(toolName, rawInput, dataDir, options.now?.() ?? Date.now());
+  const { host, args } = await consume(toolName, rawInput, dataDir, options.now?.() ?? Date.now(), options.expectedSessionId);
   const command = toolCommand(toolName);
   if (command === "status") return { command, result: (await runLodestar(["handoff", "status", ...identityArgs(host)], "", options)).data };
   return withinRequestScope(host, dataDir, "handoff", options, async () => {
