@@ -10,7 +10,7 @@ const cached = (body) => complete({ ttlMs: 0, cacheScope: "private", ...body });
 
 export function makeModernTransport(serverInfo, reply, catalog, execute, onFailure) {
   const leases = new Map(), pending = new Map(), jobs = new Set();
-  let discovered = false;
+  let discovered = false, modernActive = false;
   const fail = (id, message, code = -32602) => reply(id, null, new Error(message), code);
   const persistJob = (promise) => {
     jobs.add(promise);
@@ -30,7 +30,14 @@ export function makeModernTransport(serverInfo, reply, catalog, execute, onFailu
       })));
       return true;
     }
-    if (!discovered || meta[PROTOCOL_KEY] !== PROTOCOL && method !== "notifications/cancelled") return false;
+    if (!discovered) return false;
+    if (meta[PROTOCOL_KEY] !== PROTOCOL && method !== "notifications/cancelled") {
+      // A legacy client may have probed discovery. Once the host actually
+      // selects modern transport, only its negotiated metadata can route calls.
+      if (modernActive && id !== undefined) track(() => fail(id, "Missing negotiated Codex protocol metadata"));
+      return modernActive;
+    }
+    if (meta[PROTOCOL_KEY] === PROTOCOL) modernActive = true;
     if (method === "notifications/cancelled" && id === undefined) {
       pending.get(params.requestId)?.controller.abort();
       return true;

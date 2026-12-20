@@ -27,10 +27,12 @@ test("modern shared stdio keeps different host leases isolated and releases only
   assert.equal(transport.handle({ id: -1, method: "initialize", params: {} }), false);
   send(1, "server/discover"); send(2, "codex/connection/open", { leaseId: idA });
   send(3, "codex/connection/open", { leaseId: idB });
+  assert.equal(transport.handle({ id: 11, method: "tools/call", params: {} }), true);
   tool(4, "A", idA, "blocked"); tool(5, "B", idA, "cross"); tool(6, "B", idB, "pass");
   await dispatch();
   assert.deepEqual(replies.get(1).result.supportedVersions, ["2026-07-28"]);
   assert.match(replies.get(5).error, /mismatched host-owned/);
+  assert.match(replies.get(11).error, /Missing negotiated Codex protocol metadata/);
   assert.deepEqual(replies.get(6).result, { resultType: "complete", marker: "pass", thread: "B" });
   assert.equal(workerBCalled, true);
   assert.equal(workerACancelled, false);
