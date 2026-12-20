@@ -292,10 +292,16 @@ export async function listRecovery(selection) {
             if(!journal)throw error;
             historical=true;
           }
+          // Automatic recovery belongs to the Loader, not the CLI or Manager.
+          // Keep current-runtime unresolved CLI/Manager journals visible for their
+          // explicit exact-replay contract even when a receipt is already present.
+          // Historical entries still require independent receipts; a bound Loader
+          // also reconciles them before considering its single automatic attempt.
+          const loader=journal.context.recovery_v===undefined && typeof journal.context.config==="string";
           let receiptId=journal.response?.receipt_id??null;
-          let state=journal.settled && journal.response?.ok===false && !historical ? "recorded_response" : null;
+          let state=journal.settled && !historical && (!loader || journal.response?.ok===false) ? "recorded_response" : null;
           let receipt;
-          if(!state){
+          if(!state && (historical || loader)){
             if (!database && !databaseError) {
               try { database=await openReadDatabase(selection.database); }
               catch(error){ databaseError=error; }
@@ -338,7 +344,7 @@ export async function listRecovery(selection) {
               ?"Keep the saved request. Verify its receipt or original runtime; do not create a new request to replace it."
               :`Use recovery replay ${item.key} with the selected database and interface config; do not prepare a different request.`;
           }
-          if(item.replay_eligible && typeof journal.context.config==="string"){
+          if(item.replay_eligible && loader){
             const marker=path.join(folder,autoAttempt);
             await plain(marker);
             let attempted;
