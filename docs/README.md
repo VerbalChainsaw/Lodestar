@@ -16,8 +16,8 @@ resume, missing context, source review and uncertain saves.
 | Check supported guarantees | [Limitations](limitations.md) |
 | Find common answers | [FAQ](../Q&A.md) |
 | Diagnose an installation or command failure | [Troubleshooting](../HEADACHES.md) |
-| Review the current local patch candidate | [3.0.8 release notes](releases/v3.0.8.md) |
-| Review the retained published 3.0 release | [3.0.0 release notes](releases/v3.0.0.md) |
+| Read what shipped in 3.0.8 | [3.0.8 release notes](releases/v3.0.8.md) |
+| Read the original 3.0.0 release | [3.0.0 release notes](releases/v3.0.0.md) |
 
 For exact arguments and accepted write fields, use the installed typed reference:
 `lodestar --help`, `lodestar <command> --help`, or native `lodestar_describe`.
@@ -26,8 +26,8 @@ These guides explain the workflow; the installed reference owns command schemas.
 
 ## Shared implementation contract
 
-Lodestar has one installed one-shot executable, one Windows-owned SQLite
-database, one contract-5 JSON envelope, and one guarded mutation owner. The
+Lodestar has one installed one-shot executable, one local SQLite
+database (Windows-owned for Windows and WSL; Linux-local for the native Linux CLI), one contract-5 JSON envelope, and one guarded mutation owner. The
 one-shot core has no daemon, embedded hooks, App Server calls, session rotation,
 startup cache, or private governance payload. The optional native Codex adapter
 supplies startup context, prompt authorization, guarded host-bound tools, pending

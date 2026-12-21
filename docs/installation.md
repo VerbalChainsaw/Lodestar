@@ -1,10 +1,6 @@
 # Installation and startup
 
-This checkout targets **Lodestar 3.0.8**. Use the release assets and matching
-SHA-256 inventory when available, or build and verify the candidate locally.
-The versioned files are `lodestar-agent-context-3.0.8.tgz`,
-`Lodestar-3.0.8-win-x64.zip`, and the separate native Codex adapter
-`lodestar-native-codex-1.4.17.tgz`. If this version has not been published to npm or GitHub, use only the verified local candidate artifacts.
+**Public release: Lodestar 3.0.8.** [Release downloads and SHA-256 checksums](https://github.com/VerbalChainsaw/Lodestar/releases/latest) include the Windows x64 ZIP, CLI tarball and optional native Codex adapter **1.4.17** (`lodestar-native-codex-1.4.17.tgz`). Choose an interface below.
 
 For **Loader or Manager on Windows**, install Node.js 24.15.0 or newer, the .NET 10
 Desktop Runtime (x64), and PowerShell 7. Verify and extract the whole Windows ZIP,
@@ -19,6 +15,8 @@ host hook requires that host's explicit activation and a natural runtime event;
 the CLI, native skill and MCP plugin do not install or activate that hook.
 
 ## Local package installation
+
+For a release download, compare the exact archive against its entry in `SHA256SUMS.txt`. If a development version has not been published to npm or GitHub, use its verified local candidate artifacts instead. The commands below also work with release downloads: replace `<candidate-directory>` with your download directory.
 
 The local package build produces `lodestar-agent-context-3.0.8.tgz`; the Windows
 release builder produces `Lodestar-3.0.8-win-x64.zip`. The candidate delivery
@@ -40,7 +38,9 @@ are distinct from public release verification in the [publishing guide](publishi
 
 ## CLI and native skills
 
-For the local candidate, install the verified tarball from its absolute path:
+For the published CLI, install `lodestar-agent-context@3.0.8` with npm and run `lodestar start --orientation --cwd .` from the checkout. Run `lodestar init` first only when creating a new store. You need no host skill for CLI-only use.
+
+For an exact local candidate or downloaded release tarball, install from its verified absolute path. The following example includes optional host skills; preview setup before applying it, and skip `init` when using an existing store:
 
 ```text
 npm install --global --ignore-scripts "<candidate-directory>/lodestar-agent-context-3.0.8.tgz"
@@ -160,11 +160,7 @@ activation on Linux. The desktop Loader package is Windows-only.
 
 ## Windows Loader and Manager: per-user installation
 
-Use the local `Lodestar-3.0.8-win-x64.zip` described under
-[local candidate installation](#local-package-installation) and verify its SHA-256
-checksum against the candidate inventory. The older published archive remains
-on the [3.0.0 release](https://github.com/VerbalChainsaw/Lodestar/releases/tag/v3.0.0).
-Extract the whole
+Download `Lodestar-3.0.8-win-x64.zip` and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/VerbalChainsaw/Lodestar/releases/latest). Check the archive against its matching hash. Extract the whole
 archive to a separate directory. This is a framework-dependent Windows package. Install
 the **.NET 10 Desktop Runtime (x64)**, **PowerShell 7**, and **Node.js 24.15.0 or newer**
 separately before first use. The package does not install these prerequisites.
@@ -326,7 +322,7 @@ automatic selection.
 
 The skill and CLI work without the optional MCP plugin. `lodestar setup` installs
 native skills and launchers; it does not enable a plugin or modify Codex settings.
-For the local 3.0.8 candidate, add the complete installed package's root as a
+For 3.0.8, add the complete installed package's root as a
 local marketplace, replacing the placeholder with its absolute path:
 
 ```text
