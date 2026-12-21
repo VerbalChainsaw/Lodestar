@@ -1,19 +1,14 @@
-# Lodestar 3
+# Lodestar | Local project memory for coding agents
 
-**Useful memory. A clear next step.**
+**New session. Same project.** Resume a checkout with its decisions, the files behind them and the work still to do.
 
 ![A mountain trail at dawn beneath a guiding star — explore Lodestar 3](https://raw.githubusercontent.com/VerbalChainsaw/Lodestar/main/docs/assets/lodestar-ridgeline.png)
 
-**[Explore the splash page](https://verbalchainsaw.github.io/Lodestar/) · [Published 3.0.0 downloads](https://github.com/VerbalChainsaw/Lodestar/releases/tag/v3.0.0) · [Installation guide](docs/installation.md)**
+**[Explore the splash page](https://verbalchainsaw.github.io/Lodestar/) · [Current release and downloads](https://github.com/VerbalChainsaw/Lodestar/releases/latest) · [Installation guide](docs/installation.md)**
 
 [Operator recipes](docs/operator-recipes.md) · [Reference](docs/README.md) · [3.0.8 release notes](docs/releases/v3.0.8.md) · [FAQ](Q&A.md)
 
-This checkout targets **Lodestar 3.0.8**, paired with native Codex adapter
-**1.4.17**. An explicit checkout and session binding lets Codex recover the current
-work and next action on startup or resume. Unbound startup shows a routing hint
-without reading the database.
-See the [release notes](docs/releases/v3.0.8.md). Check GitHub Releases for
-published assets and the matching checksum inventory. If this version has not been published to npm or GitHub, use only the verified local candidate artifacts.
+**Published release: 3.0.8.** The optional native Codex adapter is versioned separately (**1.4.17**). When the checkout and session are bound, Codex can recover the current work and next action on startup or resume. An unbound session gets a routing hint without reading the database. Read the [3.0.8 changes](docs/releases/v3.0.8.md) or [configure the native adapter](docs/installation.md#native-codex-adapter).
 
 Lodestar keeps project context, decisions, evidence, and unfinished work in one
 local registry. Open **Loader** to see what needs attention, capture a useful
@@ -40,7 +35,9 @@ keep authority over the work.
 all three interfaces. [See the product](https://verbalchainsaw.github.io/Lodestar/#product)
 or follow an [operator recipe](docs/operator-recipes.md).
 
-## New in 3.0
+## What the current release adds
+
+The 3.0.8 orientation brief explains which continuation matched and which evidence to read next. Write back when something materially changes: record a verified result or blocker on the existing work, or update the handoff at a real transfer. An open report does not mean a process is running.
 
 Lodestar 3.0 adds two ways to work with the same local records. **Loader** is a
 separate graphite Windows console for finding projects and records, inspecting
@@ -94,11 +91,7 @@ check is evidence at read time; it does not prove the truth of a saved claim.
 ## Install
 
 The Windows package requires **Node.js 24.15.0 or newer**, **.NET 10
-Desktop Runtime (x64)** and **PowerShell 7**. For the local candidate, use the
-locally built `Lodestar-3.0.8-win-x64.zip` and its matching SHA-256 inventory;
-see [local candidate installation](docs/installation.md#local-package-installation).
-The [published 3.0.0 release](https://github.com/VerbalChainsaw/Lodestar/releases/tag/v3.0.0)
-remains available separately. Verify and extract the complete archive. Run `Install.cmd`,
+Desktop Runtime (x64)** and **PowerShell 7**. Download the Windows x64 ZIP and matching SHA-256 inventory from [GitHub Releases](https://github.com/VerbalChainsaw/Lodestar/releases/latest). Verify and extract the complete archive. Run `Install.cmd`,
 then open Loader or Manager from the Start Menu.
 `Install.ps1 -Mode Plan` shows the selection before installation.
 `Setup.cmd` configures portable use. See [installation](docs/installation.md) for
@@ -106,18 +99,15 @@ runtime selection, upgrades and recovery.
 
 The CLI alone requires **Node.js 24.15.0 or newer**. On Linux x86_64, use the
 [native Linux CLI quickstart](docs/installation.md#native-linux-cli-x86_64) for
-a user-local install without Windows or WSL. The general npm route below uses
-the verified absolute path to the exact local candidate tarball:
+a user-local install without Windows or WSL. For an ordinary CLI-only install:
 
 ```text
-npm install --global --ignore-scripts "<candidate-directory>/lodestar-agent-context-3.0.8.tgz"
-lodestar setup --target all
-lodestar setup --target all --apply
-lodestar init
-lodestar start --cwd .
+npm install --global --ignore-scripts lodestar-agent-context@3.0.8
 ```
 
-Inspect the setup plan before applying it. Choose an individual target if you only
+From your project directory, run `lodestar init` **only for a new store**, then `lodestar start --orientation --cwd .`. The brief describes matching work or explains why none was selected. A fresh install has no project history yet; use the [operator recipes](docs/operator-recipes.md) to capture the first useful decision or result.
+
+Native skills are optional. Run `lodestar setup --target all` to preview changes; use `--apply` only for the targets you select. Inspect the setup plan before applying it. Choose an individual target if you only
 use one host. Independently edited skill files are reported for review; they are
 not silently overwritten. Start fresh host sessions after installing updated skills.
 
@@ -343,6 +333,14 @@ See [schema](docs/schema.md), [limitations](docs/limitations.md), and the
 [2.0.0 release notes](docs/releases/v2.0.0.md).
 
 ## Development
+
+If a development version has not been published to npm or GitHub, install the **local candidate** from its matching checksum inventory, not an older download:
+
+```text
+npm install --global --ignore-scripts "<candidate-directory>/lodestar-agent-context-3.0.8.tgz"
+```
+
+The [3.0.0 release](https://github.com/VerbalChainsaw/Lodestar/releases/tag/v3.0.0) is retained for historical comparison.
 
 Requires Node.js 24.15.0 or newer and no third-party runtime dependencies.
 

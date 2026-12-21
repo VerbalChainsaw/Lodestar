@@ -4,7 +4,7 @@ Use this page with the exact selected package; confirm it with `lodestar --versi
 
 ## `lodestar` is missing or reports the wrong version
 
-For local candidate evaluation, use the verified tarball procedure in the
+First check the version and executable your shell selected. For an exact published or development tarball, use the verified installation procedure in the
 [installation guide](docs/installation.md#cli-and-native-skills) and invoke that
 exact package. Owned Windows applications upgrade through `Install.cmd`; portable
 bundles use `Update.cmd` from a separate verified extraction.

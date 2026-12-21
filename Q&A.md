@@ -1,4 +1,4 @@
-# Lodestar 3.0.0 FAQ
+# Lodestar FAQ
 
 ## What is Lodestar?
 
@@ -21,7 +21,7 @@ The 2.x rebuild makes reads and writes easier to trust and recover:
 - setup plans owned skill and launcher updates, preserves replaced bytes, detects local edits, and recovers interrupted installs; and
 - UTF-8 file/stdin requests, argument arrays, and hash-receipted output files provide complete transport when shell quoting or output limits get in the way.
 
-See the full [3.0.0 release notes](docs/releases/v3.0.0.md).
+In 3.0.8, a short orientation explains the matched handoff (or its absence) and guides the next read or write. See the [3.0.8 release notes](docs/releases/v3.0.8.md).
 
 ## Does `lodestar start` change anything?
 
@@ -29,23 +29,11 @@ No. `lodestar start --cwd <path>` reads current project orientation, relevant re
 
 ## How do I install or upgrade it?
 
-For current local evaluation, verify the candidate Windows ZIP or CLI tarball
-against its own SHA-256 inventory and follow the [installation guide](docs/installation.md).
-The October 2 local 3.0.0 candidate was qualified and installed; each refreshed
-candidate needs validation of its own bytes. Public npm/tag availability remains
-pending publication. After publication, install `lodestar-agent-context@3.0.0`,
-inspect a `lodestar setup` plan, apply selected targets, and start fresh host
-sessions. New stores use explicit `lodestar init`; existing stores follow the
-applicable recovery path.
+Use the [current release](https://github.com/VerbalChainsaw/Lodestar/releases/latest) and follow the [installation guide](docs/installation.md). The published 3.0.8 ZIP installs Windows Loader and Manager. The CLI also runs without the graphical tools. Native skills and the optional Codex adapter are separate setup steps. Create a new store with `lodestar init`; do not initialize over the store you are upgrading.
 
 ## What commands are supported?
 
-The top-level CLI commands are `setup`, `start`, `init`, `migration-backup`, `put`,
-`get`, `find`, `links`, `delete`, `doctor`, `export`, `work`, `handoff`, `decision`,
-`pending`, `agents`, `skills`, `recovery`, `manager`, `help`, and `version`.
-Run `lodestar <command> --help` for the current JSON declaration.
-
-The Codex MCP adapter exposes `lodestar_describe`, `lodestar_read`, and `lodestar_mutate`. Read operations cannot dispatch mutations.
+Use `lodestar --help` to list commands and `lodestar <command> --help` for the installed arguments. For common questions, start with the [operator recipes](docs/operator-recipes.md). The generic Codex MCP adapter exposes `lodestar_describe`, `lodestar_read`, and `lodestar_mutate`; read operations cannot dispatch mutations.
 
 ## Does Lodestar run a server or background process?
 
