@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.0.8
+
+Agent startup now explains its first action, exact records and material writeback. See [the release notes](docs/releases/v3.0.8.md).
+
 ## 3.0.7 - 2026-12-20
 
 - Share the native Codex stdio helper across compatible local threads using the negotiated MCP protocol and Codex's per-thread connection leases. Closing a thread cancels its own calls without interrupting peers.

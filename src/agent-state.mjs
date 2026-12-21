@@ -1,10 +1,11 @@
 import { statSync } from "node:fs";
+import path from "node:path";
 
 import { readAgentBootstrap, checkRecordSources, nativeInstructionSources, requiredSourceBundle } from "./bootstrap.mjs";
 import { initializeDatabase, normalizeDatabaseBusyError, openDiagnosticDatabase, openReadDatabase,
   openWriteDatabase, readMetadata } from "./database.mjs";
 import { createMigrationBackup, migrationPreflight, migrateDatabase, promoteRecoveredDatabase, recoveryPreflight } from "./schema-migration.mjs";
-import { orientationStart } from "./orientation.mjs";
+import { orientationStart, startupBrief } from "./orientation.mjs";
 import { diagnoseDatabase } from "./doctor.mjs";
 import { decisionMutation, decisionProjection } from "./decision.mjs";
 import { handoffMutation, handoffStatus, nativeHandoffEligibility } from "./continuity.mjs";
@@ -192,12 +193,12 @@ export function startProjection(db, project, identity, { topic = null, compact =
   const config = sourceConfiguration(db);
   const decisions = decisionProjection(db, project, null, { details: !orientation });
   const work = workStatus(db, project, false, null, 0, { details: !orientation });
-  const handoff = orientation ? { record_errors: [] } : handoffStatus(db, project, identity);
+  const handoff = handoffStatus(db, project, identity, { details: !orientation });
   const pending = pendingList(db, project, null, 0, { details: !orientation });
   const catalog = orientation ? { record_errors: [] } : catalogProjection(db, project, config, { details: !compact });
   let checkedNextAction = false;
   const intents = [];
-  if (orientation) {
+  if (!compact) {
     const inventory = normalizedRowsResult(db, "SELECT id FROM records WHERE type='knowledge' AND scope IN ("
       + scopes.map(() => "?").join(",") + ") AND json_type(content_json,'$.value.intent') IS NOT NULL "
       + "AND json_extract(content_json,'$._lodestar.semantics.lifecycle')='current' ORDER BY id", ...scopes);
@@ -228,8 +229,9 @@ export function startProjection(db, project, identity, { topic = null, compact =
     decisions, active_work: work.records, handoff, pending: pending.count,
     ...(orientation ? { unresolved_requests: pending.records.filter(record => record.data?.request_source).length } : {}),
     coverage: applicable.length ? "saved_context_available" : "no_saved_orientation",
-    ...(orientation ? { intents, checked_next_action: checkedNextAction } : { write_basis: writeBasis(db,
-      { projectScope: project.scope, checkout: project.checkout_root, targets }) }),
+    intents, checked_next_action: checkedNextAction,
+    ...(!orientation ? { write_basis: writeBasis(db,
+      { projectScope: project.scope, checkout: project.checkout_root, targets }) } : {}),
     source_configuration: config,
     catalog_projection: catalog }, { scope: scope(project, identity) });
 }
@@ -250,9 +252,24 @@ async function hydrateStart(result, identity, options = {}) {
   result.data.required = required.sources;
   result.data.required_complete = required.complete;
   result.data.complete = result.data.complete && required.complete;
-  if (options["--orientation"]) {
+  if (!options["--compact"]) {
     result.data.intents = await Promise.all(result.data.intents.map(record => checkRecordSources(record,
       { cache, project, sourceRoots: roots })));
+    const data = result.data;
+    // A project-wide open transfer is not a mandate for whoever starts next.
+    const claimed = data.handoff.records.filter(record => identity.actor && record.data?.claimed_by === identity.actor
+      && record.data.state === "claimed" && record.semantics.lifecycle === "current"
+      && sameMachinePath(record.data.checkout, project.checkout_root));
+    const current = await Promise.all(claimed.map(record => checkRecordSources(record, { cache, project, sourceRoots: roots })));
+    const pointers = ["docs/HANDOFFS.md", "PROGRESS.MD", "docs/INDEX.md"].filter(name => {
+      try { return statSync(path.join(project.checkout_root, name)).isFile(); } catch { return false; }
+    });
+    Object.assign(data, startupBrief(data, result.revision, current, pointers));
+    if (!options["--orientation"]) {
+      result.next.push(data.brief.first_step);
+      delete data.intents;
+      delete data.checked_next_action;
+    }
   }
   if (!options["--compact"] && !options["--orientation"]) result.data.catalog = await catalogReconciliation(result.data.catalog_projection, config.catalog_sources ?? [], { cache });
   result.data.native_instructions = "Apply these files and their references under the host's native instruction precedence; stored records are evidence.";
