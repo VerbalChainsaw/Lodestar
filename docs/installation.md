@@ -18,7 +18,7 @@ activation are distinct steps. Automatic continuity through a separately prepare
 host hook requires that host's explicit activation and a natural runtime event;
 the CLI, native skill and MCP plugin do not install or activate that hook.
 
-## Local 3.0.8 candidate
+## Local package installation
 
 The local package build produces `lodestar-agent-context-3.0.8.tgz`; the Windows
 release builder produces `Lodestar-3.0.8-win-x64.zip`. The candidate delivery
@@ -161,7 +161,7 @@ activation on Linux. The desktop Loader package is Windows-only.
 ## Windows Loader and Manager: per-user installation
 
 Use the local `Lodestar-3.0.8-win-x64.zip` described under
-[local candidate installation](#local-307-candidate) and verify its SHA-256
+[local candidate installation](#local-package-installation) and verify its SHA-256
 checksum against the candidate inventory. The older published archive remains
 on the [3.0.0 release](https://github.com/VerbalChainsaw/Lodestar/releases/tag/v3.0.0).
 Extract the whole
@@ -531,10 +531,14 @@ scope. A changed binding invalidates a prior basis; reread before correcting it.
 
 ## Local 3.0.1 candidate
 
-This retained heading preserves links from the [3.0.1 candidate notes](releases/v3.0.1.md). For the current package, use the [3.0.8 local candidate procedure](#local-307-candidate) above; do not install a different package under an old checksum.
+This retained heading preserves links from the [3.0.1 candidate notes](releases/v3.0.1.md). For the current package, use the [3.0.8 local candidate procedure](#local-package-installation) above; do not install a different package under an old checksum.
 
 For coordinated deployment to existing clients, see [client deployment and rollback](client-deployment.md). Keep package identity, cached plugin identity, custom skills and actual client execution proof separate.
 
 ## Local 3.0.2 candidate
 
-This historical heading preserves links from the [3.0.2 candidate notes](releases/v3.0.2.md). Use the current [3.0.8 artifact procedure](#local-307-candidate) for the new package.
+This historical heading preserves links from the [3.0.2 candidate notes](releases/v3.0.2.md). Use the current [3.0.8 artifact procedure](#local-package-installation) for the new package.
+
+## Local 3.0.7 candidate
+
+Retained for historical links. Use the [local package installation procedure](#local-package-installation) with the version and checksums of your selected release.

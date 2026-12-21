@@ -96,7 +96,7 @@ check is evidence at read time; it does not prove the truth of a saved claim.
 The Windows package requires **Node.js 24.15.0 or newer**, **.NET 10
 Desktop Runtime (x64)** and **PowerShell 7**. For the local candidate, use the
 locally built `Lodestar-3.0.8-win-x64.zip` and its matching SHA-256 inventory;
-see [local candidate installation](docs/installation.md#local-307-candidate).
+see [local candidate installation](docs/installation.md#local-package-installation).
 The [published 3.0.0 release](https://github.com/VerbalChainsaw/Lodestar/releases/tag/v3.0.0)
 remains available separately. Verify and extract the complete archive. Run `Install.cmd`,
 then open Loader or Manager from the Start Menu.
