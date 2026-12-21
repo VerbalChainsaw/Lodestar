@@ -253,6 +253,7 @@ export function prepareCapture(db, project, rawDraft) {
   return {
     version: 1, stage: draft.stage, intent_record_id: contract.id, record_id: recordId,
     operation: "put", input, write_basis: basis,
+    ...(input ? { writeback_hint: "Have you updated Lodestar? This material capture is prepared, not saved. If it matches the work, apply it once and verify its receipt." } : {}),
     review: { summary, intent_sha256: intentHash, intent_revision: contract.revision,
       record_revision: recordRevision, changes, noop: input === null },
     read_after: [["get", "--", creating ? recordId : contract.id],

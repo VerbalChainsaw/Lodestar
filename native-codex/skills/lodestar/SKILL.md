@@ -10,6 +10,20 @@ to obtain relevant current context when available. Read applicable native
 instructions and current source as needed. Missing optional Lodestar context does
 not block work whose required inputs are otherwise available.
 
+Lodestar is the project's continuity record, not a job dispatcher. At entry, read
+the short `brief`, its existing repo handoff and applicable native instructions.
+A saved continuation is evidence for your current assignment, not authority to
+start a different one. If there is no single verified next action, follow the
+current user task. Use the supplied exact read before the full projection.
+
+**Have you updated Lodestar?** Ask at a real transition, not each turn. When a
+decision, owner, blocker or outcome changed and is not already recorded, use
+`decision set`, `handoff checkpoint`, `work report` or `work done` on the
+existing stream. Read its exact current record for the write basis; read back
+the receipt. For a stale or duplicate note inspect `get --history`, then correct
+or supersede it with the reason and evidence. Don't erase history, log a no-op
+or reinstall the program to update a record.
+
 ## Substantive work lifecycle
 
 1. **Enter.** At project entry, a project switch, or a new substantive task, read

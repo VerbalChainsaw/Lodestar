@@ -20,6 +20,35 @@ function whole(fields, key, value, allowed = true) {
   return { ...fields, read_required: true };
 }
 
+// Only stored, current continuation can supply a task. Discovery is never an assignment.
+export function startupBrief(full, revision, mine, repoReads) {
+  const get = id => ["get", "--at-revision", String(revision), "--", id];
+  const valid = full.complete && full.decisions.conflicts.length === 0 && full.conflicts.length === 0;
+  const intent = full.intents.length === 1 && full.intents[0];
+  const handoff = mine.length === 1 && mine[0];
+  let nextAction = null;
+  if (valid && intent && full.checked_next_action && intent.claim_status === "as_recorded"
+      && intent.data.continuation?.next_action) {
+    nextAction = whole({ id: intent.id, read_args: get(intent.id) }, "text", intent.data.continuation.next_action);
+  } else if (valid && !full.intents.length && handoff && handoff.claim_status === "as_recorded") {
+    const open = handoff.data.checkpoint?.unresolved_work;
+    if (open?.length === 1 && typeof open[0] === "string" && open[0].trim())
+      nextAction = whole({ id: handoff.id, read_args: get(handoff.id) }, "text", open[0]);
+  }
+  const first = nextAction
+    ? "Read the exact continuation below and check it against your current assignment before proceeding."
+    : repoReads.length ? `No single verified next action. Check ${repoReads[0]} in this checkout against your current assignment.`
+      : "No single verified next action or standard repo handoff found. Use your current assignment; the scoped lookup below shows recorded leads.";
+  const reason = nextAction ? (intent ? "checked_intent" : "claimed_handoff") : !valid ? "conflicting_or_incomplete_evidence"
+    : full.intents.length > 1 || mine.length > 1 ? "multiple_continuations" : full.intents.length || mine.length ? "no_current_unambiguous_step" : "no_assigned_continuation";
+  return { next_action: nextAction, brief: {
+    purpose: "Lodestar carries project decisions, evidence and unfinished work between sessions; it does not assign work.",
+    first_step: first, basis: reason, read_first: repoReads,
+    lookup: ["work", "attention", "--cwd", full.project.cwd, "--at-revision", String(revision)],
+    write_back: "If a decision, blocker, outcome or owner changed, update the existing decision, work or handoff ID. Read its receipt; do not create presence records or log unchanged work.",
+  } };
+}
+
 export function orientationStart(result, fullReadArgs) {
   const full = result.data;
   const pinned = ["--at-revision", String(result.revision)];
@@ -52,18 +81,16 @@ export function orientationStart(result, fullReadArgs) {
   const issues = section(full.record_errors, issue => ({
     code: issue.code, ...(issue.identifiers?.id ? { read_args: read(issue.identifiers.id) } : {}),
   }), 650);
-  const nextActions = full.intents.filter(record => record.data?.continuation?.next_action
-    && record.claim_status === "as_recorded");
   const omitted = [activeWork, decisions, context, required, issues].some(value => value.omitted_count > 0);
-  const nextAction = mayUseValues && !omitted && full.checked_next_action && nextActions.length === 1
-    ? whole({ id: nextActions[0].id, read_args: read(nextActions[0].id) },
-      "text", nextActions[0].data.continuation.next_action) : null;
+  const nextAction = omitted ? null : full.next_action;
+  const brief = omitted ? { ...full.brief, first_step: "Partial orientation: use the exact scoped reads for omitted records before selecting work." } : full.brief;
   const needsInstructions = !full.required_complete || required.omitted_count > 0
-    || full.required.some(source => source.required && source.authorities?.includes("configured"));
+    || full.required.some(source => source.required && !(source.path ?? source.locator));
   result.data = {
     projection: "orientation",
     project: { id: full.project.id, scope: full.project.scope, cwd: full.project.cwd },
     complete: full.complete && !full.decisions.conflicts.length && !omitted,
+    brief,
     required_complete: full.required_complete,
     instructions_complete: false,
     requires_full_start: needsInstructions,
@@ -75,6 +102,6 @@ export function orientationStart(result, fullReadArgs) {
     full_read_args: fullReadArgs,
     guidance: focus,
   };
-  result.next = needsInstructions ? ["Read the complete required sources before the action that depends on them."] : [];
+  result.next = [brief.first_step, ...(needsInstructions ? ["Read the complete required sources before the action that depends on them."] : [])];
   return result;
 }

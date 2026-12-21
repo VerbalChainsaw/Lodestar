@@ -328,6 +328,8 @@ export function checkWorkEvidence(db, project, intentId) {
   const context = continuityProjection(db, project, { contract, plan, actual, delta, continuation, evidenceCache });
   return {
     intent_record_id: intentId, intent_revision: contract.revision,
+    ...(delta.requirements.some(row => row.status === "reported_complete_needs_evidence")
+      ? { writeback_hint: "An outcome is marked complete without current evidence. Link the verified result to the existing requirement, or correct its status." } : {}),
     intent_sha256: intentHash, ready_to_review: issues.length === 0,
     complete: recordErrors.length === 0, issues, record_errors: recordErrors,
     requirements, task_references: tasks,

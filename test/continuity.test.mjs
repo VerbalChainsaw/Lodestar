@@ -28,6 +28,10 @@ test('handoff status and startup never claim or write; a transfer is claimed exp
   const competing = await f.requestHandoff({ id: 'handoff:test' }, 'three');
   assert.equal((await f.handoff('claim', first)).code, 0);
   assert.notEqual((await f.handoff('claim', competing)).code, 0);
+  const start = async (session, mode = []) => (await f.cli(['start', ...mode, '--cwd', f.root, '--agent', 'agent', '--session', session])).value.data;
+  assert.equal((await start('two', ['--orientation'])).next_action.text, checkpoint.unresolved_work[0]);
+  assert.equal((await start('two')).next_action.id, 'handoff:test');
+  assert.equal((await start('three', ['--orientation'])).next_action, null);
   const close = await f.requestHandoff({ id: 'handoff:test', checkpoint, state: 'closed', reason: 'Consumed and continued' }, 'two');
   assert.equal((await f.handoff('checkpoint', close)).code, 0);
   result = await f.handoff('claim', first);
@@ -35,6 +39,7 @@ test('handoff status and startup never claim or write; a transfer is claimed exp
   assert.equal(result.value.data.record.data.state, 'claimed');
   const current = await f.cli(['get', 'handoff:test']);
   assert.equal(current.value.data.data.state, 'closed');
+  assert.equal((await start('two', ['--orientation'])).next_action, null);
 });
 
 test('checkpoint updates preserve complete large packets and immutable predecessors', async (t) => {

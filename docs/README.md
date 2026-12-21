@@ -1,5 +1,7 @@
 # Lodestar guides and contract
 
+Current startup and maintenance guide: [3.0.8 actionable startup](releases/v3.0.8.md).
+
 Start with [installation](installation.md) for Loader, Manager or CLI setup, then
 use [operator and agent recipes](operator-recipes.md) for first project, capture,
 resume, missing context, source review and uncertain saves.
@@ -14,7 +16,7 @@ resume, missing context, source review and uncertain saves.
 | Check supported guarantees | [Limitations](limitations.md) |
 | Find common answers | [FAQ](../Q&A.md) |
 | Diagnose an installation or command failure | [Troubleshooting](../HEADACHES.md) |
-| Review the current local patch candidate | [3.0.7 release notes](releases/v3.0.7.md) |
+| Review the current local patch candidate | [3.0.8 release notes](releases/v3.0.8.md) |
 | Review the retained published 3.0 release | [3.0.0 release notes](releases/v3.0.0.md) |
 
 For exact arguments and accepted write fields, use the installed typed reference:
@@ -50,7 +52,7 @@ skill distributions are generated from the maintained Lodestar skill.
 
 The separate Windows Loader console and compatible menu Manager use this same core.
 See [installation](installation.md), [schema](schema.md), [limitations](limitations.md),
-and the [3.0.7 release notes](releases/v3.0.7.md). JSON command help exposes complete
+and the [3.0.8 release notes](releases/v3.0.8.md). JSON command help exposes complete
 mutation inputs. Ordinary local-source reads flag changed evidence without rewriting
 saved observations; explicit canonical project mappings preserve usable correction paths.
 

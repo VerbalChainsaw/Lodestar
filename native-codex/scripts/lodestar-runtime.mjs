@@ -777,7 +777,7 @@ export async function startupContext(input) {
   // A startup hint is a route, not a full project read or a mutation basis.
   // Never fetch or serialize the ledger, catalog, or instruction bodies here.
   return "Lodestar startup routing (v2): for substantive project work, read start with orientation=true and the current cwd using lodestar_read. " +
-    "This hint contains no work records or write basis. Use the host instructions and exact evidence links. Read a named handoff through its native tool. " +
+    "Lodestar carries decisions, evidence and unfinished work, not new assignments. Follow the short startup brief. This hint contains no work records or write basis. Use the host instructions and exact evidence links. Read a named handoff through its native tool. " +
     "Continue independent work when optional context is unavailable. Use a checked basis and confirm receipts for material updates.";
 }
 

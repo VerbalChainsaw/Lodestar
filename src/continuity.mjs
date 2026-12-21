@@ -20,7 +20,7 @@ export function validateHandoff(checkpoint) {
   }
   return { valid: true, checkpoint };
 }
-export function handoffStatus(db, project, identity = {}, { history = false, limit = null, offset = 0 } = {}) {
+export function handoffStatus(db, project, identity = {}, { history = false, limit = null, offset = 0, details = true } = {}) {
   const scopes = [...new Set([project.scope, ...(project.historical_scopes ?? [])])];
   const where = "scope IN ("
     + scopes.map(() => "?").join(",") + ") AND "
@@ -33,9 +33,9 @@ export function handoffStatus(db, project, identity = {}, { history = false, lim
   return { advisory: true, records: result.records, record_errors: result.record_errors,
     complete: result.record_errors.length === 0 && !more, more,
     notice: "Reading does not claim a transfer. Use an explicit claim with its observed revision.",
-    write_basis: writeBasis(db, { projectScope: project.scope, checkout: project.checkout_root,
+    ...(details ? { write_basis: writeBasis(db, { projectScope: project.scope, checkout: project.checkout_root,
       targets: [...result.records.filter(({ kind }) => kind === "handoff").map(({ id }) => target(id)),
-        ...(project.binding_preconditions ?? []).map(({ target: dependency }) => dependency)] }) };
+        ...(project.binding_preconditions ?? []).map(({ target: dependency }) => dependency)] }) } : {}) };
 }
 export function nativeHandoffEligibility(db, project, identity, session = identity.session) {
   if (!identity.session || identity.agent !== "codex" || identity.harness !== "codex") {
