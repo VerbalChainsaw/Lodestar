@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.0.8
+## 3.0.8 - 2026-12-21
 
 Agent startup now explains its first action, exact records and material writeback. See [the release notes](docs/releases/v3.0.8.md).
 
