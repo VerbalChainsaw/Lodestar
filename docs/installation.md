@@ -1,6 +1,6 @@
 # Installation and startup
 
-**Version documented: Lodestar 3.1.0, paired native Codex 1.5.0.** [Release downloads and SHA-256 checksums](https://github.com/VerbalChainsaw/Lodestar/releases/latest) list the published version and its Windows ZIP, CLI tarball and separately versioned native Codex adapter. If 3.1.0 is not listed, follow the verified local candidate procedure below.
+**Version documented: Lodestar 3.1.0, paired native Codex 1.5.0.** [Release downloads and SHA-256 checksums](https://github.com/VerbalChainsaw/Lodestar/releases/latest) list the published version and its Windows ZIP, CLI tarball and separately versioned native Codex adapter (`lodestar-native-codex-1.5.0.tgz`). If 3.1.0 is not listed, follow the verified local candidate procedure below.
 
 For **Loader or Manager on Windows**, install Node.js 24.15.0 or newer, the .NET 10
 Desktop Runtime (x64), and PowerShell 7. Verify and extract the whole Windows ZIP,
