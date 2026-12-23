@@ -87,7 +87,7 @@ test("the WSL shim crosses the Windows-owned one-shot boundary", () => {
   assert.doesNotMatch(shim, /--codex-bootstrap|--claude-bootstrap|--hermes-bootstrap|--opencode-bootstrap/u);
   assert.match(shim, /--cwd\|--file\|--db\|--source/u);
   assert.match(shim,
-    /exec \/init "\$\(wslpath -u "\$NODE_BIN"\)" -- "\$LODESTAR_ENTRY_WIN" "\$\{arguments\[@\]\}"/u);
+    /exec \/init "\$\(wslpath -u "\$NODE_BIN"\)" -- "\$LODESTAR_ENTRY_WIN" \$\{arguments\[@\]\+"\$\{arguments\[@\]\}"\}/u);
   assert.doesNotMatch(shim, /exec "\$NODE_BIN"/u);
   assert.match(shim, /check_database_path/u);
 });

@@ -265,6 +265,7 @@ test("a path typed in WSL reaches Windows as that path", { skip: process.platfor
   const sent = (...args) => { const result = spawnSync("bash", [shim, ...args], { encoding: "utf8", cwd: f.root, env: { PATH: `${bin}:/usr/bin:/bin`, HOME: f.home } }); assert.equal(result.status, 0, result.stderr); return result.stdout; };
   for (const [args, path_] of [[["same-project", "/home/u/old"], "W:/home/u/old"], [["repack", "/home/u/out"], "W:/home/u/out"], [["card", "doc", "/home/u/x.md", "--answers", "y"], "W:/home/u/x.md"], [["card", "skill", "x", "--use-for", "y", "--path", "/home/u/s.md"], "W:/home/u/s.md"]]) assert.ok(sent(...args).split("\n").includes(path_), sent(...args));
   for (const text of ["/api/v2", "/home/u/kept"]) assert.ok(sent("note", text).split("\n").includes(text), "saved text stays as typed"); assert.ok(sent("card", "skill", "/slash").split("\n").includes("/slash"));
+  assert.deepEqual(sent().trim().split("\n"), ["--", entry], "the command alone adds nothing"); assert.ok(sent("note", "a  b", "").includes("\na  b\n\n"), "spaces and empty words survive");
 });
 
 test("ordinary mistakes get an ordinary answer and exit code", async (t) => {

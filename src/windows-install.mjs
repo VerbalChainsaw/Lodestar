@@ -106,7 +106,7 @@ case "$command_name" in
       ${database ? 'if [ "$saw_launcher_db" = false ]; then defaults+=(--launcher-db ' + bashLiteral(database) + '); fi\n      ' : ""}arguments=("\${arguments[@]:0:$option_end}" "\${defaults[@]}" "\${arguments[@]:$option_end}")
     fi ;;
 esac
-${database ? 'if [ -z "${LODESTAR_DB:-}" ]; then export LODESTAR_DB=' + bashLiteral(database) + '; fi\n' : ""}MSYS2_ARG_CONV_EXCL='*' exec "$NODE_BIN_WIN" "$LODESTAR_ENTRY_WIN" "\${arguments[@]}"
+${database ? 'if [ -z "${LODESTAR_DB:-}" ]; then export LODESTAR_DB=' + bashLiteral(database) + '; fi\n' : ""}MSYS2_ARG_CONV_EXCL='*' exec "$NODE_BIN_WIN" "$LODESTAR_ENTRY_WIN" \${arguments[@]+"\${arguments[@]}"}
 `;
 }
 
@@ -244,14 +244,15 @@ case "$command_name" in
     fi ;;
 esac
 # Put synthesized options before -- so positional data stays byte-for-byte intact.
-arguments=("\${arguments[@]:0:$option_end}" "\${defaults[@]}" "\${arguments[@]:$option_end}")
+# Before Bash 4.4 an empty list counts as an unset variable, which set -u refuses.
+if [ \${#defaults[@]} != 0 ]; then arguments=("\${arguments[@]:0:$option_end}" "\${defaults[@]}" "\${arguments[@]:$option_end}"); fi
 ${database ? 'if [ -z "${LODESTAR_DB:-}" ]; then export LODESTAR_DB=' + bashLiteral(database) + '; fi\n' : ""}if [ "$saw_database" = false ] && [ -n "\${LODESTAR_DB:-}" ]; then
   LODESTAR_DB="$(windows_path "$LODESTAR_DB")"
   check_database_path "$LODESTAR_DB"
   export LODESTAR_DB
   export WSLENV="\${WSLENV:+$WSLENV:}LODESTAR_DB/w"
 fi
-exec /init "$(wslpath -u "$NODE_BIN")" -- "$LODESTAR_ENTRY_WIN" "\${arguments[@]}"
+exec /init "$(wslpath -u "$NODE_BIN")" -- "$LODESTAR_ENTRY_WIN" \${arguments[@]+"\${arguments[@]}"}
 `;
 }
 
