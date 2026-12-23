@@ -8,9 +8,9 @@ The [README](../README.md) is the one-page version. This is everything else.
 
 **[Explore the splash page](https://verbalchainsaw.github.io/Lodestar/) · [Current release and downloads](https://github.com/VerbalChainsaw/Lodestar/releases/latest) · [Installation guide](installation.md)**
 
-[Operator recipes](operator-recipes.md) · [Reference](README.md) · [3.1.0 candidate notes](releases/v3.1.0.md) · [FAQ](../Q&A.md)
+[Operator recipes](operator-recipes.md) · [Reference](README.md) · [3.1.0 changes and roadmap](releases/v3.1.0.md) · [FAQ](../Q&A.md)
 
-**This checkout: 3.1.0, not published yet.** The published release is 3.0.8. The optional native Codex adapter is versioned separately (**1.5.0**). A supported startup hook can read the short scoped brief. Explicitly bound sessions also recover scoped work and next action on compaction or resume. Older cores without the brief command receive a routing hint. Read the [3.1.0 changes](releases/v3.1.0.md) or [configure the native adapter](installation.md#native-codex-adapter).
+**Version documented: 3.1.0.** Check the [published release list](https://github.com/VerbalChainsaw/Lodestar/releases/latest) for availability; when using a development checkout, select its verified local candidate artifacts. The optional native Codex adapter is versioned separately (**1.5.0**). A supported startup hook can read the short scoped brief. Explicitly bound sessions also recover scoped work and next action on compaction or resume. Older cores without the brief command receive a routing hint. Read the [3.1.0 changes](releases/v3.1.0.md) or [configure the native adapter](installation.md#native-codex-adapter).
 
 Lodestar keeps project context, decisions, evidence, and unfinished work in one
 local registry. Open **Loader** to see what needs attention, capture a useful
@@ -101,10 +101,10 @@ runtime selection, upgrades and recovery.
 
 The CLI alone requires **Node.js 24.15.0 or newer**. On Linux x86_64, use the
 [native Linux CLI quickstart](installation.md#native-linux-cli-x86_64) for
-a user-local install without Windows or WSL. For an ordinary CLI-only install:
+a user-local install without Windows or WSL. For an ordinary CLI-only install once this version is published:
 
 ```text
-npm install --global --ignore-scripts lodestar-agent-context@3.0.8
+npm install --global --ignore-scripts lodestar-agent-context@3.1.0
 ```
 
 From your project directory, run `lodestar init` **only for a new store**, then `lodestar start --orientation --cwd .`. The brief describes matching work or explains why none was selected. A fresh install has no project history yet; use the [operator recipes](operator-recipes.md) to capture the first useful decision or result.
@@ -127,6 +127,8 @@ compatibility; see [installation checks](installation.md) and
 
 ## Normal use
 
+The everyday page and quick saves are a concise front end to the same existing authority. Start with `lodestar brief`, then use `lodestar look`, `lodestar next`, `lodestar decide`, `lodestar tried`, `lodestar blocked`, `lodestar done`, or the complete typed commands below. See the [release notes](releases/v3.1.0.md) for the full list and rationale.
+
 ```text
 lodestar start --cwd .
 lodestar get project:example:commands
@@ -140,8 +142,8 @@ the selected intent. Replace the example ID with one from the project:
 ```text
 lodestar work attention --cwd .
 lodestar work check --cwd . -- knowledge:example-intent
-lodestar work prepare-capture --help
-lodestar put --help
+lodestar work prepare-capture --help --full
+lodestar put --help --full
 ```
 
 Loader's Commands search and Manager's action finder use the same typed reference.
@@ -187,7 +189,7 @@ Ordinary `get`, `find`, and linked-peer reads compare local source evidence with
 rewriting the saved observation. Inspect claims marked `needs_reinspection` before
 depending on them. Invalid required dependencies identify incomplete context.
 
-JSON help and native `lodestar_describe` include complete operation input schemas.
+JSON help and native `lodestar_describe` include complete guarded read/mutation input schemas. For everyday commands, use `lodestar help` or the concise native describe list.
 Run `lodestar --help --full` or `lodestar <command> --help --full` for the declarations used by
 the CLI and native adapter. Ordinary non-interactive callers retain JSON help; an agent session gets short help unless it requests the full contract. Structured success goes to stdout and failure
 to stderr using the same contract-5 envelope.
@@ -208,8 +210,7 @@ the adapter and shared core remain together. Do not install `codex-plugin/` alon
 that was the broken layout in 2.1.3 and earlier. Follow the
 [optional plugin installation](installation.md#optional-codex-plugin) steps.
 
-The generic adapter does not maintain hooks, a session cache, a receipt store, or its own
-authority rules. It passes actor identity only when an actual host invocation can
+The generic adapter itself does not maintain a session cache, a receipt store or its own authority rules. Its package includes host-owned startup hooks; the separate native adapter provides bound-work continuity. It passes actor identity only when an actual host invocation can
 supply it; ordinary MCP transport cannot manufacture an authenticated user or
 session. Windows and WSL callers still cross the Windows-owned one-shot shim and
 never open SQLite from WSL.

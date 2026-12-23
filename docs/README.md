@@ -1,6 +1,6 @@
 # Lodestar guides and contract
 
-Current startup and maintenance guide: [3.1.0 candidate notes](releases/v3.1.0.md).
+Current startup and maintenance guide: [3.1.0 changes and roadmap](releases/v3.1.0.md).
 
 Start with [installation](installation.md) for Loader, Manager or CLI setup, then
 use [operator and agent recipes](operator-recipes.md) for first project, capture,
@@ -17,14 +17,14 @@ resume, missing context, source review and uncertain saves.
 | Check supported guarantees | [Limitations](limitations.md) |
 | Find common answers | [FAQ](../Q&A.md) |
 | Diagnose an installation or command failure | [Troubleshooting](../HEADACHES.md) |
-| Read what changes in 3.1.0 (not published) | [3.1.0 candidate notes](releases/v3.1.0.md) |
+| What changed, why, verification and what's next in 3.1.0 | [3.1.0 changes and roadmap](releases/v3.1.0.md) |
 | Read what shipped in 3.0.8 | [3.0.8 release notes](releases/v3.0.8.md) |
 | Read the original 3.0.0 release | [3.0.0 release notes](releases/v3.0.0.md) |
 
-For exact arguments and accepted write fields, use the installed typed reference:
+For the full typed read/mutation contract and accepted write fields, use the installed typed reference:
 `lodestar --help --full`, `lodestar <command> --help --full`, or native `lodestar_describe`.
 Loader's Commands search and Manager's action finder expose the same declarations.
-These guides explain the workflow; the installed reference owns command schemas.
+The everyday quick commands have a separate concise usage reference (`lodestar help`). These guides explain the workflow; the installed typed reference owns the guarded command schemas.
 
 ## Shared implementation contract
 
@@ -56,7 +56,7 @@ skill distributions are generated from the maintained Lodestar skill.
 
 The separate Windows Loader console and compatible menu Manager use this same core.
 See [installation](installation.md), [schema](schema.md), [limitations](limitations.md),
-and the [3.0.8 release notes](releases/v3.0.8.md). JSON command help exposes complete
+and the [3.1.0 release notes](releases/v3.1.0.md). Explicit full JSON command help exposes complete
 mutation inputs. Ordinary local-source reads flag changed evidence without rewriting
 saved observations; explicit canonical project mappings preserve usable correction paths.
 

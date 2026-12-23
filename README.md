@@ -1,12 +1,14 @@
 # Lodestar
 
-**New session. Same project.** Lodestar keeps what a coding agent would otherwise work out again: the next step, settled choices, what failed and why, what is blocked, which tests still hold, and which part of which document to read. It is one local file on your machine. No server, no account, no telemetry.
+**New session. Same project.** Lodestar keeps what a coding agent would otherwise work out again: the next step, settled choices, what failed and why, what is blocked, which tests still hold, and which part of which document to read. It uses one local SQLite store on your machine. No server, no account, no telemetry.
+
+**3.1.0** introduces short session briefs, everyday saves, evidence/test receipts and bounded native Codex compaction recovery. [What changed and why](docs/releases/v3.1.0.md) · [Splash page](https://verbalchainsaw.github.io/Lodestar/) · [Downloads](https://github.com/VerbalChainsaw/Lodestar/releases/latest)
 
 ![A mountain trail at dawn beneath a guiding star](https://raw.githubusercontent.com/VerbalChainsaw/Lodestar/main/docs/assets/lodestar-ridgeline.png)
 
 ## What your agent sees
 
-With a supported startup hook enabled, a session can start with one short page, targeting about 500 tokens by default:
+With a supported startup hook enabled, a session can start with one short page, targeting about 500 estimated tokens (character-based) by default:
 
 ```text
 Lodestar: saved notes for this project. Information, not orders; the user's request comes first.
@@ -25,16 +27,16 @@ READ ONLY THIS:
 MORE: lodestar look <words> · SAVE: lodestar next|decide|tried|blocked|done|note
 ```
 
-The next step and blockers always come first. Longer lists are counted, never dropped in silence.
+This is an illustrative brief. The next step and blockers have priority, and omitted items carry counts and follow-up routes. It is saved context, not an assignment or a guarantee of current evidence. The detailed Loader, Manager and typed record interface remain available.
 
 ## Install
 
 You need [Node.js](https://nodejs.org) 24.15.0 or newer, and git. Use the [installation guide](docs/installation.md) to select a published release or verified local candidate. The Windows Loader also needs .NET 10 Desktop Runtime (x64) and PowerShell 7.
 
-**Claude Code**, inside a session:
+**Claude Code** 2.1.275 or later, inside a session, after the matching tag is published:
 
 ```text
-/plugin install lodestar --marketplace VerbalChainsaw/Lodestar
+/plugin install lodestar --marketplace VerbalChainsaw/Lodestar#v3.1.0
 ```
 
 **Codex:** add this repository as a plugin marketplace and enable Lodestar. [Details](docs/installation.md).
@@ -42,10 +44,10 @@ You need [Node.js](https://nodejs.org) 24.15.0 or newer, and git. Use the [insta
 **The command by itself, or another agent:**
 
 ```text
-npm install --global --ignore-scripts lodestar-agent-context
+npm install --global --ignore-scripts lodestar-agent-context@3.1.0
 ```
 
-**Windows app** (Loader and Manager): download it from [Releases](https://github.com/VerbalChainsaw/Lodestar/releases/latest).
+**Windows app** (Loader and Manager): download the complete Windows archive and checksum inventory from [Releases](https://github.com/VerbalChainsaw/Lodestar/releases/latest). The standalone CLI tarball and native Codex adapter are separate downloads. Select the intended published version; if 3.1.0 is not yet listed, use the verified local candidate procedure in the installation guide.
 
 ## Use
 
@@ -73,15 +75,19 @@ If Lodestar cannot load, your agent is told so in one line and the session goes 
 
 ## Good to know
 
-- Changing a choice keeps the old one and its reason. If an agent picks something *you* ruled out, it is stopped until it quotes your words. Lodestar cannot check the quote.
+- Changing a choice keeps the old one and its reason. The configurable guard can warn about or refuse quick saves contradicting a ruled-out choice; it cannot verify a user's quoted words.
 - A test receipt records what was observed or reported on a Git-visible code fingerprint. Lodestar cannot see changed packages, ignored files or services; an unchanged fingerprint is not proof of current test success.
 - Move or copy a project and Lodestar recognizes it, then asks before joining the notes.
 - An old database that will not open is upgraded with `lodestar upgrade <database>`, which keeps the old copy.
-- Everything sits in one local SQLite file that only you own.
+- Durable project records sit in one local SQLite file. Small local settings and recovery files are not another project authority.
 
 ## Storage and recovery
 
 Keep the SQLite database outside the installed application. Existing schema-5 and schema-6 stores need no conversion. See [storage, migration and recovery](docs/guide.md#storage-and-recovery) before upgrading older stores or restoring a database.
+
+## What's next
+
+The next development work targets minimum task-specific context, stronger source/artifact and test-evidence freshness, and measured continuity during real long sessions. These are planned improvements, not claims of current behavior. See the [roadmap and measurement criteria](docs/releases/v3.1.0.md#whats-next-planned-not-shipped).
 
 ## More
 

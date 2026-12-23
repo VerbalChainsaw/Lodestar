@@ -7,9 +7,7 @@ the separately installed Lodestar core through that core's maintained transport.
 The adapter and core have independent versions. See `.codex-plugin/plugin.json`
 for the adapter version. This adapter targets Lodestar core 3.1.0.
 CI qualifies the native archive against the exact packed core from
-the same source revision on Windows. The core package's optional generic MCP plugin does
-not provide these native hooks; replacing this adapter with it would remove
-native continuity capabilities. Enable one Lodestar plugin for this host. The
+the same source revision on Windows. The core package's generic plugin includes the short startup page, but lacks this adapter's explicitly bound work/handoff tools and checkpoint recovery hooks. Replacing this adapter would remove those native continuity capabilities. Enable one Lodestar plugin for this host. The
 native adapter exposes both host-attested work/handoff tools and the selected
 core's checked describe, read, and mutate tools through the same server.
 

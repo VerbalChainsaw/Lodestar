@@ -2,7 +2,7 @@
 
 ## 3.1.0 - 2026-12-23
 
-Not published. Claude Code and Codex sessions start with one short page, everyday saves are one line, blockers stay until someone clears them, and repeated failures and dropped choices are flagged. Existing databases need no conversion. See [the candidate notes](docs/releases/v3.1.0.md).
+Short scoped startup pages, one-line material saves, explicit owed-work and blocker semantics, observed/reported test receipts, document/skill cards, project mapping and concise help. Native Codex 1.5.0 preserves authored handoffs and restores bounded context after compaction. Exact pinned record reads tolerate unrelated writes; projection paging stays strict. Contract 5 and existing schema-5/6 stores remain compatible. See [changes, rationale, downloads, verification and planned improvements](docs/releases/v3.1.0.md).
 
 ## 3.0.8 - 2026-12-21
 

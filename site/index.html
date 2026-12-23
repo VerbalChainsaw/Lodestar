@@ -5,11 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#102a3b" />
     <link rel="icon" type="image/x-icon" href="assets/lodestar.ico" />
-    <title>Lodestar | Project memory for coding agents</title>
-    <meta name="description" content="Resume a checkout with its decisions, source evidence and unfinished work. One local project notebook for Windows Loader, terminal Manager and agent tools." />
+    <title>Lodestar {{VERSION}} | Local project continuity for coding agents</title>
+    <meta name="description" content="Carry decisions, blockers, source evidence and next steps across coding sessions, with opt-in bound native Codex compaction recovery. One local SQLite store for the CLI, Windows Loader and native agents." />
     <link rel="canonical" href="https://verbalchainsaw.github.io/Lodestar/" />
     <meta property="og:title" content="Lodestar | Project memory for coding agents" />
-    <meta property="og:description" content="Your project's context, decisions, and next steps. One shared local store for your agents, Loader, and Manager." />
+    <meta property="og:description" content="Carry the useful part of a coding session forward: decisions, next steps, evidence and unfinished work. Local, open source, no daemon." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://verbalchainsaw.github.io/Lodestar/" />
     <meta property="og:image" content="https://verbalchainsaw.github.io/Lodestar/assets/lodestar-ridgeline.png" />
@@ -25,7 +25,8 @@
         <a class="wordmark" href="./" aria-label="Lodestar home">Lodestar <span class="wordmark-version">3</span></a>
         <div class="nav-links">
           <a href="#product">Product</a>
-          <a href="#get-started">Install</a>
+          <a href="#release">What's new</a>
+          <a href="#get-started">Downloads</a>
           <a href="guides/docs/README.html">Guides</a>
           <a class="nav-source" href="https://github.com/VerbalChainsaw/Lodestar">GitHub</a>
         </div>
@@ -33,11 +34,11 @@
       <div class="hero-copy wrap">
         <p class="eyebrow">Lodestar / Local project memory</p>
         <h1>New session.<br />Same project.</h1>
-        <p class="lede">Give your coding agent the next step, the decision behind it, and the file that backs it up. Keep them in a local project notebook you can inspect yourself.</p>
-        <p class="hero-detail">Open the notebook in Windows Loader or the terminal Manager. Your agent reads the same records through the CLI or an optional Codex integration.</p>
+        <p class="lede">Stop rebuilding project context from scratch. Carry the next step, the decision behind it, the blockers and the evidence across sessions. Explicitly bound native Codex sessions can recover saved context after compaction.</p>
+        <p class="hero-detail">Lodestar {{VERSION}} brings short session briefs and one-line saves to the same inspectable project notebook. Use the CLI, Windows Loader, terminal Manager, Claude Code or the optional Codex adapter.</p>
         <div class="actions">
           <a class="button" href="#get-started">Install Lodestar</a>
-          <a class="text-link" href="#product">See the actual app</a>
+          <a class="text-link" href="#release">See what's changed</a>
         </div>
       </div>
       <div class="hero-foot wrap">
@@ -98,7 +99,7 @@
             <h3>Find your bearings.</h3>
             <p>Open the checkout for a short, read-only brief. It identifies a matching continuation when one exists and tells you which records to open next.</p>
           </div>
-          <code>lodestar start --orientation --cwd .</code>
+          <code>lodestar brief</code>
         </article>
         <article class="step">
           <span class="step-no">02 / CHECK</span>
@@ -106,7 +107,7 @@
             <h3>Notice what changed.</h3>
             <p>Search for a recorded decision. Local file and package observations can flag changed evidence; a saved claim is not proof that the fix still works.</p>
           </div>
-          <code>lodestar find "release process"</code>
+          <code>lodestar look "release process"</code>
         </article>
         <article class="step">
           <span class="step-no">03 / CONTINUE</span>
@@ -121,7 +122,7 @@
         <div class="wrap principle-inner">
           <p class="eyebrow">One shared foundation</p>
           <h2 id="principle-title">A notebook, not<br /> a background agent.</h2>
-          <p>Lodestar stores what you or your tools record. It does not run your tests, schedule agents or treat an old work report as a live assignment. The optional Codex adapter can supply startup context when explicitly configured; other hosts can use skills or the CLI.</p>
+          <p>Lodestar stores what you or your tools record. It does not schedule agents or treat an old work report as a live assignment. Supported host hooks can show a short startup brief; the separate native Codex adapter can restore explicitly bound work after compaction. Your instructions and the evidence still come first.</p>
           <a href="guides/docs/limitations.html">Read the operating boundaries</a>
         </div>
       </section>
@@ -134,8 +135,8 @@
           <p>Choose Windows for the graphical Loader and menu-driven Manager, or the CLI for scripts and agents. The CLI also runs natively on Linux x86_64 with a Linux-local database.</p>
         </div>
         <aside class="publication-note" aria-label="Release downloads">
-          <strong>Lodestar {{VERSION}}</strong>
-          <p>Verify the release checksums before installing downloaded archives. The <a href="https://github.com/VerbalChainsaw/Lodestar/releases/tag/v{{VERSION}}">GitHub release</a> includes the Windows package, CLI tarball, separately versioned native Codex adapter, and checksum inventory.</p>
+          <strong>Lodestar {{VERSION}}<br /><span class="download-subtitle">Native Codex {{NATIVE_VERSION}}</span></strong>
+          <p>Verify the release checksums before installing downloaded archives. Download the matching Windows package, standalone core CLI, or native Codex adapter from the <a href="https://github.com/VerbalChainsaw/Lodestar/releases/tag/v{{VERSION}}">GitHub release</a>. Keep existing databases outside the app; no conversion is needed for schema 5 or 6.</p>
         </aside>
         <div class="install-routes">
           <article class="install-route windows-route" aria-labelledby="windows-title">
@@ -166,23 +167,33 @@ lodestar init
 lodestar start --orientation --cwd .</code></pre>
             </div>
             <p class="requirements"><strong>Requires Node.js 24.15.0+.</strong> Already have a store? Select it and skip <code>init</code>. Installing the CLI does not activate a native host integration.</p>
-            <a href="guides/docs/installation.html">CLI installation and host setup</a> · <a href="guides/docs/installation.html#native-linux-cli-x86_64">Linux quickstart</a>
+            <div class="route-links"><a class="button button-quiet" href="https://github.com/VerbalChainsaw/Lodestar/releases/download/v{{VERSION}}/lodestar-agent-context-{{VERSION}}.tgz">Download CLI tarball</a><a href="guides/docs/installation.html">CLI and host setup</a><a href="guides/docs/installation.html#native-linux-cli-x86_64">Linux quickstart</a></div>
           </article>
+        </div>
+        <div class="download-strip" aria-label="Additional release assets">
+          <a href="https://github.com/VerbalChainsaw/Lodestar/releases/download/v{{VERSION}}/lodestar-native-codex-{{NATIVE_VERSION}}.tgz"><strong>Native Codex adapter {{NATIVE_VERSION}}</strong><span>Bound-work continuity and recovery tools · separate archive</span></a>
+          <a href="https://github.com/VerbalChainsaw/Lodestar/releases/download/v{{VERSION}}/SHA256SUMS.txt"><strong>SHA-256 checksums</strong><span>Verify all three release archives before installing</span></a>
+          <a href="https://www.npmjs.com/package/lodestar-agent-context/v/{{VERSION}}"><strong>npm package</strong><span>Registry version and package information</span></a>
         </div>
       </section>
       <section class="release-note wrap" id="release" aria-labelledby="release-title">
         <div>
           <p class="eyebrow ink">Lodestar {{VERSION}}</p>
-          <h2 id="release-title">What your next<br />session gets.</h2>
+          <h2 id="release-title">Less rediscovery.<br />More continuity.</h2>
         </div>
         <div class="release-body">
-          <p>The short startup brief explains why a continuation matched, what to read next and when to update existing work. With the matching native Codex adapter, a bound session can recover that context on startup or resume. An unbound session gets a routing hint, not database contents.</p>
-          <p>The CLI uses contract 5. New databases use schema 6; existing schema-5 stores remain readable and writable without conversion. Schema-4 stores have a separate migration procedure.</p>
+          <p>{{VERSION}} makes the existing notebook part of a session's working rhythm. It keeps the core and your project records intact while reducing how much the agent has to read just to resume.</p>
+          <dl class="changes-list"><dt>One short startup page</dt><dd>Orient to the next action, blockers, settled choices and evidence without loading a full ledger.</dd><dt>One-line saves and test receipts</dt><dd>Record material changes immediately instead of rediscovering them later; distinguish observed and reported test results.</dd><dt>Bounded compaction recovery</dt><dd>The native Codex adapter preserves authored handoffs and restores explicitly bound context with exact follow-up reads.</dd><dt>Same storage and tools</dt><dd>Contract 5, existing schema-5 and schema-6 stores, Loader and Manager remain compatible; no daemon or automatic migration.</dd></dl>
+          <p class="release-proof">Local package checks: 20 core, 44 native adapter and 14 Windows distribution checks passed. Initial 1,291-test suite: 1,281 passed, eight passed on targeted reruns, two skipped. The release workflow verifies publication separately; model-driven long-session continuity remains a measurement target.</p>
           <div class="release-links">
-            <a href="guides/docs/releases/v{{VERSION}}.html">Changes and upgrade notes</a>
+            <a href="guides/docs/releases/v{{VERSION}}.html">Complete changes, rationale and upgrade notes</a>
             <a href="guides/README.html#storage-and-recovery">Storage and recovery</a>
           </div>
         </div>
+      </section>
+      <section class="roadmap wrap" id="roadmap" aria-labelledby="roadmap-title">
+        <div><h2 id="roadmap-title">Where Lodestar<br />goes next.</h2><p class="roadmap-intro">Planned development, not shipped functionality.</p></div>
+        <dl class="changes-list"><dt>Minimum necessary context</dt><dd>Adapt the brief to the active assignment, and retrieve more only when it matters.</dd><dt>Fresher evidence</dt><dd>Separate saved claims, artifact identity, observed runtime and actual test proof; make stale or unknown facts visible.</dd><dt>Measured continuity</dt><dd>Measure correct next actions and constraints, total reads and tokens, and recovery latency through real native long sessions.</dd></dl>
       </section>
       <section class="resources wrap" aria-label="Project resources">
         <a href="guides/docs/operator-recipes.html"><span>Operator guide</span><small>Loader and Manager workflows</small></a>

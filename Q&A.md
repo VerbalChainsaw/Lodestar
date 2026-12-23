@@ -21,7 +21,7 @@ The 2.x rebuild makes reads and writes easier to trust and recover:
 - setup plans owned skill and launcher updates, preserves replaced bytes, detects local edits, and recovers interrupted installs; and
 - UTF-8 file/stdin requests, argument arrays, and hash-receipted output files provide complete transport when shell quoting or output limits get in the way.
 
-In 3.0.8, a short orientation explains the matched handoff (or its absence) and guides the next read or write. See the [3.0.8 release notes](docs/releases/v3.0.8.md).
+In 3.1.0, a short startup page surfaces the next step, blockers, choices, attempts, test receipts and document pointers; quick commands save material updates. The native Codex adapter preserves authored handoffs and recovers bounded context after compaction. See [changes and roadmap](docs/releases/v3.1.0.md).
 
 ## Does `lodestar start` change anything?
 
@@ -29,11 +29,11 @@ No. `lodestar start --cwd <path>` reads current project orientation, relevant re
 
 ## How do I install or upgrade it?
 
-Use the [current release](https://github.com/VerbalChainsaw/Lodestar/releases/latest) and follow the [installation guide](docs/installation.md). The published 3.0.8 ZIP installs Windows Loader and Manager. The CLI also runs without the graphical tools. Native skills and the optional Codex adapter are separate setup steps. Create a new store with `lodestar init`; do not initialize over the store you are upgrading.
+Use the [current release](https://github.com/VerbalChainsaw/Lodestar/releases/latest) and follow the [installation guide](docs/installation.md). The matching Windows ZIP installs Loader and Manager. The CLI also runs without the graphical tools. Native skills and the optional Codex adapter are separate setup steps. Create a new store with `lodestar init`; do not initialize over the store you are upgrading.
 
 ## What commands are supported?
 
-Use `lodestar --help` to list commands and `lodestar <command> --help` for the installed arguments. For common questions, start with the [operator recipes](docs/operator-recipes.md). The generic Codex MCP adapter exposes `lodestar_describe`, `lodestar_read`, and `lodestar_mutate`; read operations cannot dispatch mutations.
+Use `lodestar help` for concise guidance and `lodestar <command> --help --full` for complete installed arguments and input schemas. For common questions, start with the [operator recipes](docs/operator-recipes.md). The generic Codex MCP adapter exposes `lodestar_describe`, `lodestar_read`, and `lodestar_mutate`; read operations cannot dispatch mutations.
 
 ## Does Lodestar run a server or background process?
 
@@ -61,7 +61,7 @@ The database is not encrypted, signed, or an access-control boundary. Protect it
 
 ## Can I open an older database?
 
-The current runtime reads and writes schema 5. It ships one explicit, preserving schema-4 conversion. It does not include general converters for schemas 1 through 3, and there is no schema-5 downgrade. Follow [schema conversion and recovery](docs/schema.md#lifecycle-conversion-and-recovery) before changing an existing store.
+The current runtime creates schema 6 and reads and writes existing schema-5 and schema-6 stores. It ships one explicit, preserving schema-4 conversion. It does not include general converters for schemas 1 through 3, and there is no schema-5 downgrade. Follow [schema conversion and recovery](docs/schema.md#lifecycle-conversion-and-recovery) before changing an existing store.
 
 ## How does Lodestar prevent duplicate writes?
 

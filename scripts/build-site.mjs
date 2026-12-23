@@ -8,11 +8,12 @@ await inspectSiteSource(root);
 const { version } = JSON.parse(
   await readFile(path.join(root, "package.json"), "utf8"),
 );
-if (!/^\d+\.\d+\.\d+$/u.test(version))
-  throw new Error("The landing page requires a released package version.");
+const { version: nativeVersion } = JSON.parse(await readFile(path.join(root, "native-codex/.codex-plugin/plugin.json"), "utf8"));
+if (![version, nativeVersion].every(value => /^\d+\.\d+\.\d+$/u.test(value)))
+  throw new Error("The landing page requires released core and adapter versions.");
 const html = (
   await readFile(path.join(root, "site/index.html"), "utf8")
-).replaceAll("{{VERSION}}", version);
+).replaceAll("{{VERSION}}", version).replaceAll("{{NATIVE_VERSION}}", nativeVersion);
 if (/\{\{[^}]+\}\}/u.test(html))
   throw new Error("Unresolved landing-page placeholder.");
 await inspectSiteDestination(destination);
