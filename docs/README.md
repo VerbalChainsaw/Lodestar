@@ -17,6 +17,7 @@ resume, missing context, source review and uncertain saves.
 | Check supported guarantees | [Limitations](limitations.md) |
 | Find common answers | [FAQ](../Q&A.md) |
 | Diagnose an installation or command failure | [Troubleshooting](../HEADACHES.md) |
+| Inspect or export bounded local operational diagnostics | [Logging and recovery](logging.md) |
 | What changed, why, verification and what's next in 3.1.1 | [3.1.1 changes and roadmap](releases/v3.1.1.md) |
 | Read what shipped in 3.0.8 | [3.0.8 release notes](releases/v3.0.8.md) |
 | Read the original 3.0.0 release | [3.0.0 release notes](releases/v3.0.0.md) |

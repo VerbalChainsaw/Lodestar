@@ -82,6 +82,7 @@ If Lodestar cannot load, your agent is told so in one line and the session goes 
 - Move or copy a project and Lodestar recognizes it, then asks before joining the notes.
 - An old database that will not open is upgraded with `lodestar upgrade <database>`, which keeps the old copy.
 - Durable project records sit in one local SQLite file. Small local settings and recovery files are not another project authority.
+- Use `lodestar recovery log` for capped local operational diagnostics and `lodestar doctor` for store health. Diagnostic logs record classified outcomes, not project notes, command arguments or raw errors. [Logging and recovery](docs/logging.md).
 
 ## Storage and recovery
 

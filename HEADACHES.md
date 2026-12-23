@@ -63,3 +63,7 @@ Run `lodestar doctor` and preserve the exact report. Restore a verified external
 ## WSL reaches the wrong project or database
 
 Use the installed one-shot WSL launcher. It invokes Windows Node, forwards the actual working directory, and keeps the SQLite database on the Windows side. Rerun setup when Node or the package moves. Do not open the Lodestar database directly with Linux Node. See [Windows and WSL](docs/installation.md#windows-and-wsl).
+
+## Operational diagnostics
+
+Run `lodestar recovery log` to inspect recent classified failures, setup outcomes and host fallbacks, or `lodestar recovery log --limit 2000 --output <new-file.json>` to export a complete bounded response with its byte/hash receipt. Logs are capped and local, do not contain note text or command arguments, and do not prove whether a write committed. For uncertain saves, use the existing exact-request recovery and receipt guidance; use `doctor` for the selected store. See [logging and recovery](docs/logging.md).
