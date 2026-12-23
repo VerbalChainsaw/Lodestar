@@ -10,7 +10,7 @@ The [README](../README.md) is the one-page version. This is everything else.
 
 [Operator recipes](operator-recipes.md) · [Reference](README.md) · [3.1.1 changes and roadmap](releases/v3.1.1.md) · [FAQ](../Q&A.md)
 
-**Version documented: 3.1.1.** Check the [published release list](https://github.com/VerbalChainsaw/Lodestar/releases/latest) for availability; when using a development checkout, select its verified local candidate artifacts. The optional native Codex adapter is versioned separately (**1.5.1**). A supported startup hook can read the short scoped brief. Explicitly bound sessions also recover scoped work and next action on compaction or resume. Older cores without the brief command receive a routing hint. Read the [3.1.1 changes](releases/v3.1.1.md) or [configure the native adapter](installation.md#native-codex-adapter).
+**Version documented: 3.1.1.** See the [release downloads](https://github.com/VerbalChainsaw/Lodestar/releases/latest). The optional native Codex adapter is versioned separately (**1.5.1**). A supported startup hook can read the short scoped brief. Explicitly bound sessions also recover scoped work and next action on compaction or resume. Older cores without the brief command receive a routing hint. Read the [3.1.1 changes](releases/v3.1.1.md) or [configure the native adapter](installation.md#native-codex-adapter).
 
 Lodestar keeps project context, decisions, evidence, and unfinished work in one
 local registry. Open **Loader** to see what needs attention, capture a useful
@@ -101,7 +101,7 @@ runtime selection, upgrades and recovery.
 
 The CLI alone requires **Node.js 24.15.0 or newer**. On Linux x86_64, use the
 [native Linux CLI quickstart](installation.md#native-linux-cli-x86_64) for
-a user-local install without Windows or WSL. For an ordinary CLI-only install once this version is published:
+a user-local install without Windows or WSL. For an ordinary CLI-only install:
 
 ```text
 npm install --global --ignore-scripts lodestar-agent-context@3.1.1
@@ -344,10 +344,10 @@ See [schema](schema.md), [limitations](limitations.md), and the
 
 ## Development
 
-If a development version has not been published to npm or GitHub, install the **local candidate** from its matching checksum inventory, not an older download:
+To install a tarball you downloaded or built yourself, check it against its checksum inventory first:
 
 ```text
-npm install --global --ignore-scripts "<candidate-directory>/lodestar-agent-context-3.1.1.tgz"
+npm install --global --ignore-scripts "<download-directory>/lodestar-agent-context-3.1.1.tgz"
 ```
 
 The [3.0.0 release](https://github.com/VerbalChainsaw/Lodestar/releases/tag/v3.0.0) is retained for historical comparison.

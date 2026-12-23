@@ -1,6 +1,6 @@
 # Installation and startup
 
-**Version documented: Lodestar 3.1.1, paired native Codex 1.5.1.** [Release downloads and SHA-256 checksums](https://github.com/VerbalChainsaw/Lodestar/releases/latest) list the published version and its Windows ZIP, CLI tarball and separately versioned native Codex adapter (`lodestar-native-codex-1.5.1.tgz`). If 3.1.1 is not listed, follow the verified local candidate procedure below.
+**Version documented: Lodestar 3.1.1, paired native Codex 1.5.1.** [Release downloads and SHA-256 checksums](https://github.com/VerbalChainsaw/Lodestar/releases/latest) list the Windows ZIP, CLI tarball and separately versioned native Codex adapter (`lodestar-native-codex-1.5.1.tgz`).
 
 For **Loader or Manager on Windows**, install Node.js 24.15.0 or newer, the .NET 10
 Desktop Runtime (x64), and PowerShell 7. Verify and extract the whole Windows ZIP,
@@ -98,14 +98,14 @@ cause and repeat the same setup. Do not create a second database to make an
 installation check green.
 ## Local package installation
 
-For a release download, compare the exact archive against its entry in `SHA256SUMS.txt`. If a development version has not been published to npm or GitHub, use its verified local candidate artifacts instead. The commands below also work with release downloads: replace `<candidate-directory>` with your download directory.
+Compare each downloaded archive against its entry in `SHA256SUMS.txt`. In the commands below, replace `<download-directory>` with the folder that holds your downloads. They also work with archives you built yourself.
 
 The local package build produces `lodestar-agent-context-3.1.1.tgz`; the Windows
-release builder produces `Lodestar-3.1.1-win-x64.zip`. For ordinary published installation, download the exact versioned archives and checksum inventory from the release page above. For a local development candidate, use its qualification report and checksum inventory. Replace each placeholder with your verified archive path:
+release builder produces `Lodestar-3.1.1-win-x64.zip`. Download both with the checksum inventory from the release page above:
 
 ```powershell
-Get-FileHash -LiteralPath "<candidate-directory>/lodestar-agent-context-3.1.1.tgz" -Algorithm SHA256
-Get-FileHash -LiteralPath "<candidate-directory>/Lodestar-3.1.1-win-x64.zip" -Algorithm SHA256
+Get-FileHash -LiteralPath "<download-directory>/lodestar-agent-context-3.1.1.tgz" -Algorithm SHA256
+Get-FileHash -LiteralPath "<download-directory>/Lodestar-3.1.1-win-x64.zip" -Algorithm SHA256
 ```
 
 Use the tarball for CLI/native skills or extract the whole ZIP for Loader and
@@ -117,12 +117,12 @@ are distinct from public release verification in the [publishing guide](publishi
 
 ## CLI and native skills
 
-Once 3.1.1 appears in the published release list, install the matching npm package using `npm install --global --ignore-scripts lodestar-agent-context@3.1.1`. From the checkout, run `lodestar brief` for a short view, or `lodestar start --orientation --cwd .` for the typed orientation. Run `lodestar init` first only when creating a new store. You need no host skill for CLI-only use.
+Install the npm package using `npm install --global --ignore-scripts lodestar-agent-context@3.1.1`. From the checkout, run `lodestar brief` for a short view, or `lodestar start --orientation --cwd .` for the typed orientation. Run `lodestar init` first only when creating a new store. You need no host skill for CLI-only use.
 
-For an exact local candidate or downloaded release tarball, install from its verified absolute path. The following example includes optional host skills; preview setup before applying it, and skip `init` when using an existing store:
+To install from a downloaded tarball, use its absolute path. The following example includes optional host skills; preview setup before applying it, and skip `init` when using an existing store:
 
 ```text
-npm install --global --ignore-scripts "<candidate-directory>/lodestar-agent-context-3.1.1.tgz"
+npm install --global --ignore-scripts "<download-directory>/lodestar-agent-context-3.1.1.tgz"
 lodestar setup --target all
 lodestar setup --target all --apply
 lodestar init
@@ -138,11 +138,11 @@ changes a database. The older published tarball remains available from the
 [3.0.0 GitHub release](https://github.com/VerbalChainsaw/Lodestar/releases/tag/v3.0.0).
 
 To use an isolated CLI package, verify `lodestar-agent-context-3.1.1.tgz`
-against the local candidate's SHA-256 inventory, then install it in a new directory.
+against `SHA256SUMS.txt`, then install it in a new directory.
 Replace the placeholders with your selected paths and invoke that exact package:
 
 ```text
-npm install --prefix "<local-package-directory>" --ignore-scripts "<candidate-directory>/lodestar-agent-context-3.1.1.tgz"
+npm install --prefix "<local-package-directory>" --ignore-scripts "<download-directory>/lodestar-agent-context-3.1.1.tgz"
 node "<local-package-directory>/node_modules/lodestar-agent-context/lodestar.mjs" --db "<existing-database>" start --cwd "<project-root>"
 ```
 
@@ -197,7 +197,7 @@ compare-and-swap against arbitrary external writers.
 ## Native Linux CLI (x86_64)
 
 Use Node.js 24.15.0 or newer with npm, and the verified CLI tarball from the
-matching release or candidate. This installs into a new user-local prefix and
+matching release. This installs into a new user-local prefix and
 does not change global npm packages, PATH, or host agent settings.
 
 ```sh
@@ -239,7 +239,7 @@ activation on Linux. The desktop Loader package is Windows-only.
 
 ## Windows Loader and Manager: per-user installation
 
-Download `Lodestar-3.1.1-win-x64.zip` and `SHA256SUMS.txt` from the matching [GitHub release](https://github.com/VerbalChainsaw/Lodestar/releases/latest), or use the verified local candidate. Check the archive against its matching hash. Extract the whole
+Download `Lodestar-3.1.1-win-x64.zip` and `SHA256SUMS.txt` from the matching [GitHub release](https://github.com/VerbalChainsaw/Lodestar/releases/latest). Check the archive against its matching hash. Extract the whole
 archive to a separate directory. This is a framework-dependent Windows package. Install
 the **.NET 10 Desktop Runtime (x64)**, **PowerShell 7**, and **Node.js 24.15.0 or newer**
 separately before first use. The package does not install these prerequisites.
@@ -399,7 +399,7 @@ automatic selection.
 
 ## Claude Code plugin
 
-For the published 3.1.1 release, add the repository marketplace pinned to the
+Add the repository marketplace pinned to the
 matching tag, then enable its Lodestar plugin from your Claude Code session:
 
 ```text
@@ -408,9 +408,8 @@ matching tag, then enable its Lodestar plugin from your Claude Code session:
 ```
 
 Check the [Claude Code plugin installation reference](https://code.claude.com/docs/en/plugins/install)
-for the host's marketplace commands and scope options. For an unpublished
-development candidate, use the matching verified local package root rather
-than the published marketplace tag. Enable only the intended plugin, inspect
+for the host's marketplace commands and scope options. To try a copy you built
+yourself, use its package root instead of the marketplace tag. Enable only the intended plugin, inspect
 its hooks in the host, and start a fresh session. The generic startup hook can
 load the short page; the separate native Codex adapter's bound checkpoint and
 restoration behavior is not a Claude Code capability.
@@ -619,7 +618,7 @@ scope. A changed binding invalidates a prior basis; reread before correcting it.
 
 ## Local 3.0.1 candidate
 
-This retained heading preserves links from the [3.0.1 candidate notes](releases/v3.0.1.md). For the current package, use the [3.1.1 local candidate procedure](#local-package-installation) above; do not install a different package under an old checksum.
+This retained heading preserves links from the [3.0.1 candidate notes](releases/v3.0.1.md). For the current package, use the [3.1.1 procedure](#local-package-installation) above; do not install a different package under an old checksum.
 
 For coordinated deployment to existing clients, see [client deployment and rollback](client-deployment.md). Keep package identity, cached plugin identity, custom skills and actual client execution proof separate.
 

@@ -194,7 +194,7 @@ lodestar start --orientation --cwd .</code></pre>
         <div class="release-body">
           <p>{{VERSION}} makes the existing notebook part of a session's working rhythm. It keeps the core and your project records intact while reducing how much the agent has to read just to resume.</p>
           <dl class="changes-list"><dt>One short startup page</dt><dd>Orient to the next action, blockers, settled choices and evidence without loading a full ledger.</dd><dt>One-line saves and test receipts</dt><dd>Record material changes immediately instead of rediscovering them later; distinguish observed and reported test results.</dd><dt>Bounded compaction recovery</dt><dd>The native Codex adapter preserves authored handoffs and restores explicitly bound context with exact follow-up reads.</dd><dt>Same storage and tools</dt><dd>Contract 5, existing schema-5 and schema-6 stores, Loader and Manager remain compatible; no daemon or automatic migration.</dd></dl>
-          <p class="release-proof">The 3.1.1 candidate combines the reproduced first-save race and onboarding fixes with scoped MCP reads, reliable named-save retries, stronger test-receipt evidence and archive diagnostics. Native Codex binds to the selected database. Exact Windows, WSL, CLI and native qualification precede publication.</p>
+          <p class="release-proof">{{VERSION}} combines the reproduced first-save race and onboarding fixes with scoped MCP reads, reliable named-save retries, stronger test-receipt evidence and archive diagnostics. Native Codex binds to the selected database. Windows, WSL, the command line and the native adapter were each checked before release.</p>
           <div class="release-links">
             <a href="guides/docs/releases/v{{VERSION}}.html">Complete changes, rationale and upgrade notes</a>
             <a href="guides/README.html#storage-and-recovery">Storage and recovery</a>
@@ -220,7 +220,7 @@ lodestar start --orientation --cwd .</code></pre>
             </article>
             <article class="research-card">
               <p class="metric-kicker">03 / First-save reliability</p><strong class="metric">144<span>/144</span></strong><h3>Concurrent cold saves verified</h3>
-              <div class="bar-label"><span>3.1.0 tagged candidate</span><strong>127/144 exits</strong></div><div class="research-bar before"><i style="width:88.19%"></i></div>
+              <div class="bar-label"><span>3.1.0</span><strong>127/144 exits</strong></div><div class="research-bar before"><i style="width:88.19%"></i></div>
               <div class="bar-label"><span>Corrected core</span><strong>144/144 exits + readback</strong></div><div class="research-bar"><i style="width:100%"></i></div>
               <p>24 disposable Linux runs, six callers each. All 48 warm-store saves also succeeded in each arm. No production data touched.</p>
             </article>
