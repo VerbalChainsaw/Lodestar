@@ -325,9 +325,9 @@ function readRuntimeBinding(dataDir, env) {
       if (!absoluteLocal(config.database) || !regularFile(config.database)) {
         throw new Error("The selected database must be an existing regular local file");
       }
-      database = realpathSync(config.database);
+      database = realpathSync.native(config.database);
       if (!absoluteLocal(database)) throw new Error("The selected database must resolve to a local path");
-      if (env.LODESTAR_DB && realpathSync(env.LODESTAR_DB) !== database) {
+      if (env.LODESTAR_DB && realpathSync.native(env.LODESTAR_DB) !== database) {
         throw bindingError("LODESTAR_BINDING_CONFLICT", "LODESTAR_DB conflicts with the selected native database");
       }
     }

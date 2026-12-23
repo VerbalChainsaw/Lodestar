@@ -203,7 +203,10 @@ test('one host binding chooses the exact runtime in hook, MCP and direct CLI fix
     ...rest, node: await identity(node), entry: await identity(entry),
   });
   const expected = await identifyRuntime({ node: expectedNode, entry: expectedEntry });
-  assert.deepEqual(await identifyRuntime(run(mcp, query).result.structuredContent), { ...expected, database: await realpath(database) });
+  const selected = run(mcp, query).result.structuredContent;
+  const { database: selectedDatabase, ...selectedRuntime } = selected;
+  assert.deepEqual(await identifyRuntime(selectedRuntime), expected);
+  assert.deepEqual(await identity(selectedDatabase), await identity(database));
   assert.deepEqual(await identifyRuntime(run(expectedEntry, '', expectedNode)), { selected: 'exact-local-core', ...expected });
 
   const { boundRuntimeOptions } = await import(pathToFileURL(adapter));
@@ -216,7 +219,7 @@ test('one host binding chooses the exact runtime in hook, MCP and direct CLI fix
   assert.match(failure.error.message, /version and entry digest/);
   await writeFile(path.join(dataDir, 'runtime-binding.json'), JSON.stringify(config));
   assert.throws(() => boundRuntimeOptions(dataDir, { ...env, LODESTAR_ENTRY: cli }).resolveRuntime(), /conflicts/);
-  assert.equal(boundRuntimeOptions(dataDir, env).resolveRuntime().database, await realpath(database));
+  assert.deepEqual(await identity(boundRuntimeOptions(dataDir, env).resolveRuntime().database), await identity(database));
   await writeFile(path.join(dataDir, 'runtime-binding.json'), JSON.stringify({ ...config, entry: 'lodestar.mjs' }));
   assert.throws(() => boundRuntimeOptions(dataDir, env).resolveRuntime(), /Absolute local paths/);
 });
