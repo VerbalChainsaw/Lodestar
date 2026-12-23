@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeModernTransport } from "./modern-stdio.mjs";
@@ -139,7 +139,11 @@ export async function* messageFrames(stream) {
   if (!overflow && length) yield { bytes: Buffer.concat(parts, length) };
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Through a link, such as a linked plugin folder, Node names this file by its real path.
+function startedDirectly() {
+  try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; }
+}
+if (startedDirectly()) {
   const dataDir = resolvePluginData();
   const runtimeOptions = boundRuntimeOptions(dataDir);
   const coreTools = new Set(["lodestar_quick", "lodestar_describe", "lodestar_read", "lodestar_mutate"]);
@@ -212,7 +216,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       if (message.id === undefined) continue;
       try {
         if (message.method === "initialize") await reply(message.id, {
-          protocolVersion: message.params?.protocolVersion ?? "2025-03-26",
+          protocolVersion: ["2024-11-05", "2025-03-26", "2025-06-18"].includes(message.params?.protocolVersion) ? message.params.protocolVersion : "2025-06-18",
           capabilities: { tools: {} },
           serverInfo: { name: "lodestar", version: pluginVersion() },
         });

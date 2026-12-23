@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { cp, lstat, mkdir, open, readFile, readdir, rename, rm, rmdir, writeFile } from "node:fs/promises";
+import { cp, lstat, stat, mkdir, open, readFile, readdir, rename, rm, rmdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -247,7 +247,7 @@ async function install(item, onProgress) {
 }
 
 /** Explicit deployment only. Never called by start, skills verify, or the MCP adapter. */
-export async function setup({ apply = false, replaceLocal = false, wslShim, posixShim,
+export async function setup({ apply = false, replaceLocal = false, wslShim, posixShim, launcherDb,
   onProgress, ...options } = {}) {
   const operatingGuide = readAgentBootstrap();
   if (wslShim === undefined && posixShim === undefined && (options.skillNames === undefined || /(?:^|,)\s*core\s*(?:,|$)/u.test(String(options.skillNames)))) {
@@ -288,15 +288,32 @@ export async function setup({ apply = false, replaceLocal = false, wslShim, posi
     if (!unique.has(key)) unique.set(key, item);
   }
   const items = [...unique.values()].sort((a, b) => a.target.localeCompare(b.target));
+  if (launcherDb !== undefined && (!/^[a-z]:[\\/]/iu.test(launcherDb) || !await pathExists(launcherDb))) {
+    throw lodestarError("invalid_input", "The launcher database must be an existing absolute Windows drive path.");
+  }
   const launchers = [];
   for (const [kind, target] of [["wsl", wslShim], ["posix", posixShim]]) {
     if (!target) continue;
-    const entry = await lstat(path.resolve(target)).catch((error) => { if (error.code === "ENOENT") return null; throw error; });
+    // Windows can report ENOENT for a descendant of a regular file.
+    // Check the nearest existing ancestor before planning a launcher write.
+    let parent = path.dirname(path.resolve(target));
+    for (;;) {
+      const info = await stat(parent).catch(error => { if (["ENOENT", "ENOTDIR"].includes(error.code)) return null; throw error; });
+      if (info) {
+        if (!info.isDirectory()) throw lodestarError("invalid_path", "The launcher's folder is a file.", { identifiers: { target, parent }, action: "Choose a path inside a folder. Nothing was changed." });
+        break;
+      }
+      const next = path.dirname(parent);
+      if (next === parent) break;
+      parent = next;
+    }
+    const entry = await lstat(path.resolve(target)).catch((error) => { if (error.code === "ENOENT") return null;
+      if (error.code === "ENOTDIR") throw lodestarError("invalid_path", "The launcher's folder is a file.", { identifiers: { target }, action: "Choose a path inside a folder. Nothing was changed.", cause: error }); throw error; });
     if (entry && !entry.isFile()) throw lodestarError("install_layout_conflict", "Launcher must be a regular file.");
     const resolved = await safeRealpath(target);
     const present = entry !== null;
     const expectedContent = present ? await readFile(resolved) : undefined;
-    const desired = kind === "wsl" ? renderWslShim() : renderWindowsPosixShim();
+    const desired = kind === "wsl" ? renderWslShim({database: launcherDb}) : renderWindowsPosixShim({database: launcherDb});
     const prior = await optionalJson(path.join(stateFor(resolved), "installed.json"));
     const owned = present && prior?.contract === 5 && prior.kind === "launcher" && prior.target === resolved &&
       same(prior.fingerprint, fingerprint(expectedContent));
@@ -324,12 +341,12 @@ export async function setup({ apply = false, replaceLocal = false, wslShim, posi
         { identifiers: { target: item.target, root } });
     }
   }
-  const releases = [];
+  const releases = [], made = [];
   const recoveries = [];
   try {
     if (apply) {
       const states = [...new Set([...items.map(({ state }) => state), ...launchers.map(({ target }) => stateFor(target))])].sort();
-      for (const state of states) releases.push(await lock(state));
+      for (const state of states) { let folder = state; while (!await pathExists(folder)) { made.push(folder); folder = path.dirname(folder); } releases.push(await lock(state)); }
       for (const item of items) {
         const recovered = await recover(item);
         if (recovered) recoveries.push(recovered);
@@ -359,7 +376,7 @@ export async function setup({ apply = false, replaceLocal = false, wslShim, posi
     for (const item of plans) results.push(await install(item, onProgress));
     for (const launcher of launchers) {
       const helper = launcher.kind === "wsl" ? installWslShim : installWindowsPosixShim;
-      await helper(launcher.target, { expectedContent: launcher.expectedContent });
+      await helper(launcher.target, { expectedContent: launcher.expectedContent, database: launcherDb });
       const content = await readFile(launcher.target);
       if (!content.equals(Buffer.from(launcher.desired))) throw lodestarError("install_changed", "Launcher changed before its receipt could be saved.");
       await save(path.join(stateFor(launcher.target), "installed.json"), {
@@ -372,6 +389,8 @@ export async function setup({ apply = false, replaceLocal = false, wslShim, posi
       verified: verification.verified, verification };
   } finally {
     for (const release of releases.reverse()) await release();
+    // A refused installation leaves no empty folders for apps that are not there.
+    for (const folder of made.sort((a, b) => b.length - a.length)) await rmdir(folder).catch(() => {});
   }
 }
 

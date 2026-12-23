@@ -74,7 +74,7 @@ test("only a validated existing-store upgrade can leave cold history offline", a
   }
   insert(id, "mutation-receipt", archivedReceiptPointer(id, 1, path.join(f.root, "missing-manifest.json"), "b".repeat(64)));
   const before = await readFile(f.database);
-  await assert.rejects(prepareInstallDatabase(f), { code: "archive_restore_required" });
+  await assert.rejects(prepareInstallDatabase(f), { code: "archive_history_missing" });
   const result = await prepareInstallDatabase({ ...f, allowOfflineHistory: true });
   assert.equal(result.healthy, null);
   assert.equal(result.complete, false);

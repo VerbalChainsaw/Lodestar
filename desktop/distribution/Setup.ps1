@@ -88,9 +88,7 @@ try {
     $cli = Join-Path $PSScriptRoot 'core\lodestar.mjs'
     if ($InitializeDatabase) {
         if ([IO.File]::Exists($database)) { throw '-InitializeDatabase requires a new, absent database path.' }
-        if (-not [IO.Directory]::Exists([IO.Path]::GetDirectoryName($database))) {
-            throw 'The parent directory for a new database must already exist.'
-        }
+        # The core creates the missing parent of an explicitly selected new store.
         $initAttempted = $true
         $stage = 'database_initialization'
         try { $initResult = Invoke-CleanNode $node @($cli,'init','--db',$database) }

@@ -116,6 +116,7 @@ test("the package publishes one executable and the canonical managed assets", as
   assert.ok(!files.has("docs/GOLDEN-RULES.md"));
   assert.ok(!files.has("src/skills-payload.json"), "retired semantic payload must not ship");
   assert.ok(!files.has("src/continuity-schema.mjs"), "retired hook/session schema must not ship");
+  assert.ok(files.has(".mcp.json") && !files.has("native-codex/.mcp.json"), "only the plugin's own server ships; the other one names a script that is not in the package");
   assert.ok(!files.has("src/markers.mjs"), "retired transcript marker parser must not ship");
   assert.equal(
     artifact.files.find(({ path: file }) => file === "lodestar.mjs").mode,

@@ -40,6 +40,8 @@
   records and schema. `trusted_schema=OFF` blocks trigger application functions
   outside admission, and the connection-scoped function also rejects unadmitted
   row writes when trusted schema is ON.
+- A test receipt marked as observed comes from the host's hook, but an agent can run the
+  hook's commands by hand. Lodestar cannot tell the two apart, so the mark is not proof.
 - Request receipts make database effects idempotent. They do not make an external
   action and its later ledger update one atomic transaction.
 - `doctor` diagnoses; it does not repair. Raw source correction is deliberate because

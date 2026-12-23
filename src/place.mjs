@@ -2,9 +2,14 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 
-export function git(cwd, args, { input, timeout = 5000 } = {}) {
-  const result = spawnSync("git", ["-C", cwd, ...args], { encoding: "utf8", windowsHide: true, input, timeout,
-    maxBuffer: 64 * 1024 * 1024, env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" } });
+// Git's own hooks set these. They would point every question at another repository.
+export function gitEnv(env = process.env) {
+  const { GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE, GIT_COMMON_DIR, GIT_PREFIX, GIT_OBJECT_DIRECTORY, GIT_NAMESPACE, ...rest } = env;
+  return { ...rest, GIT_OPTIONAL_LOCKS: "0" };
+}
+export function git(cwd, args, { input, timeout = 5000, encoding = "utf8" } = {}) {
+  const result = spawnSync("git", ["-C", cwd, ...args], { encoding, windowsHide: true, input, timeout,
+    maxBuffer: 64 * 1024 * 1024, env: gitEnv() });
   return result.error || result.status !== 0 ? null : result.stdout;
 }
 
@@ -41,5 +46,5 @@ export function sameBeginnings(db, scope, commit) {
     + "AND json_extract(content_json,'$.value.root_commit')=? "
     + "AND COALESCE(json_extract(content_json,'$._lodestar.semantics.lifecycle'),'current')='current' ORDER BY updated_at DESC").all(scope, commit)
     .map((row) => ({ name: row.name, scope: row.scope, root: JSON.parse(row.content_json).value.root,
-      saved: db.prepare("SELECT count(*) AS n FROM records WHERE scope=? AND type NOT IN ('mutation-receipt','place')").get(row.scope).n }));
+      saved: db.prepare("SELECT count(*) AS n FROM records WHERE scope=? AND type NOT IN ('mutation-receipt','place')").get(row.scope).n })).sort((a, b) => b.saved - a.saved);
 }

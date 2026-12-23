@@ -289,7 +289,7 @@ function readRuntimeBinding(dataDir, env) {
     if (!info.isFile() || info.size < 1 || info.size > 4096) throw new Error("Expected a small regular file");
     const config = parseNativeJson(readFileSync(file, "utf8"));
     const fields = ["schema", "node", "entry", "version", "entry_sha256"];
-    if (!config || Object.keys(config).length !== fields.length ||
+    if (!config || Object.keys(config).some(field => ![...fields, "database"].includes(field)) ||
         !fields.every((field) => Object.hasOwn(config, field)) ||
         config.schema !== 1 || typeof config.version !== "string" ||
         !/^\d+\.\d+\.\d+(?:-[a-z0-9.-]+)?$/iu.test(config.version) ||
@@ -320,7 +320,18 @@ function readRuntimeBinding(dataDir, env) {
           "Lodestar runtime binding is invalid: Explicit runtime selection conflicts with the installed binding", error);
       }
     }
-    return { command, args: [entry] };
+    let database;
+    if (Object.hasOwn(config, "database")) {
+      if (!absoluteLocal(config.database) || !regularFile(config.database)) {
+        throw new Error("The selected database must be an existing regular local file");
+      }
+      database = realpathSync.native(config.database);
+      if (!absoluteLocal(database)) throw new Error("The selected database must resolve to a local path");
+      if (env.LODESTAR_DB && realpathSync.native(env.LODESTAR_DB) !== database) {
+        throw bindingError("LODESTAR_BINDING_CONFLICT", "LODESTAR_DB conflicts with the selected native database");
+      }
+    }
+    return { command, args: [entry], ...(database ? {database} : {}) };
   } catch (error) {
     if (error.code === "LODESTAR_BINDING_CONFLICT") throw error;
     throw bindingError("LODESTAR_BINDING_INVALID", `Lodestar runtime binding is invalid: ${error.message}`, error);
@@ -389,7 +400,7 @@ export async function coreMcpBinding(env = process.env, resolveRuntime) {
   if (!Array.isArray(module.NATIVE_TOOLS) || typeof module.callNativeTool !== "function") {
     throw bindingError("LODESTAR_CORE_CATALOG_INCOMPLETE", "The installed core does not expose typed Lodestar MCP operations");
   }
-  const bound = { ...env, LODESTAR_NODE: launch.command, LODESTAR_ENTRY: launch.args[0] };
+  const bound = { ...env, ...(launch.database ? { LODESTAR_DB: launch.database } : {}), LODESTAR_NODE: launch.command, LODESTAR_ENTRY: launch.args[0] };
   return { tools: module.NATIVE_TOOLS, call: (name, args, options = {}) => module.callNativeTool(name, args, { env: bound, signal: options.signal }) };
 }
 
@@ -399,6 +410,7 @@ async function runLodestar(args, input = "", options = {}) {
   options.signal?.throwIfAborted();
   // Carry the selected installation into the transport without changing the host environment.
   const env = { ...(options.env ?? process.env),
+    ...(runtime.launch.database && !(options.env ?? process.env).LODESTAR_DB ? { LODESTAR_DB: runtime.launch.database } : {}),
     LODESTAR_NODE: runtime.launch.command, LODESTAR_ENTRY: runtime.launch.args[0] };
   return runtime.runInstalledLodestar(args, { input, env,
     timeoutMs: options.timeoutMs ?? TIMEOUT_MS, maxOutputBytes: options.maxOutputBytes ?? 64 * 1024 * 1024,
@@ -1131,7 +1143,7 @@ export async function compactRecoveryContext(input, dataDir, options = {}, pendi
     saved_checkpoint_matches_current: saved?.intent_record_id === binding.intent_record_id &&
       saved.semantic_sha256 === read.semantic,
     read_access: { node: launch.command, cli: launch.args[0],
-      database: (options.env ?? process.env).LODESTAR_DB ?? null,
+      database: (options.env ?? process.env).LODESTAR_DB ?? launch.database ?? null,
       current_work_check_args: ["work", "check", "--cwd", input.cwd, "--", binding.intent_record_id],
       saved_handoff_get_args: ["get", "--", read.id] },
     must_read_before_action: status !== "open" || unresolved.length > 0

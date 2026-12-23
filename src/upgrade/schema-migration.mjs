@@ -191,6 +191,8 @@ export async function createMigrationBackup(file, destination) {
     snapshot = path.join(staging, "snapshot.db");
     phase = "source_open"; failureFile = file;
     source = openConnection(file, { readOnly: true });
+    // Checked at the source, so a refusal names the user's file and not the copy.
+    if (readMetadata(source, file).schema_version !== String(SCHEMA_V4_VERSION)) inspectV4Connection(source, file);
     phase = "snapshot_creation"; failureFile = snapshot;
     await sqliteBackup(source, nativeDatabasePath(snapshot));
     source.close();
@@ -229,6 +231,10 @@ export async function createMigrationBackup(file, destination) {
   }
   catch (error) {
     const failure = { phase, cause: errorPayload(sqliteError(error, failureFile)) };
+    if (!destinationCreated && phase === "staging_creation" && nativeStorageCode(error) === "ENOENT") {
+      throw lodestarError("invalid_path", "The folder for the backup does not exist.", {
+        identifiers: { backup: destination }, action: "Create that folder first, or choose another path. Nothing was written.", cause: error });
+    }
     if (!destinationCreated && nativeStorageCode(error) === "EEXIST") {
       throw lodestarError("migration_backup_conflict", "The backup destination already exists.", {
         identifiers: { database: file, backup: destination, ...failure },

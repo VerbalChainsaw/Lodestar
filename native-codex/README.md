@@ -5,7 +5,7 @@ and handoff tools, pending-note capture, and opt-in compaction continuity. It us
 the separately installed Lodestar core through that core's maintained transport.
 
 The adapter and core have independent versions. See `.codex-plugin/plugin.json`
-for the adapter version. This adapter targets Lodestar core 3.1.0.
+for the adapter version. This adapter targets Lodestar core 3.1.1.
 CI qualifies the native archive against the exact packed core from
 the same source revision on Windows. The core package's generic plugin includes the short startup page, but lacks this adapter's explicitly bound work/handoff tools and checkpoint recovery hooks. Replacing this adapter would remove those native continuity capabilities. Enable one Lodestar plugin for this host. The
 native adapter exposes both host-attested work/handoff tools and the selected
@@ -70,8 +70,8 @@ every core invocation. The active plugin data directory is `PLUGIN_DATA`, or
 operator-owned `runtime-binding.json` selects the core independently of the
 adapter version. A binding under another marketplace identity does not apply.
 
-The binding has exactly `schema` (1), absolute local `node` and `entry` paths,
-`version`, and the lowercase SHA-256 `entry_sha256`. Its package name, version,
+The binding requires `schema` (1), absolute local `node` and `entry` paths,
+`version`, and the lowercase SHA-256 `entry_sha256`. In 1.5.1 it may also include the exact existing local `database` path selected during installation. A conflicting LODESTAR_DB override is rejected. Its package name, version,
 entry filename and digest are checked before use. Select the same verified core
 as the installed shell launcher; do not copy an old chat-output path merely
 because it still exists. Without a binding, the fallback below may select a

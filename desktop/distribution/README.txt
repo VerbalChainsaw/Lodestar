@@ -27,6 +27,20 @@ Use paths outside application/payload/update folders for the database. The
 installer rejects reparse-point paths, conflicting ownership and changed payloads.
 Plan performs prerequisite checks and reads; it never initializes or migrates data.
 
+CONNECT YOUR AGENTS
+From the installed app directory:
+  pwsh -NoProfile -File .\Configure-Agents.ps1
+  pwsh -NoProfile -File .\Configure-Agents.ps1 -Apply
+Add -Wsl to discover the default selected WSL user's home and provision the
+Windows-owned launcher, or -Distribution <name> for another distro. Add
+-Target claude, opencode, hermes or all to select additional skills. For the
+separately downloaded and verified native Codex package, extract it into a durable
+directory and pass -NativeAdapterRoot <absolute path> to register/install it and
+bind the selected core/database. Review and trust Lodestar hooks in Codex, restart
+the actual host and verify runtime status. Do not enable multiple Lodestar plugins.
+See core/docs/installation.md for fresh setup, upgrades, bindings, hook trust,
+CLI PATH, WSL and a project/session compaction configuration walkthrough.
+
 OLDER INSTALLATIONS AND UPDATES
 Close Loader, Manager and other database writers first. Extract the new release
 separately, then run its Install.cmd again for an owned per-user installation.

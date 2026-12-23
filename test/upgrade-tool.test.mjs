@@ -14,8 +14,6 @@ const core = fileURLToPath(new URL("../lodestar.mjs", import.meta.url));
 const run = (script, ...args) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8", windowsHide: true });
 
 async function oldStore(t, version = "4") {
-  // macOS exposes its temporary directory through an OS-level symlink; the
-  // installer deliberately requires a canonical path for actual migration.
   const directory = await realpath(await mkdtemp(path.join(os.tmpdir(), "lodestar-old-")));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const file = path.join(directory, "old.db");

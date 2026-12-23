@@ -28,18 +28,27 @@ export function translateWindowsDialectPath(value, { includeMsys = false } = {})
   const slashed = String(value).replaceAll("\\", "/");
   const mounted = /^\/mnt\/([a-z])(?:\/(.*))?$/iu.exec(slashed)
     ?? /^\/\/(?:wsl\$|wsl\.localhost)\/[^/]+\/mnt\/([a-z])(?:\/(.*))?$/iu.exec(slashed);
-  const posix = includeMsys ? /^\/([a-z])(?:\/(.*))?$/iu.exec(slashed)
+  // Only a typed forward slash is Git Bash's /d/shop. \d\shop is a folder on the current drive.
+  const posix = includeMsys && String(value).startsWith("/") ? /^\/([a-z])(?:\/(.*))?$/iu.exec(slashed)
     ?? /^\/cygdrive\/([a-z])(?:\/(.*))?$/iu.exec(slashed) : null;
   const match = mounted ?? posix;
   return match ? `${match[1].toUpperCase()}:/${match[2] ?? ""}` : value;
 }
 
-export function resolveInputPath(value, { cwd = process.cwd(), platform = process.platform,
+export function resolveInputPath(value, { cwd, platform = process.platform,
   pathApi = path, name = "path" } = {}) {
   assertPath(value, name);
   const selected = platform === "win32" ? translateWindowsDialectPath(value,
     { includeMsys: true }) : value;
-  return pathApi.resolve(cwd, selected);
+  // Do not ask the OS for a working directory when a fully-qualified path
+  // already supplies the base. A deleted cwd must not break an explicit store
+  // and --cwd selection (or turn an ordinary input error into exit 1).
+  try { return cwd === undefined ? pathApi.resolve(selected) : pathApi.resolve(cwd, selected); }
+  catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+    throw lodestarError("invalid_path", "The folder this was started in no longer exists. Nothing was saved.",
+      { action: "Go to the project folder, or provide absolute --db and --cwd paths.", cause: error });
+  }
 }
 
 export function resolveSourceLocator(locator, { project = {}, sourceRoots = {} } = {}) {
@@ -96,7 +105,7 @@ export function defaultDatabasePath({
 export function resolveDatabasePath({
   explicit,
   env = process.env,
-  cwd = process.cwd(),
+  cwd,
   platform = process.platform,
   home = os.homedir(),
   pathApi = path,

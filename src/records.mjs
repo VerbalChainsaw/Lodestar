@@ -15,7 +15,7 @@ import {
 } from "./database.mjs";
 import { assertJsonNumericDomain, canonicalStringify } from "./json.mjs";
 import { prepareProjectRoots, resolveProject, resolveProjectScope, sameMachinePath, validateProjectBindings } from "./project.mjs";
-import { allocateRevision, currentRevision } from "./revisions.mjs";
+import { allocateRevision } from "./revisions.mjs";
 import { CONTRACT_VERSION } from "./schema.mjs";
 import { requireStoredRecordSemantics, storedSourceCorrection, validateStoredReceipt } from "./stored-semantics.mjs";
 import {
@@ -28,6 +28,7 @@ import {
   SOURCE_KINDS,
   SOURCE_RELATIONS,
   validateContent,
+  validateFolder,
   validateIdentifier,
   validatePutInput,
   validateScope,
@@ -683,7 +684,7 @@ export function normalizeMutationRequest(value, { actor = null } = {}) {
     invalidMutation("database_epoch must be a complete 64-character hexadecimal ID.");
   }
   if (request.project_scope !== null) validateScope(request.project_scope, "project_scope");
-  if ((request.checkout ?? null) !== null) validateIdentifier(request.checkout, "checkout");
+  if ((request.checkout ?? null) !== null) validateFolder(request.checkout, "checkout");
   if (request.actor !== null && !plain(request.actor)) {
     invalidMutation("actor must be null or an object.");
   }
@@ -918,7 +919,6 @@ export function mutate(db, operation, value, callback, {
   const admit = () => admittedTransaction(db, () => {
     assertSupportedSchema(db, database);
     const metadata = readMetadata(db, database);
-    const revisionBefore = currentRevision(db);
     if (metadata.database_instance_id !== request.database_instance_id) {
       throw lodestarError("database_instance_conflict", "The request belongs to another database instance.", {
         identifiers: { expected: request.database_instance_id,
@@ -1040,7 +1040,7 @@ export function mutate(db, operation, value, callback, {
       result: accepted,
       changed_ids: changedIds,
       before_images: beforeImages,
-      database_revision_before: revisionBefore,
+      database_revision_before: revision - 1,
     };
     writeRecordSnapshot(db, {
       id,

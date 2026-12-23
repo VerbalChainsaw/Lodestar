@@ -240,6 +240,7 @@ try {
         Write-Warning "Current database checks passed; $($receipt.history_validation.unavailable_receipts) historical receipts remain unverified while the cold archive is unavailable. This installation did not restore or change that history."
     }
     Write-Host "Installed Lodestar $($receipt.version) for this user. Application: $target. Database: $($s.database). Node: $($s.node). Loader and Manager shortcuts are verified."
+    Write-Host "Next: run pwsh -NoProfile -File `"$(Join-Path $target 'Configure-Agents.ps1')`" to plan Codex skills and add -Apply to configure them; add -Wsl for the default WSL distro. Native plugin installation and hook approval are separate: see core/docs/installation.md."
 } catch {
     $message="Install mode '$Mode' stage '$stage' failed: $($_.Exception.Message)"
     if($selection){$message+=" Preserve '$($selection.database)', receipt '$($selection.receipt_path)', backup '$($selection.backup)' and exact request '$($selection.request)'. Application recovery does not reverse database migration."}

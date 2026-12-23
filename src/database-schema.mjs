@@ -123,7 +123,7 @@ export function sqliteError(error, file, {
     return lodestarError("database_recovery_required", "SQLite needs writes to recover the interrupted database.", {
       identifiers: { ...identifiers, journal: typeof file === "string" && file !== ":memory:"
         ? `${file}${rollbackRecovery ? "-journal" : "-wal"}` : null },
-      action: "Pause writers and preserve the database, adjacent journals and exact request together. Arrange explicit SQLite recovery on writable local storage before ordinary read-only inspection; reconcile the original request before retrying. Do not delete journals.",
+      action: "Pause writers and preserve the database, adjacent journals and exact request together. Run lodestar brief on writable local storage: it lets SQLite undo only the unfinished save. If that fails too, copy the files before any repair. Then reconcile the original request before retrying. Do not delete journals.",
       cause: error,
     });
   }

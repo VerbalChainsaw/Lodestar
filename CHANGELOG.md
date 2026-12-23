@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.1.1 - 2026-12-23
+
+- Fix the first-save initialization race reproduced after the 3.1.0 merge; concurrent creators read back the winning committed schema instead of rejecting a valid new store.
+- Improve installation guidance, WSL onboarding, and published research evidence. Preserve core 3.1 continuity features; native adapter 1.5.1 carries the selected database.
+- Integrate late adversarial review findings: exact named-save retry, receipt evidence and freshness, cross-worktree continuity, bounded recall, project-scoped read-only MCP, WSL session identity, clearer ordinary input errors, and diagnostic reporting for missing archived history.
+- 3.1.0 was tagged but its publication was canceled before release artifacts were published. See [changes, rationale, evidence and upgrade guide](docs/releases/v3.1.1.md).
+
 ## 3.1.0 - 2026-12-23
 
 Short scoped startup pages, one-line material saves, explicit owed-work and blocker semantics, observed/reported test receipts, document/skill cards, project mapping and concise help. Native Codex 1.5.0 preserves authored handoffs and restores bounded context after compaction. Exact pinned record reads tolerate unrelated writes; projection paging stays strict. Contract 5 and existing schema-5/6 stores remain compatible. See [changes, rationale, downloads, verification and planned improvements](docs/releases/v3.1.0.md).

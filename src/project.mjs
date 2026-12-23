@@ -1,10 +1,11 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 
 import { errorResult, lodestarError } from "./errors.mjs";
 import { translateWindowsDialectPath } from "./paths.mjs";
+import { gitEnv } from "./place.mjs";
 import { inspectLocalSource } from "./bootstrap.mjs";
 import { canonicalStringify, parseJsonText } from "./json.mjs";
 import {
@@ -27,7 +28,9 @@ const slash = (value) => String(value).replaceAll("\\", "/").replace(/\/+$/u, ""
 // Drive mounts translate to a canonical drive form. Ordinary UNC paths retain
 // their server/share identity; filesystem resolution handles existing aliases.
 export function normalizeMachinePath(value) {
-  let result = slash(translateWindowsDialectPath(String(value).trim(), {
+  // Windows' long form of the same path: \\?\C:\shop and \\?\UNC\server\share.
+  const plain = String(value).trim().replace(/^[\\/]{2}\?[\\/]UNC[\\/]/iu, "//").replace(/^[\\/]{2}\?[\\/](?=[a-z]:)/iu, "");
+  let result = slash(translateWindowsDialectPath(plain, {
     includeMsys: process.platform === "win32",
   }));
   if (/^[a-z]:$/iu.test(result)) result += "/";
@@ -239,10 +242,26 @@ export function validateProjectBindings(db, id, prepared = null) {
   return selected.bindings.map(({ target }) => target);
 }
 
-export function resolveProject(db, cwdValue = process.cwd()) {
+// Asking git can be slow. A caller that holds a lock asks first and passes the answer on.
+export function askGit(cwdValue = process.cwd()) {
   const cwd = physical(cwdValue);
-  const git = spawnSync("git", ["-C", cwd, "rev-parse", "--path-format=absolute",
-    "--git-common-dir", "--show-toplevel"], { encoding: "utf8", windowsHide: true });
+  return { cwd, git: spawnSync("git", ["-C", cwd, "rev-parse", "--path-format=absolute",
+    "--git-common-dir", "--show-toplevel"], { encoding: "utf8", windowsHide: true, timeout: 15_000, env: gitEnv() }) };
+}
+// A repository that is there but that git refuses to read, such as one owned by someone else.
+function unreadableRepository(cwd) {
+  for (let folder = cwd; ;) {
+    const mark = path.join(folder, ".git");
+    if (existsSync(path.join(mark, "HEAD")) || existsSync(path.join(mark, "objects"))) return folder;
+    try { if (/^gitdir:/u.test(readFileSync(mark, "utf8"))) return folder; } catch { /* Not here; look one folder up. */ }
+    const parent = path.dirname(folder);
+    if (parent === folder) return null;
+    folder = parent;
+  }
+}
+
+export function resolveProject(db, cwdValue = process.cwd(), asked = askGit(cwdValue)) {
+  const { cwd, git } = asked;
   if (git.error || git.status === null) {
     // A failed spawn cannot establish checkout identity, even under a stored root.
     // Expose bounded process identifiers without copying raw output or error text.
@@ -265,6 +284,15 @@ export function resolveProject(db, cwdValue = process.cwd()) {
     throw lodestarError("project_discovery_failed", message, {
       identifiers: { cwd, cause_code: causeCode, signal },
       action: `${action} Direct record reads remain available with lodestar get <id>.`,
+    });
+  }
+  const refused = git.status !== 0 && !String(git.stdout ?? "").trim() ? unreadableRepository(cwd) : null;
+  if (refused) {
+    // Treating it as a plain folder would save under another name and hide the notes it has.
+    const said = String(git.stderr ?? "").split(/\r?\n/u)[0].replace(/^fatal:\s*/u, "").replace(/\p{Cc}/gu, " ").slice(0, 200);
+    throw lodestarError("project_discovery_failed", `Git will not read the repository at ${refused}: ${said}`, {
+      identifiers: { cwd, repository: refused },
+      action: /dubious ownership/u.test(said) ? `If you trust it, run: git config --global --add safe.directory "${refused}"` : "Repair the repository, then try again. Nothing was saved.",
     });
   }
   const [commonLine, rootLine] = String(git.stdout ?? "").trim().split(/\r?\n/u);
