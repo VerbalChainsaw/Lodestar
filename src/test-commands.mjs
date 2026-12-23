@@ -4,7 +4,7 @@ const RUNNERS = [
   /^(?:npm|pnpm|yarn|bun)(?:\s+(?:run|exec|dlx|-w\s+\S+|--\S+))*\s+(?:t|tst|test|test[:\-_.\w]*|vitest|jest|mocha|playwright\s+test)(?:\s|$)/u,
   /^(?:npx|bunx)(?:\s+-\S+)*\s+(?:vitest|jest|mocha|ava|playwright\s+test|cypress\s+run)(?:\s|$)/u,
   /^(?:vitest|jest|mocha|ava|pytest|tox|nox|phpunit|rspec|ctest)(?:\s|$)/u,
-  /^node(?:\s+--?\S+)*\s+--test(?:\s|$)/u, /^node\s+--test(?:\s|$)/u,
+  /^node(?:\s+-\S+)*\s+--test(?:\s|$)/u,
   /^(?:python3?|py)(?:\s+-\d\S*)?\s+-m\s+(?:pytest|unittest)(?:\s|$)/u, /^(?:uv|poetry|pipenv|hatch)\s+run\s+(?:python\s+-m\s+)?pytest(?:\s|$)/u,
   /^(?:cargo|go|dotnet|mix|swift|flutter|dart|deno)\s+(?:test|nextest\s+run)(?:\s|$)/u,
   /^(?:mvn|mvnw|\.\/mvnw|gradle|gradlew|\.\/gradlew)(?:\s+\S+)*\s+(?:test|check|verify)(?:\s|$)/u,

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtemp, readFile, readdir, rm, symlink } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, realpath, rm, symlink } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -14,7 +14,9 @@ const core = fileURLToPath(new URL("../lodestar.mjs", import.meta.url));
 const run = (script, ...args) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8", windowsHide: true });
 
 async function oldStore(t, version = "4") {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "lodestar-old-"));
+  // macOS exposes its temporary directory through an OS-level symlink; the
+  // installer deliberately requires a canonical path for actual migration.
+  const directory = await realpath(await mkdtemp(path.join(os.tmpdir(), "lodestar-old-")));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const file = path.join(directory, "old.db");
   const raw = new DatabaseSync(file);
