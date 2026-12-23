@@ -2,7 +2,7 @@
 
 **New session. Same project.** Lodestar keeps what a coding agent would otherwise work out again: the next step, settled choices, what failed and why, what is blocked, which tests still hold, and which part of which document to read. It uses one local SQLite store on your machine. No server, no account, no telemetry.
 
-**3.1.1** introduces short session briefs, everyday saves, evidence/test receipts and bounded native Codex compaction recovery. [What changed and why](docs/releases/v3.1.1.md) · [Splash page](https://verbalchainsaw.github.io/Lodestar/) · [Downloads](https://github.com/VerbalChainsaw/Lodestar/releases/latest)
+**3.1.1** introduces short session briefs, everyday saves, evidence/test receipts and bounded native Codex compaction recovery. [What changed and why](docs/releases/v3.1.1.md) · [Splash page](https://verbalchainsaw.github.io/Lodestar/) · [Downloads](https://github.com/VerbalChainsaw/Lodestar/releases)
 
 ![A mountain trail at dawn beneath a guiding star](https://raw.githubusercontent.com/VerbalChainsaw/Lodestar/main/docs/assets/lodestar-ridgeline.png)
 
@@ -31,6 +31,8 @@ This is an illustrative brief. The next step and blockers have priority, and omi
 
 ## Install
 
+Choose the release matching the version you intend to install. The 3.1.1 instructions below apply when its matching artifacts and npm package are available. If another version is current, use that release’s own guide and never mix its archive or checksum with these commands.
+
 You need [Node.js](https://nodejs.org) 24.15.0 or newer, and git. The [installation guide](docs/installation.md) covers upgrades and checksums. The Windows Loader also needs .NET 10 Desktop Runtime (x64) and PowerShell 7.
 
 **Claude Code** 2.1.275 or later, inside a session:
@@ -47,7 +49,7 @@ You need [Node.js](https://nodejs.org) 24.15.0 or newer, and git. The [installat
 npm install --global --ignore-scripts lodestar-agent-context@3.1.1
 ```
 
-**Windows app** (Loader and Manager): download the complete Windows archive and checksum inventory from [Releases](https://github.com/VerbalChainsaw/Lodestar/releases/latest). The standalone CLI tarball and native Codex adapter are separate downloads. After Windows installation run the [guided agent configuration](docs/installation.md#quick-agent-onboarding-windows-and-codex) to provision Windows and WSL launchers, install the chosen skills and optionally register/bind the native adapter; trust its hooks in Codex and restart.
+**Windows app** (Loader and Manager): find the matching 3.1.1 Windows archive and checksum inventory in [Releases](https://github.com/VerbalChainsaw/Lodestar/releases). The standalone CLI tarball and native Codex adapter are separate downloads. After Windows installation run the [guided agent configuration](docs/installation.md#quick-agent-onboarding-windows-and-codex) to provision Windows and WSL launchers, install the chosen skills and optionally register/bind the native adapter; trust its hooks in Codex and restart.
 
 ## Use
 

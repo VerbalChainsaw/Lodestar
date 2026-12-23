@@ -6,11 +6,11 @@ The [README](../README.md) is the one-page version. This is everything else.
 
 ![A mountain trail at dawn beneath a guiding star — explore Lodestar 3](https://raw.githubusercontent.com/VerbalChainsaw/Lodestar/main/docs/assets/lodestar-ridgeline.png)
 
-**[Explore the splash page](https://verbalchainsaw.github.io/Lodestar/) · [Current release and downloads](https://github.com/VerbalChainsaw/Lodestar/releases/latest) · [Installation guide](installation.md)**
+**[Explore the splash page](https://verbalchainsaw.github.io/Lodestar/) · [Release versions and downloads](https://github.com/VerbalChainsaw/Lodestar/releases) · [Installation guide](installation.md)**
 
 [Operator recipes](operator-recipes.md) · [Reference](README.md) · [3.1.1 changes and roadmap](releases/v3.1.1.md) · [FAQ](../Q&A.md)
 
-**Version documented: 3.1.1.** See the [release downloads](https://github.com/VerbalChainsaw/Lodestar/releases/latest). The optional native Codex adapter is versioned separately (**1.5.1**). A supported startup hook can read the short scoped brief. Explicitly bound sessions also recover scoped work and next action on compaction or resume. Older cores without the brief command receive a routing hint. Read the [3.1.1 changes](releases/v3.1.1.md) or [configure the native adapter](installation.md#native-codex-adapter).
+**Version documented: 3.1.1.** Select the matching version in the [release downloads](https://github.com/VerbalChainsaw/Lodestar/releases). The optional native Codex adapter is versioned separately (**1.5.1**). A supported startup hook can read the short scoped brief. Explicitly bound sessions also recover scoped work and next action on compaction or resume. Older cores without the brief command receive a routing hint. Read the [3.1.1 changes](releases/v3.1.1.md) or [configure the native adapter](installation.md#native-codex-adapter).
 
 Lodestar keeps project context, decisions, evidence, and unfinished work in one
 local registry. Open **Loader** to see what needs attention, capture a useful
@@ -92,8 +92,10 @@ check is evidence at read time; it does not prove the truth of a saved claim.
 
 ## Install
 
+Use the 3.1.1 instructions only with its matching available package and checksum inventory. If the release list or npm has a different newest version, follow that version’s documentation instead.
+
 The Windows package requires **Node.js 24.15.0 or newer**, **.NET 10
-Desktop Runtime (x64)** and **PowerShell 7**. Download the Windows x64 ZIP and matching SHA-256 inventory from [GitHub Releases](https://github.com/VerbalChainsaw/Lodestar/releases/latest). Verify and extract the complete archive. Run `Install.cmd`,
+Desktop Runtime (x64)** and **PowerShell 7**. Download the Windows x64 ZIP and matching SHA-256 inventory from [GitHub Releases](https://github.com/VerbalChainsaw/Lodestar/releases). Verify and extract the complete archive. Run `Install.cmd`,
 then open Loader or Manager from the Start Menu.
 `Install.ps1 -Mode Plan` shows the selection before installation.
 `Setup.cmd` configures portable use. See [installation](installation.md) for

@@ -219,7 +219,7 @@ test('site export advertises current versioned release actions behind the public
   assert.match(note, /Verify the release checksums/u);
   assert.ok(html.includes(`https://github.com/VerbalChainsaw/Lodestar/releases/download/v${version}/Lodestar-${version}-win-x64.zip`));
   assert.ok(html.includes(`https://github.com/VerbalChainsaw/Lodestar/releases/tag/v${version}`));
-  assert.ok(html.includes(`npm install --global lodestar-agent-context@${version}`));
+  assert.ok(html.includes(`npm install --global --ignore-scripts lodestar-agent-context@${version}`));
   assert.match(html, /Download Windows archive/u);
   assert.doesNotMatch(html, /local release candidate|publication targets|After release publication|Windows archive target/u);
   const pages = await readFile(path.join(root, '.github/workflows/pages.yml'), 'utf8');
