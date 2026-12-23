@@ -79,6 +79,10 @@ If Lodestar cannot load, your agent is told so in one line and the session goes 
 - An old database that will not open is upgraded with `lodestar upgrade <database>`, which keeps the old copy.
 - Everything sits in one local SQLite file that only you own.
 
+## Storage and recovery
+
+Keep the SQLite database outside the installed application. Existing schema-5 and schema-6 stores need no conversion. See [storage, migration and recovery](docs/guide.md#storage-and-recovery) before upgrading older stores or restoring a database.
+
 ## More
 
 [Full guide](docs/guide.md) · [Installation](docs/installation.md) · [Recipes](docs/operator-recipes.md) · [Reference](docs/README.md) · [FAQ](Q&A.md) · [Troubleshooting](HEADACHES.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
