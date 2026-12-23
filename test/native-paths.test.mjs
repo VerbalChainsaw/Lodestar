@@ -11,7 +11,7 @@ import { pathToFileURL } from "node:url";
 import { openConnection, readMetadata } from "../src/database.mjs";
 import { databaseFile, sqliteError } from "../src/database-schema.mjs";
 import { errorPayload } from "../src/errors.mjs";
-import { createMigrationBackup, migrationPreflight } from "../src/schema-migration.mjs";
+import { createMigrationBackup, migrationPreflight } from "../src/upgrade/schema-migration.mjs";
 import { SCHEMA_V4_SQL } from "../src/schema.mjs";
 
 async function fixture(t) {

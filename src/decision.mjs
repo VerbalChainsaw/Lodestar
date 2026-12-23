@@ -3,6 +3,22 @@ import { canonicalStringify } from "./json.mjs";
 import { normalizedRowsResult, recordInput } from "./project.mjs";
 import { getRecordById, mutate, normalizeRecord, writeBasis, writeRecordSnapshot } from "./records.mjs";
 import { validateDomainInput } from "./cli-commands.mjs";
+import { clip, describePast, keywords, names, recall } from "./recall.mjs";
+import { readSettings } from "./settings.mjs";
+
+// Before a choice is written down, say if it was already tried, dropped or ruled
+// out. Only a full match on the user's own "no" stops the write.
+function beforeSetting(db, project, key, input, dead, suppliedDirection) {
+  const past = recall(db, project, `${key}. ${input.value}`).filter(({ subject }) => recallTouches(subject, input.value));
+  const guard = input.status === "accepted" && !suppliedDirection ? readSettings(db.location(), project.checkout_root).guard : "warn";
+  const stop = past.find(({ match, subject, by_user, kind }) => match === "full" && (names(subject, `${key} ${input.value}`) || names(subject, `${input.value} ${key}`)) && (guard === "mine" ? by_user : guard === "all" && (by_user || kind === "ruled out")));
+  if (stop) throw lodestarError(stop.by_user ? "ruled_out_by_user" : "ruled_out", `This choice was ruled out before. ${describePast(stop)}`,
+    { identifiers: { key, ruled_out_by: stop.id }, action: "Choose something else, or ask the user. If they change their mind, save it with their words (--by-user, or input.direction)." });
+  const dropped = dead.filter((item) => item.key === key && String(item.value).trim().toLowerCase() === String(input.value).trim().toLowerCase()).at(-1);
+  return [...(dropped ? [`This answer was dropped before${dropped.replacement ? ` for ${JSON.stringify(clip(dropped.replacement, 100))}` : ""}. `
+    + `Reason then: ${clip(dropped.replacement_reason ?? dropped.reason ?? "not recorded", 160)}`] : []), ...past.map(describePast)];
+}
+const recallTouches = (subject, value) => { const words = keywords(value); return [...keywords(subject)].some((word) => words.has(word)); };
 
 export function safeText(value, label) {
   if (typeof value !== "string" || !value.trim() || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(value)) {
@@ -94,7 +110,7 @@ export function decisionProjection(db, project, key = null, { limit = null, offs
     : [{ kind: "decision", scope: project.scope, key }];
   const state = { enabled: canonical.enabled, facts, blocked, conflicts,
     dead: streams.flatMap((stream) => stream.dead).filter((item) => key === null || item.key === key),
-    heads: canonical.heads };
+    heads: key === null ? canonical.heads : Object.hasOwn(canonical.heads, key) ? { [key]: canonical.heads[key] } : {} };
   let more = false, omitted = 0;
   if (limit !== null) {
     // Replay complete event streams first. Limiting the causal history could
@@ -184,6 +200,8 @@ export function applyDecision(db, project, identity, action, input, { revision, 
             action: "Re-read each historical stream with decision show <key> and resupply resolved_heads with every current head listed in identifiers.heads." });
       }
     }
+    const changesValue = action === "set" && prior?.value !== input.value;
+    const next = changesValue ? beforeSetting(db, project, key, input, state.dead, suppliedDirection) : [];
     const data = action === "inject" ? { event: "injection", key,
       include_agent_decisions: input.include_agent_decisions } : {
       event: action === "status" ? "status" : action === "drop" ? "drop" : "set", key,
@@ -201,7 +219,7 @@ export function applyDecision(db, project, identity, action, input, { revision, 
       { ...data, event_id: id, previous_event_id: head?.event_id ?? null,
         actor: identity.actor, session: identity.session, recorded_at: timestamp }),
     { createdAt: timestamp, updatedAt: timestamp, revision });
-    return { data: { changed: true, record: normalizeRecord(getRecordById(db, id)) }, changed_ids: [id] };
+    return { data: { changed: true, record: normalizeRecord(getRecordById(db, id)) }, changed_ids: [id], ...(next.length ? { next } : {}) };
 
 }
 export function diagnoseDecisions(db) {

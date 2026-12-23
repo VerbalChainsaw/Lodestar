@@ -6,6 +6,7 @@ metadata:
   methodology: "outcome-anchored-scaffold-fading"
   tags: [testing, debugging, integration, curriculum, capability, preflight, audit]
   compatibility: "Agent Skills-compatible coding agents with repository read access. Test runners, fixtures, disposable environments, observability, and subagents are optional accelerators. The audit itself is read-only."
+whenToUse: Use when a slow or ambiguous end-to-end outcome crosses several plausible failure owners and needs a bounded scaffold-fading plan.
 ---
 
 # Ladder Audit

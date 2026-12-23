@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.1.0 - 2026-12-23
+
+Short scoped startup pages, one-line material saves, explicit owed-work and blocker semantics, observed/reported test receipts, document/skill cards, project mapping and concise help. Native Codex 1.5.0 preserves authored handoffs and restores bounded context after compaction. Exact pinned record reads tolerate unrelated writes; projection paging stays strict. Contract 5 and existing schema-5/6 stores remain compatible. See [changes, rationale, downloads, verification and planned improvements](docs/releases/v3.1.0.md).
+
 ## 3.0.8 - 2026-12-21
 
 Agent startup now explains its first action, exact records and material writeback. See [the release notes](docs/releases/v3.0.8.md).

@@ -90,3 +90,14 @@ test("installation repair retains the exact skill selection and native declarati
   assert.ok(declaration.parameters.some(({ name, flag }) => name === "hermes_home" && flag === "--hermes-home"));
   assert.ok(declaration.parameters.some(({ name, flag }) => name === "skills" && flag === "--skills"));
 });
+
+test("an add-on set ships complete but installs only when it is named", async (t) => {
+  const home = await temporaryDirectory(t, "lodestar-addon-");
+  const names = (plan) => plan.plans.map(({ target }) => path.basename(target)).sort();
+  assert.deepEqual(names(await setup({ home, target: "codex" })), ["center-audit", "codeplan", "ladder-audit", "lodestar"]);
+  assert.deepEqual(names(await setup({ home, target: "codex", skillNames: "director" })), ["adderall", "director-protocol"]);
+  const all = await setup({ home, target: "codex", skillNames: "core,director", apply: true });
+  assert.equal(all.verified, true);
+  assert.equal(all.verification.scope.complete_managed_set, true);
+  assert.match(await readFile(path.join(home, ".agents", "skills", "director-protocol", "SKILL.md"), "utf8"), /# Director Protocol/u);
+});

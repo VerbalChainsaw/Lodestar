@@ -68,7 +68,7 @@ An optional context outage does not require registration or a new store.
 ## Repository verification invariants
 
 Managed skill payloads are byte-verified: the exact bytes under
-`managed-assets/skills/**` are recorded in `managed-assets/manifest.json`, and
+`managed-assets/skills/**` and `managed-assets/addons/**` are recorded in `managed-assets/manifest.json`, and
 `npm test` (CI) fails on a stale manifest. After editing any managed skill
 file, regenerate with
 `npm run assets:build -- --source-root "<Golden-Rules-root>"` (write mode
@@ -76,5 +76,7 @@ requires the explicit Golden source root; `--check` runs without one), review
 the generated diffs (manifest, Codex plugin mirror, bootstrap stub,
 `docs/agent-bootstrap.json`), then run `npm test`. Four Golden-owned skills
 mirror the Golden Rules source; `lodestar` and `adderall` skill payloads are
-repository-owned. Bootstrap parity (bootstrap.json ↔ stub ↔ documented copy)
+repository-owned. Add-on sets under `managed-assets/addons/<set>/` ship with the package and
+install only when named, as in `lodestar setup --skills core,director --apply`.
+Bootstrap parity (bootstrap.json ↔ stub ↔ documented copy)
 is verified separately from the skill payload manifest.

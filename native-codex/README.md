@@ -1,15 +1,13 @@
 # Lodestar native Codex adapter
 
-This optional adapter supplies a Codex startup routing hint, host-bound work
+This optional adapter supplies Lodestar's startup page, host-bound work
 and handoff tools, pending-note capture, and opt-in compaction continuity. It uses
 the separately installed Lodestar core through that core's maintained transport.
 
 The adapter and core have independent versions. See `.codex-plugin/plugin.json`
-for the adapter version. This adapter targets Lodestar core 3.0.8.
+for the adapter version. This adapter targets Lodestar core 3.1.0.
 CI qualifies the native archive against the exact packed core from
-the same source revision on Windows. The core package's optional generic MCP plugin does
-not provide these native hooks; replacing this adapter with it would remove
-native continuity capabilities. Enable one Lodestar plugin for this host. The
+the same source revision on Windows. The core package's generic plugin includes the short startup page, but lacks this adapter's explicitly bound work/handoff tools and checkpoint recovery hooks. Replacing this adapter would remove those native continuity capabilities. Enable one Lodestar plugin for this host. The
 native adapter exposes both host-attested work/handoff tools and the selected
 core's checked describe, read, and mutate tools through the same server.
 
@@ -22,19 +20,20 @@ close peers' connections or change their journals. Older Codex clients still
 use the legacy stdio path. This is not an HTTP daemon and does not share across
 Codex parent processes or different executor/transport identities.
 
-Startup without a matching explicit work binding (and unbound compaction)
-never reads the core database. For substantive project work, follow the current project instructions
-and use one scoped orientation or an exact work/handoff read as relevant. A
-startup hint alone does not establish verified use or a write basis.
+Startup without a matching explicit work binding shows the core's own page: one
+short read-only `lodestar brief`. The page is saved notes, not verified use or a
+write basis. `lodestar settings start remind` swaps it for one line, and
+`lodestar settings start off` silences it. An older core without that command
+gets a routing hint instead.
 
 ### What each hook should do
 
 | Hook | Use it for | Routine cost |
 | --- | --- | --- |
-| SessionStart | Give one short routing hint when unbound. On startup or resume with an explicit matching checkout/session binding, surface that exact current work record and its stored next action. After compact, recover the exact bound work, not a transcript. | No project database read when unbound. An exact bound read is read-only and fails open with a retry pointer. |
+| SessionStart | Show the core's startup page when unbound. On startup or resume with an explicit matching checkout/session binding, surface that exact current work record and its stored next action. After compact, recover the exact bound work, not a transcript. | One read-only page read when unbound. An exact bound read is read-only. Both fail open: the session goes on, with one line saying what failed. |
 | UserPromptSubmit | Keep exact handoff command authorization and recover a pending compact checkpoint if its context was never emitted successfully. | No routine project database call or raw message capture. |
 | PreToolUse | Bind the existing continuity tool call to its real session, turn, checkout and arguments. | Only matches named Lodestar tools; no project database mutation. |
-| PreCompact | Save one checked checkpoint for a changed semantic work projection, only with an exact opt-in binding. | No database call when unbound; no new receipt when unchanged. |
+| PreCompact | Save one checked checkpoint for a changed semantic work projection, only with an exact opt-in binding. | No database call when unbound; no new receipt when unchanged. A failure is reported and never stops compaction. |
 | Stop | Keep the explicit pending-note opt-in. Pre-existing or quoted marker text is not proof that a note belongs in the ledger. | No database call without an explicit note marker. No transcript tail capture. |
 
 For substantive work or a resume, read the existing exact work/handoff record
@@ -79,6 +78,14 @@ because it still exists. Without a binding, the fallback below may select a
 different installed package. A process pins its selection once: start a fresh
 MCP process, inspect `lodestar_describe.package_version`, and perform a scoped
 read after a change. Existing running processes keep their prior selection.
+
+The native adapter exposes the read-only `lodestar_runtime_status` tool even
+when the core cannot bind. In that case discovery labels the runtime degraded;
+the status reports which generic tools are missing and the next repair step.
+Native work and handoff tools stay discoverable. A `bound` response only proves
+the adapter can load the core's tool catalog; use a scoped read to check the store.
+Do not infer success from a shorter tool list or stop unrelated work over a
+Lodestar binding issue.
 
 Explicit paired `LODESTAR_NODE` and `LODESTAR_ENTRY` selections remain supported
 and must agree with an existing binding. On Windows, discovery searches installed Node runtimes under

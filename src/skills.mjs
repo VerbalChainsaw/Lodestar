@@ -84,13 +84,15 @@ function selectedTargets(value) {
 }
 
 function selectedSkills(value, skills) {
-  if (value === undefined) return skills;
-  const names = typeof value === "string" ? value.split(",").map((name) => name.trim()) : [];
+  if (value === undefined) return skills.filter(({ addon }) => !addon);
+  const groups = new Set(["core", ...skills.map(({ addon }) => addon).filter(Boolean)]);
+  const names = typeof value === "string" ? value.split(",").map((name) => name.trim())
+    .flatMap((name) => groups.has(name) ? skills.filter(({ addon }) => (addon ?? "core") === name).map((skill) => skill.name) : [name]) : [];
   const available = new Set(skills.map(({ name }) => name));
   if (!names.length || names.some((name) => !name || !available.has(name)) || new Set(names).size !== names.length) {
     throw lodestarError("invalid_input", "Skills must be a comma-separated list of distinct managed skill names.",
       { identifiers: { skills: value, available: [...available] },
-        action: "Choose exact names from the package manifest; omit --skills to select the complete managed set." });
+        action: "Choose exact names from the package manifest; omit --skills for the core set, or name a set: core, director." });
   }
   const selected = new Set(names);
   return skills.filter(({ name }) => selected.has(name));
@@ -275,7 +277,7 @@ export async function manageSkills(action = "verify", options = {}) {
       scope: { kind: "user-skill-files", roots: Object.fromEntries(targets.map((name) => [name, roots[name]])),
         selected_skills: selected.map(({ name }) => name),
         excluded_managed_skills: managed.skills.filter((skill) => !selected.includes(skill)).map(({ name }) => name),
-        complete_managed_set: selected.length === managed.skills.length,
+        complete_managed_set: managed.skills.every((skill) => skill.addon || selected.includes(skill)),
         hermesNested: resolvedHermesHome ? "directory and scalar frontmatter names; physical aliases deduplicated; native support/cache/org exclusions" : null,
         excludes: ["project skills", "plugin skills", "additional configured skill paths",
           "host skill permissions and enablement", "model invocation"] },

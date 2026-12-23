@@ -34,16 +34,17 @@ export async function handleHook(input, dataDir, options = {}) {
       const result = await checkpointForCompaction(input, dataDir, options);
       return { continue: true, ...(result.bound ? { systemMessage:
         `Lodestar compaction checkpoint ${result.changed ? "saved" : "unchanged"}: ${result.handoff_id} revision ${result.revision}.` } : {}) };
-    } catch (error) { return { continue: false, stopReason: "lodestar_checkpoint_failed",
-      systemMessage: `Lodestar compaction checkpoint failed: ${error.message}` }; }
+    // A missed checkpoint costs a note. Stopping the summary would cost the session.
+    } catch (error) { return { continue: true,
+      systemMessage: `Lodestar compaction checkpoint failed, and the session goes on without it: ${error.message}` }; }
   }
+  let recoveryProblem = null;
   if (input.hook_event_name === "SessionStart" && input.source === "compact") {
     try {
       const additionalContext = await recoverCompactForHook(input, dataDir, options);
       if (additionalContext !== null) return { continue: true,
         hookSpecificOutput: { hookEventName: "SessionStart", additionalContext } };
-    } catch (error) { return { continue: false, stopReason: "lodestar_compact_recovery_failed",
-      systemMessage: `Lodestar compact recovery failed: ${error.message}` }; }
+    } catch (error) { recoveryProblem = `Lodestar compact recovery failed, so only the saved page is shown: ${error.message}`; }
   }
   if (input.hook_event_name === "SessionStart" && ["startup", "resume"].includes(input.source)) {
     const recovered = await recoverWorkOnResume(input, options);
@@ -70,9 +71,12 @@ export async function handleHook(input, dataDir, options = {}) {
       ...(result.allowed ? { updatedInput: result.updatedInput }
         : { permissionDecisionReason: result.reason }) } };
   }
-  if (input.hook_event_name === "SessionStart") return { continue: true,
-    hookSpecificOutput: { hookEventName: "SessionStart",
-      additionalContext: await startupContext(input) } };
+  if (input.hook_event_name === "SessionStart") {
+    const { text, notice } = await startupContext(input, options);
+    const systemMessage = [recoveryProblem, notice].filter(Boolean).join(" ");
+    return { continue: true, ...(systemMessage ? { systemMessage } : {}),
+      ...(text ? { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: text } } : {}) };
+  }
   if (input.hook_event_name === "Stop") {
     const message = input.last_assistant_message ?? "";
     const errors = [];

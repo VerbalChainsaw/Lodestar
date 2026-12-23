@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { initializeDatabase, openDiagnosticDatabase, readMetadata } from "./database.mjs";
 import { diagnoseDatabase } from "./doctor.mjs";
-import { createMigrationBackup, migrateDatabase, migrationPreflight } from "./schema-migration.mjs";
+import { createMigrationBackup, migrateDatabase, migrationPreflight } from "./upgrade/schema-migration.mjs";
 import { decodeUtf8, parseJsonText } from "./json.mjs";
 import { lodestarError } from "./errors.mjs";
 

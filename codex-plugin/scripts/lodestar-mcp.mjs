@@ -4,6 +4,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { readAgentBootstrap } from "../../src/bootstrap.mjs";
+import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { EVERYDAY } from "../../src/everyday-commands.mjs";
+import { resolveIdentity } from "../../src/project.mjs";
 import { COMMANDS, capabilityOperations, MUTATION_INPUTS, READ_OPERATIONS } from "../../src/cli-commands.mjs";
 import { lodestarError } from "../../src/errors.mjs";
 import { decodeUtf8, JSON_INPUT_MAXIMUM_BYTES, parseJsonText } from "../../src/json.mjs";
@@ -24,18 +28,26 @@ for (const command of Object.values(READ_COMMANDS)) {
   if (!Object.hasOwn(COMMANDS, command[0])) throw new Error(`Unknown shared command: ${command[0]}`);
 }
 
-function requestSchema(inputSchema) {
-  return {
-    ...MUTATION_REQUEST_SCHEMA,
-    properties: { ...MUTATION_REQUEST_SCHEMA.properties, input: inputSchema },
-  };
-}
+const QUICK = Object.keys(EVERYDAY).filter((name) => !["checkpoint", "settings"].includes(name));
+const QUICK_READS = ["brief", "look"];
 
 export const NATIVE_TOOLS = Object.freeze([
   {
+    name: "lodestar_quick",
+    description: "Read or save a project's notes in one line. "
+      + "brief; look <words|id>; next <step>; decide <topic> <choice> --why <reason> [--instead-of <current>] [--by-user <their words>]; "
+      + "tried <what> --why <what happened>; rule-out <thing> --why <reason>; blocked <what>; unblocked <id> --how <what cleared it>; "
+      + "done <what> [--evidence <proof>] [--next <step>]; note <fact>; tests check [<command>]; card doc <path> --answers <questions>.",
+    inputSchema: { type: "object", additionalProperties: false, required: ["command", "cwd"], properties: {
+      command: { type: "string", enum: QUICK }, arguments: { type: "array", items: { type: "string" } },
+      cwd: { type: "string", description: "Absolute project folder." },
+      request_id: { type: "string", description: "Your own name for this save. Send the same one again if you did not get an answer." } } },
+  },
+  {
     name: "lodestar_describe",
-    description: "Return versioned operation descriptors, complete CLI inputs, safe form bindings, and structured mutation inputs.",
-    inputSchema: { type: "object", additionalProperties: false, properties: {} },
+    description: "List every operation, or give one operation's complete inputs. Needed only for lodestar_mutate and unusual reads.",
+    inputSchema: { type: "object", additionalProperties: false, properties: {
+      operation: { type: "string" }, full: { type: "boolean", description: "Everything at once, for programs. Very large." } } },
   },
   {
     name: "lodestar_read",
@@ -51,16 +63,12 @@ export const NATIVE_TOOLS = Object.freeze([
   {
     name: "lodestar_mutate",
     description: "Apply one guarded contract-5 update using a read result's write_basis. Retry a lost response with the exact same request.",
-    inputSchema: {
-      type: "object",
-      oneOf: Object.entries(MUTATION_OPERATIONS).map(([operation, schema]) => ({
-        type: "object", additionalProperties: false, required: ["operation", "request"],
-        properties: {
-          operation: { const: operation },
-          request: requestSchema(schema),
-        },
-      })),
-    },
+    // One envelope for every operation. lodestar_describe gives the input of the one
+    // you need; the core checks it either way.
+    inputSchema: { type: "object", additionalProperties: false, required: ["operation", "request"], properties: {
+      operation: { type: "string", enum: Object.keys(MUTATION_OPERATIONS) },
+      request: { type: "object", required: ["v", "request_id", "write_basis", "input"], properties: {
+        v: { const: CONTRACT_VERSION }, request_id: { type: "string" }, write_basis: { type: "object" }, input: { type: "object" } } } } },
   },
 ]);
 
@@ -97,7 +105,16 @@ function exactFields(value, allowed, resource) {
 
 function validateToolInput(name, input) {
   if (name === "lodestar_describe") {
-    exactFields(input, [], "lodestar_describe input");
+    exactFields(input, ["operation", "full"], "lodestar_describe input");
+    return;
+  }
+  if (name === "lodestar_quick") {
+    exactFields(input, ["command", "arguments", "cwd", "request_id"], "lodestar_quick input");
+    if (!QUICK.includes(input.command)) throw new Error(`lodestar_quick has no command ${input.command}.`);
+    if (typeof input.cwd !== "string" || !existsSync(input.cwd)) throw new Error("lodestar_quick needs the project folder as cwd.");
+    if (input.arguments !== undefined && (!Array.isArray(input.arguments) || input.arguments.some((value) => typeof value !== "string"))) {
+      throw new Error("lodestar_quick arguments must be an array of strings.");
+    }
     return;
   }
   if (name === "lodestar_read") {
@@ -180,8 +197,43 @@ async function* messageFrames(stream) {
   if (!overflow && length) yield { bytes: Buffer.concat(parts, length) };
 }
 
+// A save that lost its answer may still have landed. Say so, and give the name that makes repeating it safe.
+function saveFailure(error, args, command) {
+  if (QUICK_READS.includes(command) || !error.toolResult) return error;
+  const { error: cause } = error.toolResult, name = args[args.indexOf("--request-id") + 1];
+  const outcome = error.toolResult.write_outcome;
+  return Object.assign(error, { toolResult: { ...error.toolResult, write_outcome: outcome, request_id: name,
+    ...(outcome === "unknown" ? { error: { ...cause, action: `It may or may not be saved. Send the same call again with request_id "${name}"; it is kept only once.` } } : {}) } });
+}
+async function quick({ command, arguments: rest = [], cwd, request_id: name }, { env, signal }) {
+  // The save keeps one name across a retry, so a lost answer cannot save it twice.
+  const named = QUICK_READS.includes(command) || rest.includes("--request-id") ? [] : ["--request-id", name ?? randomUUID()];
+  const identity = QUICK_READS.includes(command) || resolveIdentity({}, env).session || rest.includes("--session") ? [] : ["--agent", "mcp"];
+  const cut = rest.includes("--") ? rest.indexOf("--") : rest.length;
+  const args = [command, ...rest.slice(0, cut), "--cwd", cwd, ...named, ...identity, "--json", ...rest.slice(cut)];
+  // Quick saves carry their own stable request ID, not the full typed write basis.
+  // Use the non-read transport classification without requiring a typed mutation receipt.
+  const run = () => runInstalledLodestar(args, { env, signal, operation: command,
+    effect: QUICK_READS.includes(command) ? "read" : "external_write" });
+  let envelope;
+  try { envelope = await run(); }
+  catch (error) { if (error.envelope || signal?.aborted || !named.length) throw saveFailure(error, args, command); try { envelope = await run(); } catch (again) { throw saveFailure(again, args, command); } }
+  return { text: envelope.data.text, revision: envelope.revision };
+}
+function describe(operation) {
+  const operations = capabilityOperations({ put: PUT_INPUT_SCHEMA, delete: DELETE_INPUT_SCHEMA, mutationRequest: MUTATION_REQUEST_SCHEMA });
+  const head = { contract: CONTRACT_VERSION, package_version: packageVersion(), capability_version: 1 };
+  if (operation === undefined) return { ...head,
+    everyday: Object.values(EVERYDAY).map(({ usage }) => usage), operations: operations.map(({ id, effect }) => `${id} (${effect})`),
+    next: "Use lodestar_quick for everyday notes. For anything else, call this again with one operation." };
+  const found = operations.find(({ id }) => id === operation);
+  if (!found) throw new Error(`Unknown operation: ${operation}`);
+  return { ...head, operation: found };
+}
 export async function callNativeTool(name, input = {}, { env = process.env, signal } = {}) {
   validateToolInput(name, input);
+  if (name === "lodestar_quick") return await quick(input, { env, signal });
+  if (name === "lodestar_describe" && input.full !== true) return describe(input.operation);
   if (name === "lodestar_describe") return {
     contract: CONTRACT_VERSION,
     package_version: packageVersion(),

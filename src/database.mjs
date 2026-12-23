@@ -302,7 +302,7 @@ export async function migrateDatabase(
   file,
   options = {},
 ) {
-  const migration = await import("./schema-migration.mjs");
+  const migration = await import("./upgrade/schema-migration.mjs");
   return await migration.migrateDatabase(file, options);
 }
 

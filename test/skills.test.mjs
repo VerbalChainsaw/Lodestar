@@ -13,7 +13,7 @@ import { temporaryDirectory } from "./helpers/contract.mjs";
 const MANAGED_ROOT = fileURLToPath(new URL("../managed-assets/skills", import.meta.url));
 const APPROVED = JSON.parse(
   await readFile(new URL("../managed-assets/manifest.json", import.meta.url), "utf8"),
-).skills.map(({ name }) => name);
+).skills.filter(({ addon }) => !addon).map(({ name }) => name);
 
 async function temporaryHome(t) {
   return temporaryDirectory(t, "lodestar-skills-readonly-");
@@ -113,26 +113,26 @@ test("read-only verification resolves target roots without creating them", async
 
 test("Codex verification permits identical mirrors and detects divergent roots without migrating either", async (t) => {
   const home = await temporaryHome(t);
-  await copySkill(skillPath(home, "codex", "director-protocol", "codex"), "director-protocol");
+  await copySkill(skillPath(home, "codex", "codeplan", "codex"), "codeplan");
   const oneRootBefore = await treeDigest(home);
   const oneRoot = await manageSkills("verify", { home, target: "codex" });
   assert.equal(oneRoot.codex.selectedRoot, "codex");
   assert.equal(oneRoot.codex.reason, "existing-copy");
   assert.equal(await treeDigest(home), oneRootBefore);
 
-  await copySkill(skillPath(home, "codex", "director-protocol", "agents"), "director-protocol");
+  await copySkill(skillPath(home, "codex", "codeplan", "agents"), "codeplan");
   const duplicateBefore = await treeDigest(home);
   const duplicate = await manageSkills("verify", { home, target: "codex" });
   assert.equal(duplicate.codex.conflict, false);
-  assert.equal(duplicate.results.find(({ skill }) => skill === "director-protocol").action,
+  assert.equal(duplicate.results.find(({ skill }) => skill === "codeplan").action,
     "verified");
-  assert.deepEqual(duplicate.results.find(({ skill }) => skill === "director-protocol").warnings,
+  assert.deepEqual(duplicate.results.find(({ skill }) => skill === "codeplan").warnings,
     ["identical-mirrors"]);
   assert.equal(await treeDigest(home), duplicateBefore);
-  await writeFile(path.join(skillPath(home, "codex", "director-protocol", "codex"), "SKILL.md"), "old instructions");
+  await writeFile(path.join(skillPath(home, "codex", "codeplan", "codex"), "SKILL.md"), "old instructions");
   const conflict = await manageSkills("verify", { home, target: "codex" });
   assert.equal(conflict.codex.conflict, true);
-  assert.equal(conflict.results.find(({ skill }) => skill === "director-protocol").action, "conflict");
+  assert.equal(conflict.results.find(({ skill }) => skill === "codeplan").action, "conflict");
 });
 
 test("OpenCode checks every global discovery root and exposes missing primary destinations", async (t) => {

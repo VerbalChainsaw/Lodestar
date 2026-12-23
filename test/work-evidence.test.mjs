@@ -84,7 +84,7 @@ test("work check reads a stable complete mapping without writing and exposes its
   assert.deepEqual(await readFile(f.database), bytes);
 
   const help = (await f.cli(["--help"])).value.data.operations;
-  const native = (await callNativeTool("lodestar_describe")).operations;
+  const native = (await callNativeTool("lodestar_describe", { full: true })).operations;
   for (const operations of [help, native]) {
     const entry = operations.find(({ id }) => id === "work.check");
     assert.equal(entry.effect, "read");

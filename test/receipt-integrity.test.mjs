@@ -8,7 +8,7 @@ import { openWriteDatabase } from '../src/database.mjs';
 import { putRecord, getRecordHistory, getRawRecord, mutate, writeBasis } from '../src/records.mjs';
 import { diagnoseDatabase } from '../src/doctor.mjs';
 import { currentRevision } from '../src/revisions.mjs';
-import { recoveryPreflight, promoteRecoveredDatabase } from '../src/schema-migration.mjs';
+import { recoveryPreflight, promoteRecoveredDatabase } from '../src/upgrade/schema-migration.mjs';
 import { validateStoredReceipt } from '../src/stored-semantics.mjs';
 import { fixture } from './helpers/contract.mjs';
 

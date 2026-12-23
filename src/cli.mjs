@@ -19,9 +19,12 @@ import { CONTRACT_VERSION, SCHEMA_VERSION } from "./schema.mjs";
 import { MUTATION_REQUEST_SCHEMA, PUT_INPUT_SCHEMA, DELETE_INPUT_SCHEMA } from "./records.mjs";
 import { directInterfaceSelection, loadInterfaceConfig } from "./interface-config.mjs";
 import { runManager } from "./manager.mjs";
+import { runEveryday } from "./everyday.mjs";
+import { EVERYDAY, everydayHelp } from "./everyday-commands.mjs";
 import { listRecovery, prepareCliJournal, recoveryReplay, retireCliJournal, storeCliResponse } from "./recovery-journal.mjs";
 export { LODESTAR_VERSION } from "./version.mjs";
 const UNPAIRED_SURROGATE = /[\uD800-\uDFFF]/u;
+const AGENT_SESSION = ["CODEX_THREAD_ID", "CODEX_SESSION_ID", "CLAUDE_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "OPENCODE_SESSION_ID"];
 const EXIT_CODES = Object.freeze({
   0: "Confirmed success; inspect ok and operation-specific completeness fields.",
   1: "Internal or unexpected failure; retain diagnostics and reconcile any dispatched write.",
@@ -412,7 +415,7 @@ export async function runCli(
   },
 ) {
   let attemptedOperation = "cli";
-  let outputHandle;
+  let outputHandle, plainWords = false;
   try {
     if (!Array.isArray(args)) {
       throw lodestarError(
@@ -459,11 +462,38 @@ export async function runCli(
       }
       io = { ...io, outputFile: { path: destination, handle: outputHandle } };
     }
+    const wantsFull = (global.help || rest[0] === "help" || rest[0] === "--full") && rest.includes("--full");
+    if (wantsFull) rest.splice(0, rest.length, ...rest.filter((token) => token !== "--full"));
     const command = rest[0] ?? null;
     attemptedOperation = command ?? "help";
     // `help` and `version` are the first things anyone types, and rejecting them as
     // unknown commands while accepting --help and --version teaches that the CLI is
     // hostile before it has answered anything. They are spellings of the same request.
+    const env = io.env ?? process.env;
+    const topic = command === "help" ? rest.slice(1).find((token) => !token.startsWith("--")) ?? null : command;
+    const everyday = topic !== null && Object.hasOwn(EVERYDAY, topic) ? topic : null;
+    const json = rest.includes("--json"), plain = everyday && !json && !io.outputFile;
+    const helping = command === null || command === "help" || global.help;
+    // Programs read --help as JSON and keep getting it. An agent or a person at a
+    // terminal gets the short text; --full asks for the whole contract.
+    const reader = io.env && (command === "help" || io.stdout?.isTTY === true || AGENT_SESSION.some((name) => env[name]?.trim()));
+    if (helping && !global.version && (everyday || (reader && !wantsFull && !global.human && !io.outputFile
+      && (topic === null || Object.hasOwn(COMMANDS, topic))))) {
+      await writeChannel(io.stdout, `${topic === null || everyday ? everydayHelp(topic) : `${COMMANDS[topic].summary}\n${COMMANDS[topic].usage}\nInput shapes and every option, as JSON: lodestar ${topic} --help --full`}\n`);
+      return 0;
+    }
+    // Rare, and the only command an old store still accepts. Its code loads here and nowhere else.
+    if (command === "upgrade") {
+      const { runUpgrade } = await import("./upgrade/cli.mjs");
+      return await runUpgrade([...rest.slice(1), ...(global.database === undefined ? [] : [global.database]), ...(global.help ? ["--help"] : [])], { stdout: io.stdout, stderr: io.stderr, env });
+    }
+    if (everyday) {
+      attemptedOperation = everyday; plainWords = plain;
+      const result = await runEveryday(everyday, rest.slice(1).filter((token, index, all) => token !== "--json" || all.slice(0, index).includes("--")), resolveDatabasePath({ explicit: global.database }), env);
+      const { text, ...envelope } = result;
+      if (plain) { if (text) await writeChannel(io.stdout, `${text}\n`); } else await writeSuccess(io, everyday, { ...envelope, data: { ...envelope.data, text } }, global.human);
+      return 0;
+    }
     const asked = { help: global.help || command === "help",
       version: global.version || command === "version" };
     if (asked.version) {
@@ -637,6 +667,11 @@ export async function runCli(
         envelope.next = [envelope.error.action];
         text = canonicalStringify(envelope);
       }
+    }
+    if (plainWords) {
+      const { message, action } = normalized.envelope.error;
+      try { await writeChannel(io.stderr, `Lodestar: ${message}${action ? `\n${action}` : ""}\n`); } catch { /* The exit code still reports it. */ }
+      return normalized.exitCode;
     }
     let errorDelivered = false;
     try { await writeChannel(io.stderr, `${text}\n`); errorDelivered = true; }

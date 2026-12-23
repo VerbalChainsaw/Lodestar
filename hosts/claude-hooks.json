@@ -1,0 +1,516 @@
+{
+  "description": "Load this project's Lodestar page, keep it across summaries, and note test results.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*test*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*jest*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*mocha*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*rspec*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*phpunit*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*tox*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*nox*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*npx ava*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*cypress run*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*make check*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*gradle*check*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*verify*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*npm t*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*test*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*jest*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*mocha*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*rspec*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*phpunit*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*tox*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*nox*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*npx ava*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*cypress run*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*make check*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*gradle*check*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*verify*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*npm t*)"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*test*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*jest*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*mocha*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*rspec*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*phpunit*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*tox*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*nox*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*npx ava*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*cypress run*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*make check*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*gradle*check*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*verify*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*npm t*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*test*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*jest*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*mocha*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*rspec*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*phpunit*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*tox*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*nox*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*npx ava*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*cypress run*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*make check*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*gradle*check*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*verify*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*npm t*)"
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*test*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*jest*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*mocha*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*rspec*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*phpunit*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*tox*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*nox*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*npx ava*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*cypress run*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*make check*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*gradle*check*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*verify*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "Bash(*npm t*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*test*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*jest*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*mocha*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*rspec*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*phpunit*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*tox*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*nox*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*npx ava*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*cypress run*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*make check*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*gradle*check*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*verify*)"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hosts/session-hook.mjs\" claude",
+            "timeout": 15,
+            "if": "PowerShell(*npm t*)"
+          }
+        ]
+      }
+    ]
+  }
+}

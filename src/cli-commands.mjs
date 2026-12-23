@@ -26,11 +26,12 @@ export const MUTATION_INPUTS = Object.freeze({
   "decision.drop": define(["key", "reason", "status"], {
     key: text, reason: text, status: { enum: ["dead", "superseded"] }, successor: {}, ...optional }),
   "decision.inject": define(["include_agent_decisions"], { include_agent_decisions: { type: "boolean" } }),
-  "work.start": define(["id", "description"], { id: text, description: text,
+  "work.start": define(["id", "description"], { id: text, description: text, next_action: { type: ["string", "null"] },
     artifacts: list, decision_ids: list }),
   "work.report": define(["id", "outcome", "description", "action_id"], {
     id: text, outcome: { enum: ["attempted", "interrupted", "failed", "completed", "verified", "unknown"] },
-    description: text, action_id: text, evidence: list, artifacts: list, decision_ids: list,
+    description: text, action_id: text, evidence: list, artifacts: list, decision_ids: list, next_action: { type: ["string", "null"] },
+    obligation: { enum: ["open", "released"], description: "Say released when a failed or interrupted job is no longer owed." },
     checkpoint_ids: list, unresolved_consequence: { type: ["string", "null"] }, observed_at: text }),
   "work.done": define(["id", "outcome", "description", "action_id"], {
     id: text, outcome: { enum: ["completed", "verified"] }, description: text, action_id: text,

@@ -7,8 +7,8 @@ import { fixture } from './helpers/contract.mjs';
 import { openReadDatabase } from '../src/database.mjs';
 import { startProjection } from '../src/agent-state.mjs';
 import { resolveProjectScope } from '../src/project.mjs';
-import { recoveryPreflight, promoteRecoveredDatabase } from '../src/schema-migration.mjs';
-import { createMigrationBackup, migrateDatabase, migrationPreflight } from '../src/schema-migration.mjs';
+import { recoveryPreflight, promoteRecoveredDatabase } from '../src/upgrade/schema-migration.mjs';
+import { createMigrationBackup, migrateDatabase, migrationPreflight } from '../src/upgrade/schema-migration.mjs';
 import { SCHEMA_V4_SQL } from '../src/schema.mjs';
 import { temporaryDirectory } from './helpers/contract.mjs';
 

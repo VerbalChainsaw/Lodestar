@@ -1,0 +1,29 @@
+{
+  "description": "Load this project's Lodestar page and keep it across summaries.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${PLUGIN_ROOT}/hosts/session-hook.mjs\" codex",
+            "commandWindows": "node \"${PLUGIN_ROOT}/hosts/session-hook.mjs\" codex",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${PLUGIN_ROOT}/hosts/session-hook.mjs\" codex",
+            "commandWindows": "node \"${PLUGIN_ROOT}/hosts/session-hook.mjs\" codex",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

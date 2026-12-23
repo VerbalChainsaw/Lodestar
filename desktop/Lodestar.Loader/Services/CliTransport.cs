@@ -10,6 +10,7 @@ public sealed class CliTransport : IAsyncDisposable
     private const int OutputLimit = 16 * 1024 * 1024;
     private static readonly string[] RemovedEnvironment = [
         "CODEX_THREAD_ID", "CODEX_SESSION_ID", "CLAUDE_SESSION_ID", "OPENCODE_SESSION_ID",
+        "CLAUDE_CODE_SESSION_ID", "CLAUDECODE",
         "CODEX_AGENT_NAME", "LODESTAR_AGENT", "LODESTAR_HARNESS", "LODESTAR_DB",
         "NODE_OPTIONS", "NODE_PATH"
     ];

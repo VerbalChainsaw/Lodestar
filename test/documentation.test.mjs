@@ -1,3 +1,4 @@
+import { EVERYDAY } from "../src/everyday-commands.mjs";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
@@ -21,7 +22,7 @@ test("current local candidate has one dated changelog entry and exact artifact i
   const notes = await readFile(path.join(root, `docs/releases/v${version}.md`), "utf8");
   const dated = notes.match(/^Candidate date: (\d{4}-\d{2}-\d{2})\.?$/mu);
   assert.equal(dated?.[1], candidateDate, "Release notes and changelog must agree on the candidate date");
-  for (const file of ["README.md", "docs/installation.md", `docs/releases/v${version}.md`]) {
+  for (const file of ["docs/guide.md", "docs/installation.md", `docs/releases/v${version}.md`]) {
     const text = await readFile(path.join(root, file), "utf8");
     assert.ok(text.includes(`npm install --global --ignore-scripts "<candidate-directory>/lodestar-agent-context-${version}.tgz"`), file);
     assert.ok(text.includes("https://github.com/VerbalChainsaw/Lodestar/releases/tag/v3.0.0"), file);
@@ -47,7 +48,7 @@ async function filesUnder(directory) {
 }
 
 async function shippedDocuments() {
-  const direct = ["README.md", "CHANGELOG.md", "SECURITY.md", "docs/README.md", "docs/agent-bootstrap.json",
+  const direct = ["README.md", "docs/guide.md", "CHANGELOG.md", "SECURITY.md", "docs/README.md", "docs/agent-bootstrap.json",
     "docs/limitations.md", "docs/schema.md", "docs/installation.md"].map((file) => path.join(root, file));
   const packageJson = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
   const declaredMarkdown = packageJson.files.filter((file) => file.endsWith(".md") && !file.startsWith("!"))
@@ -113,7 +114,7 @@ test("shipped command examples use current command families and versioned releas
     const commandExamples = [...text.matchAll(/`lodestar\s+([a-z][a-z-]*)/gu),
       ...text.matchAll(/^lodestar\s+([a-z][a-z-]*)/gmu)];
     for (const match of commandExamples) {
-      assert.ok(Object.hasOwn(COMMANDS, match[1]), `${file} documents unknown command ${match[1]}`);
+      assert.ok(Object.hasOwn(COMMANDS, match[1]) || Object.hasOwn(EVERYDAY, match[1]) || ["help", "upgrade"].includes(match[1]), `${file} documents unknown command ${match[1]}`);
     }
     assert.doesNotMatch(text, /npm install --global lodestar-agent-context(?:@2\.0\.0)?(?:\s|$)/u,
       `${file} must identify a supported package version`);

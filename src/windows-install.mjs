@@ -5,11 +5,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { COMMANDS, PATH_OPTIONS } from "./cli-commands.mjs";
+import { EVERYDAY } from "./everyday-commands.mjs";
 
 const execFileAsync = promisify(execFile);
 const PACKAGE_ENTRY = fileURLToPath(new URL("../lodestar.mjs", import.meta.url));
 const pathOptionPattern = PATH_OPTIONS.join("|");
-const valueOptions = [...new Set(Object.values(COMMANDS).flatMap(({ values }) => values))].join("|");
+const valueOptions = [...new Set([...Object.values(COMMANDS), ...Object.values(EVERYDAY)].flatMap(({ values }) => values))].join("|");
 const bashLiteral = (value) => `'${String(value).replaceAll("'", `'"'"'`)}'`;
 
 export async function pathExists(candidate) {
@@ -95,8 +96,9 @@ MSYS2_ARG_CONV_EXCL='*' exec "$NODE_BIN_WIN" "$LODESTAR_ENTRY_WIN" "\${arguments
 }
 
 export function renderWslShim({ node = process.execPath, entry = PACKAGE_ENTRY } = {}) {
-  const cwdCommands = Object.entries(COMMANDS).filter(([, command]) => command.values.includes("--cwd"))
-    .map(([name]) => name).join("|");
+  const everyday = Object.keys(EVERYDAY).join("|");
+  const cwdCommands = [...Object.entries(COMMANDS).filter(([, command]) => command.values.includes("--cwd"))
+    .map(([name]) => name), everyday].join("|");
   return `#!/usr/bin/env bash
 set -euo pipefail
 
@@ -122,6 +124,7 @@ saw_opencode_root=false
 saw_xdg_config_home=false
 saw_database=false
 saw_launcher=false
+saw_session=false
 option_end=\${#arguments[@]}
 windows_path() {
   # Keep already-qualified Windows paths; resolve every Linux path, including
@@ -162,6 +165,7 @@ for ((index=0; index<\${#arguments[@]}; index++)); do
         --xdg-config-home) saw_xdg_config_home=true ;;
       esac
       ((index += 1)) ;;
+    --session) saw_session=true; ((index += 1)) ;;
     ${valueOptions}) ((index += 1)) ;;
     -*) ;;
     *) [ -n "$command_name" ] || command_name="$option" ;;
@@ -176,6 +180,12 @@ case "$command_name" in
 esac
 case "$command_name" in
   ${cwdCommands}) [ "$saw_cwd" = true ] || defaults+=(--cwd "$(windows_path "$PWD")") ;;
+esac
+# Environment variables stop at the WSL border, so carry the session by name.
+case "$command_name" in
+  ${everyday})
+    session="\${CODEX_THREAD_ID:-\${CODEX_SESSION_ID:-\${CLAUDE_SESSION_ID:-\${CLAUDE_CODE_SESSION_ID:-\${OPENCODE_SESSION_ID:-}}}}}"
+    [ "$saw_session" = true ] || [ -z "$session" ] || defaults+=(--session "$session") ;;
 esac
 case "$command_name" in
   start|skills|setup)

@@ -1,13 +1,17 @@
 {
   "name": "lodestar-agent-context",
-  "version": "3.0.8",
+  "version": "3.1.0",
   "description": "Local contract-5 project context, evidence, decisions, work, and continuity",
   "type": "module",
   "bin": {
-    "lodestar": "lodestar.mjs"
+    "lodestar": "lodestar.mjs",
+    "lodestar-upgrade": "src/upgrade/cli.mjs"
   },
   "files": [
     ".codex-plugin/",
+    ".claude-plugin/",
+    "bin/",
+    "hosts/",
     ".mcp.json",
     ".agents/plugins/marketplace.json",
     "lodestar.mjs",
@@ -18,6 +22,7 @@
     "codex-plugin/",
     "docs/agent-bootstrap.json",
     "docs/README.md",
+    "docs/guide.md",
     "native-codex/README.md",
     "docs/publishing.md",
     "desktop/README.md",
@@ -42,6 +47,7 @@
     "docs/releases/v3.0.6.md",
     "docs/releases/v3.0.7.md",
     "docs/releases/v3.0.8.md",
+    "docs/releases/v3.1.0.md",
     "docs/installation.md",
     "docs/client-deployment.md",
     "docs/intent-evidence.md",
@@ -55,6 +61,7 @@
     "docs/lean-storage.md",
     "tools/restore-archive.py",
     "tools/settled-receipts.mjs",
+    "tools/reconcile-work.mjs",
     "tools/verify-settled-archives.py"
   ],
   "scripts": {

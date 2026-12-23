@@ -74,9 +74,13 @@ test('one native MCP exposes both host-attested and checked core tools on the se
   assert.equal(child.status, 0, child.stderr || child.error?.message);
   const [list, describe, read, missing, native, ping] = child.stdout.trim().split('\n').map(JSON.parse);
   const names = list.result.tools.map(({ name }) => name);
-  assert.equal(names.length, 11);
+  assert.deepEqual([...names].sort(), [
+    'lodestar_quick', 'lodestar_describe', 'lodestar_read', 'lodestar_mutate', 'lodestar_runtime_status',
+    ...['start', 'done', 'status'].map(command => 'lodestar_work_' + command),
+    ...['arm', 'status', 'checkpoint', 'now', 'disarm'].map(command => 'lodestar_handoff_' + command),
+  ].sort());
   assert.equal(new Set(names).size, names.length);
-  for (const name of ['lodestar_read', 'lodestar_mutate', 'lodestar_describe', 'lodestar_work_status', 'lodestar_handoff_checkpoint']) {
+  for (const name of ['lodestar_quick', 'lodestar_read', 'lodestar_mutate', 'lodestar_describe', 'lodestar_work_status', 'lodestar_handoff_checkpoint']) {
     assert.ok(names.includes(name), name);
   }
   assert.equal(describe.result.structuredContent.contract, 5);

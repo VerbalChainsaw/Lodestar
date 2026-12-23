@@ -120,7 +120,7 @@ test("a cached plugin launched by native WSL Node keeps the Windows one-shot bou
     } }),
   ]));
   assert.deepEqual(first[1].result.tools.map(({ name }) => name),
-    ["lodestar_describe", "lodestar_read", "lodestar_mutate"]);
+    ["lodestar_quick", "lodestar_describe", "lodestar_read", "lodestar_mutate"]);
   assert.equal(first[2].result.structuredContent.contract, 5);
   assert.equal(first[3].result.structuredContent.ok, true);
   const expectedCwd = run("wsl.exe", ["--exec", "wslpath", "-w", nativeHome]).stdout.trim()

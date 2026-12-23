@@ -46,7 +46,7 @@ Say what a test is *for* here, or you will get coverage instead of correctness.
 - A passing test never substitutes for the real outcome working.
 - Tests and quality gates are measuring instruments, not negotiation targets. Never
   weaken, partition, raise, or rewrite an existing gate because implementation grew.
-  A genuine threshold change requires explicit Director approval and evidence that
+  A genuine threshold change requires explicit user approval and evidence that
   the product contract changed.
 
 ## Inspect and reuse before you build

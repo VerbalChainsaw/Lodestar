@@ -7,7 +7,7 @@ import test from "node:test";
 
 import { initializeDatabase, openWriteDatabase } from "../src/database.mjs";
 import { createMigrationBackup, migrateDatabase,
-  migrationPreflight, promoteRecoveredDatabase, recoveryPreflight } from "../src/schema-migration.mjs";
+  migrationPreflight, promoteRecoveredDatabase, recoveryPreflight } from "../src/upgrade/schema-migration.mjs";
 import { SCHEMA_V4_SQL } from "../src/schema.mjs";
 import { deleteRecord, getRawRecord, getRecord, getRecordHistory, putRecord,
   writeBasis } from "../src/records.mjs";

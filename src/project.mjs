@@ -361,6 +361,7 @@ export function resolveIdentity(options = {}, env = process.env, write = false) 
     env.CODEX_THREAD_ID,
     env.CODEX_SESSION_ID,
     env.CLAUDE_SESSION_ID,
+    env.CLAUDE_CODE_SESSION_ID,
     env.OPENCODE_SESSION_ID,
   );
   if (write && !session) {

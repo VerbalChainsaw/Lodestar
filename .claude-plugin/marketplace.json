@@ -1,0 +1,13 @@
+{
+  "name": "lodestar",
+  "owner": {
+    "name": "VerbalChainsaw"
+  },
+  "plugins": [
+    {
+      "name": "lodestar",
+      "source": "./",
+      "description": "Keeps a project's next step, settled choices and failed attempts between sessions, and loads them by itself."
+    }
+  ]
+}

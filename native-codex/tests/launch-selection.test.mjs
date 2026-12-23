@@ -184,7 +184,7 @@ test('one host binding chooses the exact runtime in hook, MCP and direct CLI fix
   assert.ok(startup.hookSpecificOutput.additionalContext.includes(JSON.stringify('selected startup runtime: ' + cli)));
   const checkpoint = run(hook, JSON.stringify({ hook_event_name: 'PreCompact',
     session_id: 'fixture', turn_id: 'fixture-turn', cwd: root }));
-  assert.equal(checkpoint.continue, false);
+  assert.equal(checkpoint.continue, true);
   assert.ok(checkpoint.systemMessage.includes('selected hook runtime: ' + cli), checkpoint.systemMessage);
   const query = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call',
     params: { name: 'lodestar_describe', arguments: {} } }) + '\n';

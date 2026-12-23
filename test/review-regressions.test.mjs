@@ -9,7 +9,7 @@ import { admittedTransaction, openReadDatabase, openWriteDatabase } from '../src
 import { applyPutInput, getRawRecord, mutate, preparePutEvidence, putRecord, writeRecordSnapshot } from '../src/records.mjs';
 import { recordInput } from '../src/project.mjs';
 import { allocateRevision, currentRevision } from '../src/revisions.mjs';
-import { promoteRecoveredDatabase, recoveryPreflight } from '../src/schema-migration.mjs';
+import { promoteRecoveredDatabase, recoveryPreflight } from '../src/upgrade/schema-migration.mjs';
 const actor = { id: 'agent:review', agent: 'agent', session: 'review', harness: 'test' };
 
 test('current content owners are checked before admission, while exact replay survives later source changes', async (t) => {

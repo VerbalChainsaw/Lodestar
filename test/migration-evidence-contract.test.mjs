@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 
 import { runCli } from "../src/cli.mjs";
-import { createMigrationBackup, migrateDatabase, migrationPreflight } from "../src/schema-migration.mjs";
+import { createMigrationBackup, migrateDatabase, migrationPreflight } from "../src/upgrade/schema-migration.mjs";
 import { SCHEMA_V4_SQL } from "../src/schema.mjs";
 import { temporaryDirectory } from "./helpers/contract.mjs";
 

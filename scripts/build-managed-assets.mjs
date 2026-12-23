@@ -30,6 +30,11 @@ const SOURCE_IDS = Object.freeze({
   lodestar: "lodestar-repository:lodestar",
   adderall: "lodestar-repository:adderall",
 });
+// Add-on sets ship with the package but install only when named, for example
+// `lodestar setup --skills core,director --apply`.
+const ADDONS = Object.freeze({ "director-protocol": "director", adderall: "director" });
+const skillRoot = (name) => ADDONS[name] ? path.join(ASSETS, "addons", ADDONS[name], name) : path.join(SKILLS, name);
+const folders = async (root) => (await readdir(root, { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
 const GOLDEN_SKILLS = Object.keys(SOURCE_IDS).filter((name) => SOURCE_IDS[name].startsWith("golden-rules:"));
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -63,14 +68,14 @@ function payloadIdentity(files) {
 }
 
 async function inventory() {
-  const names = (await readdir(SKILLS, { withFileTypes: true }))
-    .filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
+  const addons = await folders(path.join(ASSETS, "addons"));
+  const names = [...await folders(SKILLS), ...(await Promise.all(addons.map((name) => folders(path.join(ASSETS, "addons", name))))).flat()].sort();
   if (JSON.stringify(names) !== JSON.stringify(Object.keys(SOURCE_IDS).sort())) {
     throw new Error("Managed skill directories do not match the complete contract-5 source set");
   }
   const skills = [];
   for (const name of names) {
-    const root = path.join(SKILLS, name);
+    const root = skillRoot(name);
     if (!(await stat(path.join(root, "SKILL.md"))).isFile()) {
       throw new Error(`Maintained skill ${name} is missing SKILL.md`);
     }
@@ -80,7 +85,8 @@ async function inventory() {
       source_id: SOURCE_IDS[name],
       source_entrypoint: `skills/${name}/SKILL.md`,
       source_identity: { algorithm: "sha256", value: payloadIdentity(files) },
-      payload_root: `skills/${name}`,
+      payload_root: path.relative(ASSETS, root).split(path.sep).join("/"),
+      ...(ADDONS[name] ? { addon: ADDONS[name] } : {}),
       files: files.map(({ path: file, bytes, sha256: digest }) => ({
         path: file, bytes, sha256: digest,
       })),
@@ -138,7 +144,7 @@ if (mode === "--write" && !goldenRoot) {
 if (goldenRoot) {
   for (const name of GOLDEN_SKILLS) {
     const source = path.join(goldenRoot, "skills", name);
-    const destination = path.join(SKILLS, name);
+    const destination = skillRoot(name);
     await mirrorTree(source, destination, mode === "--write");
   }
 }

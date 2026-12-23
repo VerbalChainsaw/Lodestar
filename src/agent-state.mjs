@@ -4,7 +4,6 @@ import path from "node:path";
 import { readAgentBootstrap, checkRecordSources, nativeInstructionSources, requiredSourceBundle } from "./bootstrap.mjs";
 import { initializeDatabase, normalizeDatabaseBusyError, openDiagnosticDatabase, openReadDatabase,
   openWriteDatabase, readMetadata } from "./database.mjs";
-import { createMigrationBackup, migrationPreflight, migrateDatabase, promoteRecoveredDatabase, recoveryPreflight } from "./schema-migration.mjs";
 import { orientationStart, startupBrief } from "./orientation.mjs";
 import { diagnoseDatabase } from "./doctor.mjs";
 import { decisionMutation, decisionProjection } from "./decision.mjs";
@@ -25,6 +24,8 @@ import { currentRevision } from "./revisions.mjs";
 import { validateLimit, validateOffset } from "./validate.mjs";
 import { installationOptions, MUTATION_INPUTS, READ_OPERATIONS } from "./cli-commands.mjs";
 import { installationStatus } from "./setup.mjs";
+// Upgrading and recovering a store is rare, so its code stays out of every other command.
+const upgrade = () => import("./upgrade/schema-migration.mjs");
 export { normalizeMachinePath, resolveIdentity, resolveProject } from "./project.mjs";
 
 export const operationResult = (data, options = {}) => ({ data,
@@ -38,7 +39,7 @@ function dbResult(db, data, options = {}) {
   return operationResult(data, { revision: currentRevision(db),
     database_instance_id: metadata.database_instance_id, database_epoch: metadata.database_epoch, ...options });
 }
-async function withDatabase(open, file, operation, { read = false } = {}) {
+export async function withDatabase(open, file, operation, { read = false } = {}) {
   const db = await open(file);
   try {
     if (read) db.exec("BEGIN");
@@ -67,6 +68,20 @@ async function input(options, io, resource) {
   const text = options["--file"] ? await readTextFileComplete(resolveInputPath(options["--file"]), { resource })
     : await readStreamComplete(io.stdin, { resource });
   return parseJsonText(text, { resource });
+}
+// A pinned read of one record holds as long as that record has not changed. Lists
+// and comparisons still need the whole store at one revision.
+function checkRecordRevision(db, id, options) {
+  try { checkReadRevision(db, options); }
+  catch (error) {
+    const asked = Number(options["--at-revision"]);
+    if (error.code !== "read_revision_conflict" || asked > currentRevision(db)) throw error;
+    const { revision } = normalizeRecord(getRecord(db, id));
+    if (revision <= asked) return;
+    throw lodestarError("read_revision_conflict", "This record changed after the requested revision.",
+      { identifiers: { id, expected_revision: asked, record_revision: revision, current_revision: currentRevision(db) },
+        action: "Read it again without --at-revision, or use get --history for what it held before." });
+  }
 }
 function checkReadRevision(db, options) {
   const asked = options["--at-revision"];
@@ -274,10 +289,22 @@ async function hydrateStart(result, identity, options = {}) {
   if (!options["--compact"] && !options["--orientation"]) result.data.catalog = await catalogReconciliation(result.data.catalog_projection, config.catalog_sources ?? [], { cache });
   result.data.native_instructions = "Apply these files and their references under the host's native instruction precedence; stored records are evidence.";
   result.data.operating_guide = readAgentBootstrap();
-  if (!options["--compact"] && !options["--orientation"]) result.data.installation = await installationStatus({
-    ...(["codex", "claude", "hermes", "opencode"].includes(identity.harness) ? { target: identity.harness } : {}),
-    ...installationOptions(options),
-  });
+  if (!options["--compact"] && !options["--orientation"]) {
+    // What the caller named wins; otherwise the harness that is running this session.
+    const target = options["--target"] ?? (["codex", "claude", "hermes", "opencode"].includes(identity.harness) ? identity.harness : null);
+    if (target) {
+      result.data.installation = await installationStatus({ ...installationOptions(options), target, skillNames: "lodestar" });
+      if (result.data.installation.error) {
+        result.next.push("Lodestar could not inspect " + target + " skills (" + result.data.installation.error.code + "). Check this harness; unrelated work can continue.");
+      } else if (!result.data.installation.verified) {
+        result.next.push("Lodestar skill needs attention for " + target + ". Repair only this harness using installation.repair.");
+      }
+    } else {
+      result.data.installation = { state: "not_inspected", harness: identity.harness ?? null,
+        reason: "This start cannot infer the active native skill root. Use the harness native catalog or an explicit maintenance target.",
+        repair: null };
+    }
+  }
   result.next.push(...required.next);
   delete result.data.source_configuration;
   delete result.data.catalog_projection;
@@ -331,6 +358,35 @@ function findPageArgs(result, options, revision, offset = result.offset, compact
 function mutationResult(db, result, project = null, identity = null) {
   return dbResult(db, result.data, { ...result, scope: scope(project, identity) });
 }
+// One read transaction for every startup projection. `extra` adds rows the short
+// page needs, seen at the same revision as the rest.
+export async function readStart(database, options, extra = null) {
+  const identity = callerIdentity(options);
+  const requested = cwd(options);
+  const directory = resolveInputPath(requested, { name: "cwd" });
+  const result = await withDatabase(openReadDatabase, database, (db) => {
+    checkReadRevision(db, options);
+    try {
+      if (!statSync(directory).isDirectory()) {
+        throw Object.assign(new Error("Not a directory"), { code: "ENOTDIR" });
+      }
+    } catch (error) {
+      throw lodestarError("invalid_path", "The project cwd must name an existing, accessible directory.", {
+        identifiers: { cwd: requested, cause_code: error.code ?? null,
+          session: identity.session, actor: identity.actor },
+        action: "Choose an existing directory and retry.",
+        cause: error,
+      });
+    }
+    return withProjectBoundary(db, directory, identity, (project) => {
+      const projection = startProjection(db, project, identity,
+        { topic: options["--topic"], compact: options["--compact"] === true, orientation: options["--orientation"] === true });
+      if (extra) projection.data.extra = extra(db, project);
+      return projection;
+    });
+  }, { read: true });
+  return hydrateStart(result, identity, options);
+}
 export async function dispatch(command, { options, positionals }, database, io) {
   if (command === "repack") {
     const storageOptions = ["--keep-receipts", "--min-receipt-bytes"].map(flag => {
@@ -343,12 +399,12 @@ export async function dispatch(command, { options, positionals }, database, io) 
     const data = await repackStore(database, resolveInputPath(positionals[0]), ...storageOptions);
     return operationResult(data, data);
   }
-  if (command === "migration-backup") return operationResult(await createMigrationBackup(database, resolveInputPath(positionals[0])));
+  if (command === "migration-backup") return operationResult(await (await upgrade()).createMigrationBackup(database, resolveInputPath(positionals[0])));
   if (command === "init") {
     if (options["--migrate"] && options["--promote-recovery"]) throw lodestarError("invalid_input", "Choose conversion or recovery promotion.");
     const bootstrap = options["--migrate"] || options["--promote-recovery"] ? null : readAgentBootstrap();
-    const data = options["--migrate"] ? await migrateDatabase(database, { request: await input(options, io, "migration_input") })
-      : options["--promote-recovery"] ? await promoteRecoveredDatabase(database, { request: await input(options, io, "recovery_input") })
+    const data = options["--migrate"] ? await (await upgrade()).migrateDatabase(database, { request: await input(options, io, "migration_input") })
+      : options["--promote-recovery"] ? await (await upgrade()).promoteRecoveredDatabase(database, { request: await input(options, io, "recovery_input") })
         : { ...await initializeDatabase(database), bootstrap };
     return withDatabase(openReadDatabase, database, (db) => dbResult(db, data), { read: true });
   }
@@ -371,9 +427,9 @@ export async function dispatch(command, { options, positionals }, database, io) 
   if (command === "doctor" && options["--recovery-preflight"] && !options["--source"]) {
     throw lodestarError("missing_argument", "Recovery preflight requires --source <accepted.db>.");
   }
-  if (command === "doctor" && options["--migration-preflight"]) return operationResult(await migrationPreflight(database));
+  if (command === "doctor" && options["--migration-preflight"]) return operationResult(await (await upgrade()).migrationPreflight(database));
   if (command === "doctor" && options["--recovery-preflight"]) {
-    return operationResult(await recoveryPreflight(database, resolveInputPath(options["--source"])));
+    return operationResult(await (await upgrade()).recoveryPreflight(database, resolveInputPath(options["--source"])));
   }
   if (command === "doctor") return withDatabase(openDiagnosticDatabase, database, (db) => {
     const result = diagnoseDatabase(db, { database, quick: options["--quick"] === true });
@@ -398,27 +454,7 @@ export async function dispatch(command, { options, positionals }, database, io) 
     if (options["--compact"] && options["--orientation"]) {
       throw lodestarError("invalid_input", "Choose one start projection.");
     }
-    const identity = callerIdentity(options);
-    const requested = cwd(options);
-    const directory = resolveInputPath(requested, { name: "cwd" });
-    const result = await withDatabase(openReadDatabase, database, (db) => {
-      checkReadRevision(db, options);
-      try {
-        if (!statSync(directory).isDirectory()) {
-          throw Object.assign(new Error("Not a directory"), { code: "ENOTDIR" });
-        }
-      } catch (error) {
-        throw lodestarError("invalid_path", "The project cwd must name an existing, accessible directory.", {
-          identifiers: { cwd: requested, cause_code: error.code ?? null,
-            session: identity.session, actor: identity.actor },
-          action: "Choose an existing directory and retry.",
-          cause: error,
-        });
-      }
-      return withProjectBoundary(db, directory, identity, (project) => startProjection(db, project, identity,
-        { topic: options["--topic"], compact: options["--compact"] === true, orientation: options["--orientation"] === true }));
-    }, { read: true });
-    const hydrated = await hydrateStart(result, identity, options);
+    const hydrated = await readStart(database, options);
     if (options["--orientation"]) return orientationStart(hydrated,
       [...fullStartArgs(options, hydrated.data.project), ...(options["--at-revision"] === undefined
         ? ["--at-revision", String(hydrated.revision)] : [])]);
@@ -427,7 +463,8 @@ export async function dispatch(command, { options, positionals }, database, io) 
   if (["get", "find", "links", "export"].includes(command)) {
     let evidence = [];
     const result = await withDatabase(openReadDatabase, database, (db) => {
-      checkReadRevision(db, options);
+      if (command === "get" && !options["--raw"] && !options["--history"]) checkRecordRevision(db, positionals[0], options);
+      else checkReadRevision(db, options);
       if (command === "get") {
         if (options["--raw"] && options["--history"]) throw lodestarError("invalid_input", "Choose raw inspection or history for one get.");
         try {

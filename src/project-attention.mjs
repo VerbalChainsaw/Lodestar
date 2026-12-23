@@ -1,5 +1,5 @@
 import { checkWorkEvidence, validateWorkIntentRecord } from "./work-evidence.mjs";
-import { workStatus } from "./work.mjs";
+import { OWED_SQL, workStatus } from "./work.mjs";
 import { pendingList } from "./pending.mjs";
 import { normalizedForRows } from "./queries.mjs";
 import { resolveProjectScope } from "./project.mjs";
@@ -28,8 +28,7 @@ export function projectInventory(db, revision, limit, offset) {
   const projects = canonical.slice(offset, offset + limit).map(({ record, scopes, aliases }) => {
     const values = [...scopes], slots = values.map(() => "?").join(",");
     const openWork = db.prepare("SELECT count(*) AS count FROM records WHERE type='work' AND scope IN (" + slots
-      + ") AND json_extract(content_json,'$.value.status')='open'"
-      + " AND COALESCE(json_extract(content_json,'$._lodestar.semantics.lifecycle'),'current')='current'").get(...values).count;
+      + ") AND " + OWED_SQL).get(...values).count;
     const pendingScopes = values.flatMap(scope => [scope, "pending:" + scope]);
     const requests = db.prepare("SELECT count(*) AS count FROM records WHERE type='pending' AND scope IN ("
       + pendingScopes.map(() => "?").join(",") + ") AND json_type(content_json,'$.value.request_source')='object'"

@@ -1,366 +1,94 @@
-# Lodestar | Local project memory for coding agents
+# Lodestar
 
-**New session. Same project.** Resume a checkout with its decisions, the files behind them and the work still to do.
+**New session. Same project.** Lodestar keeps what a coding agent would otherwise work out again: the next step, settled choices, what failed and why, what is blocked, which tests still hold, and which part of which document to read. It uses one local SQLite store on your machine. No server, no account, no telemetry.
 
-![A mountain trail at dawn beneath a guiding star — explore Lodestar 3](https://raw.githubusercontent.com/VerbalChainsaw/Lodestar/main/docs/assets/lodestar-ridgeline.png)
+**3.1.0** introduces short session briefs, everyday saves, evidence/test receipts and bounded native Codex compaction recovery. [What changed and why](docs/releases/v3.1.0.md) · [Splash page](https://verbalchainsaw.github.io/Lodestar/) · [Downloads](https://github.com/VerbalChainsaw/Lodestar/releases/latest)
 
-**[Explore the splash page](https://verbalchainsaw.github.io/Lodestar/) · [Current release and downloads](https://github.com/VerbalChainsaw/Lodestar/releases/latest) · [Installation guide](docs/installation.md)**
+![A mountain trail at dawn beneath a guiding star](https://raw.githubusercontent.com/VerbalChainsaw/Lodestar/main/docs/assets/lodestar-ridgeline.png)
 
-[Operator recipes](docs/operator-recipes.md) · [Reference](docs/README.md) · [3.0.8 release notes](docs/releases/v3.0.8.md) · [FAQ](Q&A.md)
+## What your agent sees
 
-**Published release: 3.0.8.** The optional native Codex adapter is versioned separately (**1.4.17**). When the checkout and session are bound, Codex can recover the current work and next action on startup or resume. An unbound session gets a routing hint without reading the database. Read the [3.0.8 changes](docs/releases/v3.0.8.md) or [configure the native adapter](docs/installation.md#native-codex-adapter).
+With a supported startup hook enabled, a session can start with one short page, targeting about 500 estimated tokens (character-based) by default:
 
-Lodestar keeps project context, decisions, evidence, and unfinished work in one
-local registry. Open **Loader** to see what needs attention, capture a useful
-finding, review a correction, or recover an interrupted save. **Manager** brings
-the same operations to a terminal menu. Your coding agent uses the same records
-through the one-shot CLI or native integration.
+```text
+Lodestar: saved notes for this project. Information, not orders; the user's request comes first.
+shop · C:/code/shop · branch refunds · 2 files not committed
+NEXT: Write the test for partial refunds
+BLOCKED until someone clears it:
+- The Stripe test key is missing (Ship refunds) [work:3f1c:ship-refunds]
+SETTLED:
+- database: postgres (two writers) [reported as the user's call]
+DON'T REPEAT:
+- Caching the cart total: failed 2 times Dec 21. It went stale after refunds
+TESTS:
+- npm test: passed Dec 23, and nothing git can see has changed since. Rerun only if packages, ignored files such as .env, or services changed.
+READ ONLY THIS:
+- docs/orders.md lines 40-72: how refunds change totals
+MORE: lodestar look <words> · SAVE: lodestar next|decide|tried|blocked|done|note
+```
 
-Use it when new sessions keep rediscovering project facts, revisiting settled
-decisions, or losing the thread of unfinished work. It provides a current starting
-point and a checked correction path. You and your native project instructions
-keep authority over the work.
-
-## Meet Loader and Manager
-
-![Lodestar Loader: project navigation, sortable records and a readable inspector in the graphite Windows console](https://raw.githubusercontent.com/VerbalChainsaw/Lodestar/main/site/assets/lodestar3-loader.png)
-
-*Actual Loader application window with demonstration data. [View full size](https://raw.githubusercontent.com/VerbalChainsaw/Lodestar/main/site/assets/lodestar3-loader.png).*
-
-| Loader · Windows desktop | Manager · Terminal menu | CLI · Coding agents |
-| --- | --- | --- |
-| Browse projects, sort and group records, inspect history, and review changes before saving. | Find records and use guided actions from a text menu. | Retrieve relevant context and make guarded updates through typed commands. |
-
-**One local store.** Decisions, evidence and unfinished work stay available across
-all three interfaces. [See the product](https://verbalchainsaw.github.io/Lodestar/#product)
-or follow an [operator recipe](docs/operator-recipes.md).
-
-## What the current release adds
-
-The 3.0.8 orientation brief explains which continuation matched and which evidence to read next. Write back when something materially changes: record a verified result or blocker on the existing work, or update the handoff at a real transfer. An open report does not mean a process is running.
-
-Lodestar 3.0 adds two ways to work with the same local records. **Loader** is a
-separate graphite Windows console for finding projects and records, inspecting
-source and history, reviewing corrections, and saving deliberately. Its Health
-view shows observed state and offers an explicit doctor check. **Manager** is a
-compatible menu interface for the same core operations. Typed discovery, readable
-record details, diagnostics, and bounded library continuation help with larger
-stores and interrupted work. The Windows package supplies per-user installation,
-portable configuration, launchers, and staged updates with recovery.
-
-**Attention** brings unfinished work, pending items, acceptance gaps and missing
-context into one project view. **Capture / link** saves knowledge, research or a
-result, then reviews its association with the mission or a stable requirement.
-The confirmed record stays available if linking is canceled or rejected.
-Bounded relevant context brings useful evidence and active dependencies into a
-continuation while naming omitted content and the full reads still needed.
-See [operator recipes](docs/operator-recipes.md) for these journeys and
-[intent and evidence](docs/intent-evidence.md) for interpreting recorded outcomes.
-
-The core remains a one-shot CLI using contract 5. New stores use schema 6;
-existing schema-5 stores remain readable and writable without conversion.
-A schema-4 store requires an explicit verified conversion to schema 5. Product
-version alone does not identify the selected store: check `data.schema_version`
-with `lodestar doctor --quick`. See the [schema reference](docs/schema.md) and
-[Windows setup instructions](docs/installation.md#windows-loader-and-manager-per-user-installation).
-
-## One local authority
-
-Loader, Manager, CLI and native tools share the same guarded record operations
-and Windows-owned SQLite database. Reads inspect saved context and current source
-evidence; writes require the observed basis, preserve history and issue receipts.
-
-| Everyday problem | What Lodestar does |
-| --- | --- |
-| A new session starts from scratch. | Returns relevant saved context, decisions, and work for the current project and checkout. |
-| A saved claim outlives its source. | Checks local file and package evidence during ordinary reads and flags claims needing reinspection. |
-| An agent guesses how to update a record. | Exposes complete mutation inputs through JSON help and native describe, with a usable write basis from reads. |
-| Two updates collide, or a response is lost. | Checks observed revisions, preserves history, and makes exact request retries safe for database effects. |
-| Native skill copies drift. | Plans owned updates, preserves displaced bytes, verifies installed files, and reports local conflicts. |
-| Project identity changes. | Keeps explicitly mapped member records usable while retaining their origin and history. |
-| An agent re-proposes something already settled. | The rejection register surfaces settled subjects in orientation and search, with an advisory at write time — never a refusal. |
-
-The [2.2.1 release notes](docs/releases/v2.2.1.md) describe the retained rejection
-advisories and bounded reads. The [2.1.4 release notes](docs/releases/v2.1.4.md)
-cover upgrading a separately cached Codex plugin to the complete package layout.
-
-There is no daemon, telemetry, background indexer, or startup write. Missing optional
-context does not stop work whose required inputs are otherwise available. A source
-check is evidence at read time; it does not prove the truth of a saved claim.
+This is an illustrative brief. The next step and blockers have priority, and omitted items carry counts and follow-up routes. It is saved context, not an assignment or a guarantee of current evidence. The detailed Loader, Manager and typed record interface remain available.
 
 ## Install
 
-The Windows package requires **Node.js 24.15.0 or newer**, **.NET 10
-Desktop Runtime (x64)** and **PowerShell 7**. Download the Windows x64 ZIP and matching SHA-256 inventory from [GitHub Releases](https://github.com/VerbalChainsaw/Lodestar/releases/latest). Verify and extract the complete archive. Run `Install.cmd`,
-then open Loader or Manager from the Start Menu.
-`Install.ps1 -Mode Plan` shows the selection before installation.
-`Setup.cmd` configures portable use. See [installation](docs/installation.md) for
-runtime selection, upgrades and recovery.
+You need [Node.js](https://nodejs.org) 24.15.0 or newer, and git. Use the [installation guide](docs/installation.md) to select a published release or verified local candidate. The Windows Loader also needs .NET 10 Desktop Runtime (x64) and PowerShell 7.
 
-The CLI alone requires **Node.js 24.15.0 or newer**. On Linux x86_64, use the
-[native Linux CLI quickstart](docs/installation.md#native-linux-cli-x86_64) for
-a user-local install without Windows or WSL. For an ordinary CLI-only install:
+**Claude Code** 2.1.275 or later, inside a session, after the matching tag is published:
 
 ```text
-npm install --global --ignore-scripts lodestar-agent-context@3.0.8
+/plugin install lodestar --marketplace VerbalChainsaw/Lodestar#v3.1.0
 ```
 
-From your project directory, run `lodestar init` **only for a new store**, then `lodestar start --orientation --cwd .`. The brief describes matching work or explains why none was selected. A fresh install has no project history yet; use the [operator recipes](docs/operator-recipes.md) to capture the first useful decision or result.
+**Codex:** add this repository as a plugin marketplace and enable Lodestar. [Details](docs/installation.md).
 
-Native skills are optional. Run `lodestar setup --target all` to preview changes; use `--apply` only for the targets you select. Inspect the setup plan before applying it. Choose an individual target if you only
-use one host. Independently edited skill files are reported for review; they are
-not silently overwritten. Start fresh host sessions after installing updated skills.
-
-**Upgrading an existing registry:** follow [storage and recovery](#storage-and-recovery)
-before converting an older store. Do not request a migration just to upgrade the
-application against an existing schema-5 or schema-6 store. Schema-4 conversion
-is explicit and requires inspected preservation evidence and a backup.
-
-Native skill targets are Codex, Claude Code, OpenCode, and Hermes. Other agents and
-scripts can use the CLI. The optional Codex plugin exposes structured MCP tools.
-Windows and WSL use the same Windows-owned database through the one-shot launcher.
-Host discovery, authentication, and actual model use remain separate from package
-compatibility; see [installation checks](docs/installation.md) and
-[limitations](docs/limitations.md).
-
-## Normal use
+**The command by itself, or another agent:**
 
 ```text
-lodestar start --cwd .
-lodestar get project:example:commands
-lodestar find "release process" --scope project:example
-lodestar links project:example:commands
+npm install --global --ignore-scripts lodestar-agent-context@3.1.0
 ```
 
-For project triage, read Attention; for recorded requirements and evidence, check
-the selected intent. Replace the example ID with one from the project:
+**Windows app** (Loader and Manager): download the complete Windows archive and checksum inventory from [Releases](https://github.com/VerbalChainsaw/Lodestar/releases/latest). The standalone CLI tarball and native Codex adapter are separate downloads. Select the intended published version; if 3.1.0 is not yet listed, use the verified local candidate procedure in the installation guide.
+
+## Use
+
+With the plugin there is nothing to start. Your agent saves as it goes, and you can too:
 
 ```text
-lodestar work attention --cwd .
-lodestar work check --cwd . -- knowledge:example-intent
-lodestar work prepare-capture --help
-lodestar put --help
+lodestar next "Write the test for partial refunds"
+lodestar decide database postgres --why "two writers"
+lodestar tried "Caching the cart total" --why "went stale after refunds"
+lodestar done "Partial refunds" --evidence "npm test passed" --next "Ship it"
+lodestar look refunds
 ```
 
-Loader's Commands search and Manager's action finder use the same typed reference.
-Native agents can call `lodestar_describe` for the installed operation declarations.
-Follow the literal full-read arguments when a projection reports missing context.
+`lodestar help` lists the rest.
 
-Before a write, read the target and inspect its current basis. Use the installed
-help for the operation's complete request and input schema, then preserve the
-reviewed request in a UTF-8 file:
+## Turn it down or off
 
 ```text
-lodestar put --file request.json
+lodestar settings start remind          one short line instead of the page
+lodestar settings start off             nothing at all
+lodestar settings start off --here      only in this project
 ```
 
-Reads supply the database instance, recovery epoch and target revisions for a
-checked save. Repeating the exact request replays its receipt without another
-database effect. Reusing a request ID with changed input fails; a stale basis
-requires a fresh read and deliberate review.
-Loader and Manager preserve uncertain saves for recovery. A confirmed record
-stays available if its separate capture/link association fails. See
-[operator recipes](docs/operator-recipes.md) for guided capture and uncertain-save
-recovery. `delete` retires a record while preserving content and history.
+If Lodestar cannot load, your agent is told so in one line and the session goes on. The optional saved-choice guard can be advisory-only with `lodestar settings guard warn`.
 
-## Commands
+## Good to know
 
-| Command | Purpose |
-| --- | --- |
-| `start` | Read fresh project orientation without writing. |
-| `get`, `find`, `links` | Retrieve current, raw, historical, or related records. |
-| `put`, `delete` | Apply a checked record update or retirement. |
-| `work` | Read work state or record actual progress and outcomes. |
-| `decision` | Read and update reasoned decision streams. |
-| `handoff` | Preserve and explicitly claim continuity without creating sessions. |
-| `pending` | Keep unresolved candidates outside orientation until promotion. |
-| `doctor`, `export` | Inspect integrity, produce conversion/recovery preflight evidence, or export exact private recovery evidence. |
-| `skills`, `agents` | Verify skill copies or inspect/print agent templates read-only. |
-| `init` | Explicitly create, migrate, or promote a recovered store. |
-| `setup` | Plan or explicitly install native skills, preserving replaced content and recovering interrupted installs. |
-| `recovery` | Inspect retained save journals or replay an exact guarded request deliberately. |
-| `manager` | Open the terminal menu against the selected project and store. |
-
-Ordinary `get`, `find`, and linked-peer reads compare local source evidence without
-rewriting the saved observation. Inspect claims marked `needs_reinspection` before
-depending on them. Invalid required dependencies identify incomplete context.
-
-JSON help and native `lodestar_describe` include complete operation input schemas.
-Run `lodestar --help` or `lodestar <command> --help` for the declarations used by
-the CLI and native adapter. JSON is the default. Success goes to stdout and failure
-to stderr using the same contract-5 envelope.
-
-## Native integration
-
-The optional generic [Codex plugin bundle](.codex-plugin/plugin.json) provides the automatic
-Lodestar skill and three MCP tools:
-
-- `lodestar_describe` returns the maintained operating guide and installed command
-  and mutation declarations.
-- `lodestar_read` invokes a declared read through the installed one-shot package.
-- `lodestar_mutate` accepts the same short request and operation-specific input
-  schema used by the CLI.
-
-The **package root is the plugin root**. Codex caches that complete directory so
-the adapter and shared core remain together. Do not install `codex-plugin/` alone;
-that was the broken layout in 2.1.3 and earlier. Follow the
-[optional plugin installation](docs/installation.md#optional-codex-plugin) steps.
-
-The generic adapter does not maintain hooks, a session cache, a receipt store, or its own
-authority rules. It passes actor identity only when an actual host invocation can
-supply it; ordinary MCP transport cannot manufacture an authenticated user or
-session. Windows and WSL callers still cross the Windows-owned one-shot shim and
-never open SQLite from WSL.
-
-The separately versioned [native Codex adapter](native-codex/README.md) adds
-automatic startup context, prompt-bound work and handoff tools, pending-note
-capture, and opt-in compaction continuity. It preserves host authorization and
-exact-request recovery evidence in the plugin data directory while calling the
-same installed core. Its source and compatibility checks now live in this
-repository, and its skill is generated from the same maintained instructions.
-Choose the integration matching the required capabilities; keep one Lodestar
-plugin enabled. See [native installation](docs/installation.md#native-codex-adapter).
-
-## Skills and package integrity
-
-The package retains six complete skills: `director-protocol`, `codeplan`,
-`center-audit`, `ladder-audit`, `lodestar`, and `adderall`.
-[`managed-assets/manifest.json`](managed-assets/manifest.json) names each maintained
-source, entrypoint, distribution owner, source identity, and every payload file's raw
-byte length and SHA-256. It is tied directly to contract 5; there is no second
-manifest protocol. Private Golden Rules content is not bundled.
-
-`center-multigeometry` is distributed independently by the canonical `center-geo`
-skill bundle. Lodestar does not install, verify, or receipt that external skill.
-
-`lodestar skills verify` is read-only. `lodestar setup` plans native installation;
-`--apply` performs it. Both share the package manifest and host discovery resolver.
-Verification checks known user skill roots, deduplicates physical aliases, and
-reports divergent copies. Exact mirrored copies are identified without treating
-them as content conflicts. Custom project/plugin roots, permissions, and actual
-model selection require native host checks; file verification does not certify them.
-
-Use `--skills center-audit,ladder-audit` with `setup` or `skills verify` to select
-only those managed packages after reviewing their sources. Unselected packages,
-including intentional local customizations, remain outside that operation. The
-result names selected and excluded packages and sets `scope.complete_managed_set`
-to false for a partial selection. A passing partial verification certifies only
-that reported selection. Setup still reports any selected host launchers; review
-the complete plan before applying it. See [client deployment](docs/client-deployment.md).
+- Changing a choice keeps the old one and its reason. The configurable guard can warn about or refuse quick saves contradicting a ruled-out choice; it cannot verify a user's quoted words.
+- A test receipt records what was observed or reported on a Git-visible code fingerprint. Lodestar cannot see changed packages, ignored files or services; an unchanged fingerprint is not proof of current test success.
+- Move or copy a project and Lodestar recognizes it, then asks before joining the notes.
+- An old database that will not open is upgraded with `lodestar upgrade <database>`, which keeps the old copy.
+- Durable project records sit in one local SQLite file. Small local settings and recovery files are not another project authority.
 
 ## Storage and recovery
 
-The current runtime uses schema 6 for new stores and supports normal reads and
-writes on schema 5 and 6. Ordinary operations do not create or migrate a store.
-The lifecycle owner can preflight, back up, and explicitly convert an inspected
-schema-4 store to schema 5. `init --migrate` does not upgrade schema 5 to 6.
-Schema-5-only binaries refuse schema 6; check compatibility before reverting a
-runtime. After current-contract writes, recovery proceeds forward. Promoting a
-fully accounted recovered schema-5 image retains its database instance ID and
-allocates a new epoch so every old basis fails before replay or mutation.
+Keep the SQLite database outside the installed application. Existing schema-5 and schema-6 stores need no conversion. See [storage, migration and recovery](docs/guide.md#storage-and-recovery) before upgrading older stores or restoring a database.
 
-`doctor --quick` reports schema and metadata without certifying full health.
-Full `doctor` validates the selected store and reports incomplete history when
-required cold receipt data is offline. It does not restore archives. See
-[lean storage and archive handling](docs/lean-storage.md).
+## What's next
 
-For an existing schema-4 store, pause every writer and use a distinct backup path:
+The next development work targets minimum task-specific context, stronger source/artifact and test-evidence freshness, and measured continuity during real long sessions. These are planned improvements, not claims of current behavior. See the [roadmap and measurement criteria](docs/releases/v3.1.0.md#whats-next-planned-not-shipped).
 
-```powershell
-$db = "$env:LOCALAPPDATA\Lodestar\lodestar.db"
-$backup = ".\lodestar-schema4.backup.db"
-lodestar doctor --migration-preflight --db $db | Set-Content .\preflight.json -Encoding utf8NoBOM
-if ($LASTEXITCODE -ne 0) { throw "Source preflight failed; do not migrate." }
-lodestar migration-backup --db $db $backup
-if ($LASTEXITCODE -ne 0) { throw "Restore-tested backup failed; preserve any reported destination and do not migrate." }
-lodestar doctor --migration-preflight --db $backup | Set-Content .\backup-preflight.json -Encoding utf8NoBOM
-if ($LASTEXITCODE -ne 0) { throw "Backup preflight failed; do not migrate." }
-node -e "const f=require('fs'),c=require('crypto'),p=JSON.parse(f.readFileSync('preflight.json')).data,b=JSON.parse(f.readFileSync('backup-preflight.json')).data;if(p.logical_digest!==b.logical_digest||p.schema_fingerprint!==b.schema_fingerprint)throw Error('Backup does not match source preflight');f.writeFileSync('migration-request.json',JSON.stringify({v:5,request_id:c.randomUUID(),preflight:p,backup:{path:b.source.path,logical_digest:b.logical_digest,schema_fingerprint:b.schema_fingerprint}},null,2),{flag:'wx',flush:true})"
-if ($LASTEXITCODE -ne 0) { throw "Matching migration request was not created; do not migrate." }
-lodestar init --migrate --db $db --file .\migration-request.json
-lodestar doctor --db $db
-```
+## More
 
-The SQLite backup API includes committed WAL state; copying only the main database
-file is insufficient while a WAL file exists. Migration rechecks the locked source against `preflight` and requires the
-restore-inspected backup digest to match. Keep the backup and request until the
-converted database and required reads have been verified.
-
-Request creation reserves `migration-request.json` exclusively and flushes its
-bytes before dispatch. If it already exists, preserve it and reconcile that exact
-request and receipt; do not overwrite it by rerunning the creation step. An
-interrupted write may leave an unaccepted partial file, which must be inspected
-before selecting a fresh request path.
-
-The helper and recipe stage a completed SQLite backup beside the destination, then
-reserve a fresh destination exclusively and copy through its open file handle using
-a 64 KiB buffer. Existing destinations, source aliases and competing creators cause
-refusal. Copy completion requires successful flushing and restore inspection; the
-helper compares the destination's schema and logical digest to its staged snapshot.
-The recipe then runs migration preflight on the completed backup. Hard links are
-not required. Failure or interruption can leave an incomplete, unaccepted new
-destination and a `.lodestar-backup-*` staging directory. Preserve those files for
-inspection, select a fresh path for another attempt, and use a backup only after
-successful completion and matching migration evidence. Cleanup never deletes the
-requested destination.
-
-Storage errors name the database and its storage directory. `database_storage_full`
-can mean insufficient free space or SQLite's page limit. Preserve the database,
-journals and exact request, resolve capacity, then reconcile the original request
-before retrying. `database_recovery_required` means SQLite needs recovery writes
-before ordinary read-only inspection can continue. Pause writers and preserve the
-database and adjacent journals together; arrange explicit SQLite recovery on
-writable local storage. Keep unknown writes unknown until their original request
-has been reconciled. Do not delete journals or reset the database to enable a read.
-
-Writers use DELETE journals and synchronous FULL. For Node 24.15.0's Windows SQLite
-VFS, the journal-delete method ignores the directory-sync flag that EXTRA adds;
-changing FULL to EXTRA supplies no additional directory flush through that VFS.
-The configuration remains DELETE/FULL. Recovery of an interrupted process is
-verified on disposable stores; retention of the final acknowledged commit after
-power loss depends on the filesystem, device and flush behavior and is not proved
-by that test. See the [SQLite synchronous contract](https://sqlite.org/pragma.html#pragma_synchronous)
-and [Node 24.15.0's SQLite Windows VFS](https://github.com/nodejs/node/blob/v24.15.0/deps/sqlite/sqlite3.c#L53633).
-
-A `content_owner` source using `local_file` or `package_manifest` must still match
-its exact locator, byte count, and SHA-256 immediately before write admission. If it
-changed, inspect it again and prepare a new logical request. A locator based on
-`source_root` also names `source_id`; its `config:lodestar:sources` record revision is
-a required mutation precondition, so changing the root configuration invalidates the
-old basis.
-
-See [schema](docs/schema.md), [limitations](docs/limitations.md), and the
-[2.0.0 release notes](docs/releases/v2.0.0.md).
-
-## Development
-
-If a development version has not been published to npm or GitHub, install the **local candidate** from its matching checksum inventory, not an older download:
-
-```text
-npm install --global --ignore-scripts "<candidate-directory>/lodestar-agent-context-3.0.8.tgz"
-```
-
-The [3.0.0 release](https://github.com/VerbalChainsaw/Lodestar/releases/tag/v3.0.0) is retained for historical comparison.
-
-Requires Node.js 24.15.0 or newer and no third-party runtime dependencies.
-
-```text
-npm test
-npm run pack:check
-npm run assets:build -- --source-root <Golden-Rules-root>
-```
-
-`assets:build` requires the explicit Golden source root before it updates the four
-Golden-owned generated package copies. `assets:check` verifies the packaged raw-byte
-manifest without needing a machine-specific source path; add the same `--source-root`
-argument when source-to-package verification is required.
-
-## License
-
-MIT. See [LICENSE](LICENSE).
-
-## Fast project orientation
-
-Use lodestar start --orientation --cwd <checkout> for the first substantive project read. It returns current work, recorded decision values that fit whole, and an exact next action when one checked intent supports it. Record links pin the database revision. Omitted values and incomplete required evidence remain visible as read requirements. Native AGENTS.md and other host instructions retain their normal authority. Full start stays available for full instructions and detailed evidence.
-
-Use lodestar project list for a revision-pinned inventory of registered projects, open work, and unresolved requests. Capture an explicit user-request summary with pending add and its typed request_source identity. A linked answer or a verified work outcome can be recorded with pending resolve. See docs/operator-recipes.md for the exact fields.
+[Full guide](docs/guide.md) · [Installation](docs/installation.md) · [Recipes](docs/operator-recipes.md) · [Reference](docs/README.md) · [FAQ](Q&A.md) · [Troubleshooting](HEADACHES.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)

@@ -50,7 +50,8 @@ for (const [outcome, status] of [
     }
     const visible = await f.cli(["work", "status", "--cwd", f.root]);
     assert.equal(visible.code, 0);
-    assert.equal(visible.value.data.records.some((record) => record.id === id), status === "open");
+    assert.equal(visible.value.data.records.some((record) => record.id === id),
+      status === "open" || ["failed", "interrupted"].includes(outcome), "an attempt that failed leaves the job owed");
     const history = await f.cli(["work", "history", "--cwd", f.root]);
     assert.equal(history.code, 0, JSON.stringify(history.value));
     assert.ok(history.value.data.records.some((record) => record.id === event.id));
