@@ -1,6 +1,6 @@
 # Installation and startup
 
-**Version documented: Lodestar 3.1.1, paired native Codex 1.5.1.** [Release downloads and SHA-256 checksums](https://github.com/VerbalChainsaw/Lodestar/releases/latest) list the Windows ZIP, CLI tarball and separately versioned native Codex adapter (`lodestar-native-codex-1.5.1.tgz`).
+**Version documented: Lodestar 3.1.1, paired native Codex 1.5.1.** Use the matching v3.1.1 entry in the [release list and SHA-256 checksums](https://github.com/VerbalChainsaw/Lodestar/releases) when available. It supplies the Windows ZIP, CLI tarball and separately versioned native Codex adapter (`lodestar-native-codex-1.5.1.tgz`). The newest published entry may be an earlier version. If the matching release is unavailable, build and verify the matching local archives using the [publishing guide](publishing.md); do not use an older archive under a 3.1.1 filename.
 
 For **Loader or Manager on Windows**, install Node.js 24.15.0 or newer, the .NET 10
 Desktop Runtime (x64), and PowerShell 7. Verify and extract the whole Windows ZIP,
@@ -101,7 +101,7 @@ installation check green.
 Compare each downloaded archive against its entry in `SHA256SUMS.txt`. In the commands below, replace `<download-directory>` with the folder that holds your downloads. They also work with archives you built yourself.
 
 The local package build produces `lodestar-agent-context-3.1.1.tgz`; the Windows
-release builder produces `Lodestar-3.1.1-win-x64.zip`. Download both with the checksum inventory from the release page above:
+release builder produces `Lodestar-3.1.1-win-x64.zip`. Use the matching release downloads with their checksum inventory or the exact, checksummed local builds:
 
 ```powershell
 Get-FileHash -LiteralPath "<download-directory>/lodestar-agent-context-3.1.1.tgz" -Algorithm SHA256
@@ -117,7 +117,7 @@ are distinct from public release verification in the [publishing guide](publishi
 
 ## CLI and native skills
 
-Install the npm package using `npm install --global --ignore-scripts lodestar-agent-context@3.1.1`. From the checkout, run `lodestar brief` for a short view, or `lodestar start --orientation --cwd .` for the typed orientation. Run `lodestar init` first only when creating a new store. You need no host skill for CLI-only use.
+When version 3.1.1 is available in npm, install it using `npm install --global --ignore-scripts lodestar-agent-context@3.1.1`. Until then install the matching local tarball as shown below. From the checkout, run `lodestar brief` for a short view, or `lodestar start --orientation --cwd .` for the typed orientation. Run `lodestar init` first only when creating a new store. You need no host skill for CLI-only use.
 
 To install from a downloaded tarball, use its absolute path. The following example includes optional host skills; preview setup before applying it, and skip `init` when using an existing store:
 
@@ -143,7 +143,10 @@ Replace the placeholders with your selected paths and invoke that exact package:
 
 ```text
 npm install --prefix "<local-package-directory>" --ignore-scripts "<download-directory>/lodestar-agent-context-3.1.1.tgz"
-node "<local-package-directory>/node_modules/lodestar-agent-context/lodestar.mjs" --db "<existing-database>" start --cwd "<project-root>"
+# Linux/macOS:
+"<local-package-directory>/node_modules/.bin/lodestar" --db "<existing-database>" start --cwd "<project-root>"
+# Windows PowerShell (use the actual npm launcher):
+& "<local-package-directory>/node_modules/.bin/lodestar.ps1" --db "<existing-database>" start --cwd "<project-root>"
 ```
 
 This read uses an existing schema-5 store. New-store creation remains an explicit
@@ -237,9 +240,52 @@ the [one-shot Windows launcher](#windows-and-wsl) instead. This quickstart
 covers the native CLI only; it does not qualify the terminal Manager or agent
 activation on Linux. The desktop Loader package is Windows-only.
 
+## Native macOS CLI (Intel and Apple Silicon)
+
+Install the native-architecture Node.js 24.15.0 or newer and npm. The same
+verified CLI tarball contains the JavaScript core for both architectures;
+there is no macOS Loader build. The standard macOS checksum utility is
+`shasum` rather than GNU `sha256sum`.
+
+```sh
+(
+  set -eu
+  archive='/absolute/path/to/lodestar-agent-context-3.1.1.tgz'
+  expected_sha256='REPLACE_WITH_SHA256_FROM_ARTIFACT_INVENTORY'
+  printf '%s  %s\n' "$expected_sha256" "$archive" | shasum -a 256 -c
+
+  prefix="$HOME/.local/opt/lodestar-3.1.1"
+  if [ -e "$prefix" ] || [ -L "$prefix" ]; then
+    printf 'Choose an unused prefix: %s\n' "$prefix" >&2
+    exit 1
+  fi
+  npm install --offline --ignore-scripts --no-audit --no-fund --prefix "$prefix" "$archive"
+  "$prefix/node_modules/.bin/lodestar" --version
+)
+```
+
+The native database default is
+`$HOME/Library/Application Support/Lodestar/lodestar.db`. Keep that store on
+the local Mac filesystem. From the project checkout, use the installed
+launcher; run `init` only when deliberately creating a new database.
+
+```sh
+cli="$HOME/.local/opt/lodestar-3.1.1/node_modules/.bin/lodestar"
+db="$HOME/Library/Application Support/Lodestar/lodestar.db"
+"$cli" init --db "$db"
+"$cli" start --cwd "$PWD" --db "$db"
+"$cli" doctor --db "$db"
+```
+
+The cross-platform workflows specify separate standard Intel and Apple Silicon
+runner checks for the installed launcher and paired native archive. Check the
+actual run for that revision before claiming either architecture was qualified.
+These controlled package fixtures still do not prove that the macOS Codex host
+delivered a natural lifecycle event.
+
 ## Windows Loader and Manager: per-user installation
 
-Download `Lodestar-3.1.1-win-x64.zip` and `SHA256SUMS.txt` from the matching [GitHub release](https://github.com/VerbalChainsaw/Lodestar/releases/latest). Check the archive against its matching hash. Extract the whole
+Download `Lodestar-3.1.1-win-x64.zip` and `SHA256SUMS.txt` from the matching matching v3.1.1 entry in the [GitHub release list](https://github.com/VerbalChainsaw/Lodestar/releases). Check the archive against its matching hash. Extract the whole
 archive to a separate directory. This is a framework-dependent Windows package. Install
 the **.NET 10 Desktop Runtime (x64)**, **PowerShell 7**, and **Node.js 24.15.0 or newer**
 separately before first use. The package does not install these prerequisites.
@@ -399,8 +445,8 @@ automatic selection.
 
 ## Claude Code plugin
 
-Add the repository marketplace pinned to the
-matching tag, then enable its Lodestar plugin from your Claude Code session:
+When the matching version's release is available, add the repository marketplace
+pinned to its tag and enable Lodestar from your Claude Code session:
 
 ```text
 /plugin marketplace add VerbalChainsaw/Lodestar#v3.1.1
@@ -426,7 +472,7 @@ codex plugin marketplace add "<local-package-directory>/node_modules/lodestar-ag
 codex plugin add lodestar@lodestar
 ```
 
-For the published 3.1.1 package, the marketplace source is
+Once the matching 3.1.1 release is available, the marketplace source is
 `VerbalChainsaw/Lodestar --ref v3.1.1`. Use the tag only after its matching release is listed. The included
 `.agents/plugins/marketplace.json` points to the package root. This is also the root
 for custom marketplace entries. Node.js 24.15.0 or newer must be available to the
@@ -501,9 +547,28 @@ Windows discovery selects the newest numerically ordered Node installation under
 `<home>/.local/opt` that contains both `node.exe` and the Lodestar package entry.
 Set **both** `LODESTAR_NODE` and `LODESTAR_ENTRY` to select a different runtime and
 installed core explicitly. Do not infer that the hook's own Node executable, a
-CLI shim, or a Loader configuration selects that pair. Native adapter installation
-qualification is Windows-specific; generic CLI/MCP support on other platforms
-does not establish native host acceptance there.
+CLI shim, or a Loader configuration selects that pair. Do not infer native host acceptance from generic CLI/MCP support.
+On native Linux or macOS, choose an explicit paired runtime and existing local
+database for the Codex CLI process (replace paths with your actual selection):
+
+```sh
+export LODESTAR_NODE="$(command -v node)"
+export LODESTAR_ENTRY="$HOME/.local/opt/lodestar-3.1.1/node_modules/lodestar-agent-context/lodestar.mjs"
+# Optional: select the same existing local database as the CLI.
+export LODESTAR_DB="/absolute/path/to/your/lodestar.db"
+codex
+```
+
+These variables must reach the process that runs plugin hooks and MCP. A
+Desktop process launched outside that shell may have a different environment;
+verify its runtime rather than assuming the exports took effect. Verify
+`lodestar_runtime_status` is bound, then use `lodestar_describe` and
+`lodestar_read` for `doctor --quick` to compare the selected core, database
+instance and epoch with the CLI. Keep the existing binding if it names the
+correct store; explicit overrides that conflict with it are not replacements.
+For WSL with a Windows-owned store use the Windows launcher below, not native
+Linux Node pointed at the Windows database. The workflow package checks alone
+do not establish natural native hook delivery on these hosts.
 
 ## Windows and WSL
 

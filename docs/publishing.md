@@ -13,7 +13,7 @@ historical so they cannot be mistaken for operating instructions.
    [desktop development](../desktop/README.md). Review installation commands,
    capability/error guidance and public claims against the exact candidate.
 2. Merge a reviewed release branch through the required Windows, Linux, macOS,
-   and CodeQL checks. Confirm the final version and release notes on `main`.
+   and CodeQL checks. The macOS Intel row exercises installed distribution artifacts instead of duplicating the full Apple Silicon suite. Confirm the final version and release notes on `main`.
 3. Create and push the matching `v<version>` tag on that verified commit. Release
    tags are immutable; inspect the target before creating one.
 4. The `release` workflow repeats the tests and packed executable checks, publishes
@@ -56,8 +56,14 @@ cache against the exact installed candidate core using
 `node scripts/smoke-native-codex.mjs <native-archive.tgz> <packed-core/lodestar.mjs>`.
 This executes native lifecycle, JSON admission, transport and compaction fixtures
 through the separate core. Record both archive hashes, versions and outcomes.
-The cross-platform workflow runs this native gate on Windows; the release workflow
-also checks its exact native publication archive before uploading it.
+The cross-platform and release verification workflows specify this native
+archive smoke on Windows, Linux, macOS Apple Silicon (`macos-latest`) and
+macOS Intel (`macos-15-intel`). Each row installs the packed core and runs its
+actual npm launcher (POSIX `.bin/lodestar` or Windows `.bin/lodestar.ps1`),
+rather than bypassing the launcher with a source invocation. The release
+publication job additionally verifies its exact native archive before uploading
+it. Inspect the recorded platform, CPU architecture, Node version, artifact
+hashes and results; workflow source alone does not certify runtime execution.
 
 The desktop workflow covers native service checks, extracted distribution setup,
 installer lifecycle, distribution fault handling and the external database

@@ -6,8 +6,11 @@ the separately installed Lodestar core through that core's maintained transport.
 
 The adapter and core have independent versions. See `.codex-plugin/plugin.json`
 for the adapter version. This adapter targets Lodestar core 3.1.1.
-CI qualifies the native archive against the exact packed core from
-the same source revision on Windows. The core package's generic plugin includes the short startup page, but lacks this adapter's explicitly bound work/handoff tools and checkpoint recovery hooks. Replacing this adapter would remove those native continuity capabilities. Enable one Lodestar plugin for this host. The
+The cross-platform and release verification workflows specify native archive
+qualification against the exact installed packed core from the same source
+revision on Windows, Linux, macOS Apple Silicon and macOS Intel. Treat a
+successful run on the actual operating system/architecture as evidence;
+the workflow definition is not itself proof of host acceptance. The core package's generic plugin includes the short startup page, but lacks this adapter's explicitly bound work/handoff tools and checkpoint recovery hooks. Replacing this adapter would remove those native continuity capabilities. Enable one Lodestar plugin for this host. The
 native adapter exposes both host-attested work/handoff tools and the selected
 core's checked describe, read, and mutate tools through the same server.
 
@@ -96,9 +99,12 @@ Version 1.4.6 repaired that handoff. Earlier adapters could locate the intended
 package but execute it with the hook's Node process, producing an incorrect
 launcher-repair warning during startup.
 
-Automatic discovery is qualified on Windows. On other systems the current native
-adapter requires explicit paired `LODESTAR_NODE` and `LODESTAR_ENTRY` overrides;
-Linux/macOS host acceptance is not established by the Windows checks. The
+Automatic discovery is qualified on Windows. For native Linux or macOS use
+explicit paired `LODESTAR_NODE` and `LODESTAR_ENTRY` overrides in the host's own
+environment to select the actual installed core. Compare the resulting
+`lodestar_runtime_status` and database identity with the CLI. Package fixtures
+are not natural host lifecycle events; Linux/macOS host acceptance requires
+separate evidence. The
 separate generic MCP plugin retains its own supported Windows/WSL routing.
 
 Version 1.4.8 changes startup to a routing hint without loading project records.
