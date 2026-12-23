@@ -144,4 +144,18 @@ spawnSync(process.execPath, [${JSON.stringify(real)}, ...process.argv.slice(2)],
   assert.match(again.text, /Already saved/u);
   const refused = await callNativeTool("lodestar_quick", { ...save, arguments: [""] }, { env: { ...env, LODESTAR_ENTRY: real } }).then(assert.fail, (error) => error);
   assert.equal(refused.toolResult.write_outcome, "rejected");
+  // A complete error envelope can still report a commit whose reply was lost.
+  for (const [code, committed] of [["response_delivery_failed", true], ["database_commit_outcome_unknown", "unknown"]]) {
+    const envelope = { v: 5, operation: "note", ok: false, more: false, next: [], revision: 1,
+      database_instance_id: "store", database_epoch: "epoch", request: null,
+      error: { code, message: "Outcome uncertain", action: "Reconcile", identifiers: { committed } } };
+    await writeFile(entry, `process.stdin.resume(); process.stdin.on("end", () => {
+      process.stderr.write(${JSON.stringify(JSON.stringify(envelope))}); process.exitCode = 5;
+    });`);
+    const result = await callNativeTool("lodestar_quick", { ...save, request_id: "uncertain-save" },
+      { env: { ...env, LODESTAR_ENTRY: entry } }).then(assert.fail, (error) => error);
+    assert.equal(result.toolResult.write_outcome, "unknown");
+    assert.equal(result.toolResult.request_id, "uncertain-save");
+    assert.match(result.toolResult.error.action, /uncertain-save/u);
+  }
 });

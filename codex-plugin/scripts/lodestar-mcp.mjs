@@ -201,7 +201,7 @@ async function* messageFrames(stream) {
 function saveFailure(error, args, command) {
   if (QUICK_READS.includes(command) || !error.toolResult) return error;
   const { error: cause } = error.toolResult, name = args[args.indexOf("--request-id") + 1];
-  const outcome = error.envelope ? "rejected" : cause.code === "adapter_input" ? "not_dispatched" : "unknown";
+  const outcome = error.toolResult.write_outcome;
   return Object.assign(error, { toolResult: { ...error.toolResult, write_outcome: outcome, request_id: name,
     ...(outcome === "unknown" ? { error: { ...cause, action: `It may or may not be saved. Send the same call again with request_id "${name}"; it is kept only once.` } } : {}) } });
 }
@@ -211,8 +211,10 @@ async function quick({ command, arguments: rest = [], cwd, request_id: name }, {
   const identity = QUICK_READS.includes(command) || resolveIdentity({}, env).session || rest.includes("--session") ? [] : ["--agent", "mcp"];
   const cut = rest.includes("--") ? rest.indexOf("--") : rest.length;
   const args = [command, ...rest.slice(0, cut), "--cwd", cwd, ...named, ...identity, "--json", ...rest.slice(cut)];
-  // "read" only means that this answer is not the guarded kind with its own confirmation.
-  const run = () => runInstalledLodestar(args, { env, signal, operation: command, effect: "read" });
+  // Quick saves carry their own stable request ID, not the full typed write basis.
+  // Use the non-read transport classification without requiring a typed mutation receipt.
+  const run = () => runInstalledLodestar(args, { env, signal, operation: command,
+    effect: QUICK_READS.includes(command) ? "read" : "external_write" });
   let envelope;
   try { envelope = await run(); }
   catch (error) { if (error.envelope || signal?.aborted || !named.length) throw saveFailure(error, args, command); try { envelope = await run(); } catch (again) { throw saveFailure(again, args, command); } }
