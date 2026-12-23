@@ -43,8 +43,7 @@ The guided setup uses the selected installed Node and database, not a second sto
 typing a UNC path. Use `-Distribution Ubuntu` (replace Ubuntu with the exact
 name from `wsl --list --quiet`) to select another distro. The generated launcher
 uses Windows Node and defaults to the same selected Windows database, including
-custom database paths. The script verifies the selected skill copies and actual
-WSL launcher version. If Linux does not already include `~/.local/bin` on PATH,
+custom database paths. The script resolves existing WSL aliases to their actual skill paths, verifies the selected skill copies and checks that the WSL launcher opens the same database instance and epoch. If Linux does not already include `~/.local/bin` on PATH,
 add it to your shell's configuration and open a fresh shell. The absolute
 launcher works immediately. For a different host/profile inside WSL, use the
 explicit setup paths in [Windows and WSL](#windows-and-wsl).

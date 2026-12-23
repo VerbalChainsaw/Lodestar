@@ -30,7 +30,7 @@ try {
     if($LASTEXITCODE -ne 0 -or $description.arguments[1] -ne '--db'){throw 'The configured core launcher did not report its selected database.'}
     $common=@('setup','--target',$Target,'--skills',$Skills,'--launcher-db',$description.arguments[2])
     $localHome=if($WindowsHome){(Resolve-Path -LiteralPath $WindowsHome).Path}else{$HOME}
-    $windowsOptions=if($WindowsHome){@('--home',$localHome)}else{@()}
+    $windowsOptions=@(); if($WindowsHome){$windowsOptions+=@('--home',$localHome)}
     if ($Apply) { $common+= '--apply' }
     if ($ReplaceLocal) { $common+= '--replace-local' }
     $linuxHome=$null; $wslHome=$null; $wslArgs=@()
@@ -79,7 +79,7 @@ try {
                 throw 'The existing native binding selects a different database. Select the same database in the installer or intentionally reconcile the existing binding first.'
             }
         }
-        Write-Host "Native plugin plan: $nativeSelector, adapter $($plugin.version), core $($core.version), marketplace $NativeAdapterRoot, binding $bindingPath"
+        Write-Host "Native plugin plan: $nativeSelector, adapter $($plugin.version), core $($core.version), marketplace $NativeAdapterRoot, binding $bindingPath, database $($binding.database)"
     }
     $posixShim=Join-Path $localHome '.local/bin/lodestar'
     & $cli @common @windowsOptions --posix-shim $posixShim
@@ -97,8 +97,13 @@ try {
             $verification = (& $cli skills verify --target $Target --skills $Skills --home $wslHome | Out-String | ConvertFrom-Json)
             if ($LASTEXITCODE -ne 0 -or -not $verification.ok -or -not $verification.data.verified) { throw 'WSL skill verification failed.' }
             Write-Host 'WSL skills verified.'
+            $windowsDoctor=(& $cli doctor --quick | Out-String | ConvertFrom-Json)
+            $linuxDoctor=(& $wslExe.Source @wslArgs "$linuxHome/.local/bin/lodestar" doctor --quick | Out-String | ConvertFrom-Json)
+            if ($LASTEXITCODE -ne 0 -or -not $linuxDoctor.ok -or -not $windowsDoctor.ok -or -not $linuxDoctor.data.quick_check_passed -or -not $windowsDoctor.data.quick_check_passed -or -not $windowsDoctor.database_instance_id -or $linuxDoctor.database_instance_id -ne $windowsDoctor.database_instance_id -or $linuxDoctor.database_epoch -ne $windowsDoctor.database_epoch) {
+                throw 'WSL did not open the selected Windows database. Check launcher, database, and WSL interoperability.'
+            }
             & $wslExe.Source @wslArgs "$linuxHome/.local/bin/lodestar" --version
-            if ($LASTEXITCODE -ne 0) { throw 'WSL launcher did not start. Check Windows Node and WSL interoperability.' }
+            Write-Host 'WSL and Windows selected the same database instance and recovery epoch.'
         }
         Write-Host 'The WSL and Git Bash launchers default to the selected Windows database. An explicit --db can select another store. Ensure ~/.local/bin is on PATH in the selected Linux shell.'
     }

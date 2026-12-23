@@ -303,6 +303,19 @@ async function ensureWslExecutable(target) {
   });
 }
 
+/** Resolve a Linux link that Win32 UNC filesystem calls cannot traverse. */
+export async function resolveWslPhysicalPath(target) {
+  const wsl = parseWslUncTarget(target);
+  if (process.platform !== "win32" || !wsl) throw new Error("A Windows-visible WSL path is required");
+  const { stdout } = await execFileAsync("wsl.exe", [
+    "-d", wsl.distribution, "--exec", "sh", "-c",
+    'p=$(realpath -m -- "$1") && wslpath -w "$p"', "lodestar-resolve", wsl.linuxPath,
+  ], { windowsHide: true, timeout: 10_000 });
+  const resolved = stdout.trim();
+  if (!path.win32.isAbsolute(resolved) || /[\r\n\0]/u.test(resolved))
+    throw new Error("WSL did not return one absolute Windows path");
+  return resolved;
+}
 export async function installWindowsPosixShim(target, options = {}) {
   return await installFileAtomically(target, renderWindowsPosixShim(options), 0o755, options);
 }
