@@ -1,7 +1,7 @@
 // The native adapter and core use this exact dependency-free local sink.
 import { createHash, randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { mkdir, readdir, lstat, open, rename, unlink, rmdir } from "node:fs/promises";
+import { mkdir, readdir, lstat, open, rename, unlink, rmdir, realpath, statfs } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
@@ -32,7 +32,29 @@ export function isPrivate(info, directory) {
   return (directory ? info.isDirectory() : info.isFile()) && !info.isSymbolicLink()
     && (process.platform === "win32" || ((info.mode & 0o077) === 0 && (typeof process.getuid !== "function" || info.uid === process.getuid())));
 }
+// Validate the physical filesystem before mkdir. XDG/HOME can name a
+// symlink into WSL's Windows mount even when the spelling looks Linux-local.
+async function assertNativeAncestor(dir) {
+  for (let at = dir; ; at = path.dirname(at)) {
+    let actual;
+    try { actual = await realpath(at); }
+    catch (error) {
+      if (error?.code !== "ENOENT" || at === path.dirname(at)) throw error;
+      continue;
+    }
+    if (process.platform === "win32" && actual.startsWith("\\"))
+      throw new Error("non-native application-data directory");
+    if (process.platform === "linux") {
+      const type = Number((await statfs(actual)).type) >>> 0;
+      if (/^\/mnt\/[a-z](?:\/|$)/iu.test(actual)
+        || [0x01021997, 0x5346544e, 0xff534d42, 0xfe534d42, 0x6969, 0x4d44, 0x2011bab0].includes(type))
+        throw new Error("non-native application-data filesystem");
+    }
+    return;
+  }
+}
 export async function folder(dir, create) {
+  await assertNativeAncestor(dir);
   if (create) await mkdir(dir, { recursive: true, mode: 0o700 });
   const info = await lstat(dir);
   if (!isPrivate(info, true)) throw new Error("unsafe log directory");
