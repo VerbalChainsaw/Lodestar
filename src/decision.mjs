@@ -3,7 +3,7 @@ import { canonicalStringify } from "./json.mjs";
 import { normalizedRowsResult, recordInput } from "./project.mjs";
 import { getRecordById, mutate, normalizeRecord, writeBasis, writeRecordSnapshot } from "./records.mjs";
 import { validateDomainInput } from "./cli-commands.mjs";
-import { clip, describePast, keywords, names, recall } from "./recall.mjs";
+import { clip, describePast, keywords, pastAttempts, recall, settlesOn } from "./recall.mjs";
 import { readSettings } from "./settings.mjs";
 
 // Before a choice is written down, say if it was already tried, dropped or ruled
@@ -11,13 +11,15 @@ import { readSettings } from "./settings.mjs";
 function beforeSetting(db, project, key, input, dead, suppliedDirection) {
   const past = recall(db, project, `${key}. ${input.value}`).filter(({ subject }) => recallTouches(subject, input.value));
   const guard = input.status === "accepted" && !suppliedDirection ? readSettings(db.location(), project.checkout_root).guard : "warn";
-  const stop = past.find(({ match, subject, by_user, kind }) => match === "full" && (names(subject, `${key} ${input.value}`) || names(subject, `${input.value} ${key}`)) && (guard === "mine" ? by_user : guard === "all" && (by_user || kind === "ruled out")));
+  const stop = guard === "warn" || !changes(input) ? null : pastAttempts(db, project).find(({ subject, by_user, kind }) =>
+    (guard === "mine" ? by_user : by_user || kind === "ruled out") && settlesOn(subject, key, String(input.value)));
   if (stop) throw lodestarError(stop.by_user ? "ruled_out_by_user" : "ruled_out", `This choice was ruled out before. ${describePast(stop)}`,
     { identifiers: { key, ruled_out_by: stop.id }, action: "Choose something else, or ask the user. If they change their mind, save it with their words (--by-user, or input.direction)." });
   const dropped = dead.filter((item) => item.key === key && String(item.value).trim().toLowerCase() === String(input.value).trim().toLowerCase()).at(-1);
   return [...(dropped ? [`This answer was dropped before${dropped.replacement ? ` for ${JSON.stringify(clip(dropped.replacement, 100))}` : ""}. `
     + `Reason then: ${clip(dropped.replacement_reason ?? dropped.reason ?? "not recorded", 160)}`] : []), ...past.map(describePast)];
 }
+const changes = (input) => input.value !== undefined && input.value !== null;
 const recallTouches = (subject, value) => { const words = keywords(value); return [...keywords(subject)].some((word) => words.has(word)); };
 
 export function safeText(value, label) {

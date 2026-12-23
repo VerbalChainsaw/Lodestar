@@ -87,7 +87,7 @@ test("the WSL shim crosses the Windows-owned one-shot boundary", () => {
   assert.doesNotMatch(shim, /--codex-bootstrap|--claude-bootstrap|--hermes-bootstrap|--opencode-bootstrap/u);
   assert.match(shim, /--cwd\|--file\|--db\|--source/u);
   assert.match(shim,
-    /exec \/init "\$\(wslpath -u "\$NODE_BIN"\)" -- "\$LODESTAR_ENTRY_WIN" "\$\{arguments\[@\]\}"/u);
+    /exec \/init "\$\(wslpath -u "\$NODE_BIN"\)" -- "\$LODESTAR_ENTRY_WIN" \$\{arguments\[@\]\+"\$\{arguments\[@\]\}"\}/u);
   assert.doesNotMatch(shim, /exec "\$NODE_BIN"/u);
   assert.match(shim, /check_database_path/u);
 });
@@ -304,6 +304,11 @@ test("WSL transports actual arguments and working directory across the Windows b
   const override = parse(invoke("/mnt/c", ["doctor", "--db", "/mnt/c/state/explicit.db"],
     "export LODESTAR_DB=\"$HOME/not-the-selected-database.db\"\n"));
   assert.equal(value(override, "--db"), "C:\\state\\explicit.db");
+  const sessionEnv = "export CLAUDE_CODE_SESSION_ID=ambient-session\n";
+  const explicitSession = parse(invoke(home, ["brief", "--session=hook-session"], sessionEnv));
+  assert.deepEqual(explicitSession.filter((arg) => arg === "--session" || arg.startsWith("--session=")), ["--session=hook-session"]);
+  const implicitSession = parse(invoke(home, ["brief"], sessionEnv));
+  assert.equal(value(implicitSession, "--session"), "ambient-session");
   const ended = parse(invoke(home, ["start", "--", "--file", "literal"]));
   assert.deepEqual(ended.slice(ended.indexOf("--")), ["--", "--file", "literal"]);
   const rejected = invoke(home, ["init", "--db", `${home}/forbidden.db`]);

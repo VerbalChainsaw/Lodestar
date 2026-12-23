@@ -26,6 +26,7 @@
         <div class="nav-links">
           <a href="#product">Product</a>
           <a href="#release">What's new</a>
+          <a href="#research">Research</a>
           <a href="#get-started">Downloads</a>
           <a href="guides/docs/README.html">Guides</a>
           <a class="nav-source" href="https://github.com/VerbalChainsaw/Lodestar">GitHub</a>
@@ -33,12 +34,12 @@
       </nav>
       <div class="hero-copy wrap">
         <p class="eyebrow">Lodestar / Local project memory</p>
-        <h1>New session.<br />Same project.</h1>
+        <h1>Give your agent<br />a memory that lasts.</h1>
         <p class="lede">Stop rebuilding project context from scratch. Carry the next step, the decision behind it, the blockers and the evidence across sessions. Explicitly bound native Codex sessions can recover saved context after compaction.</p>
-        <p class="hero-detail">Lodestar {{VERSION}} brings short session briefs and one-line saves to the same inspectable project notebook. Use the CLI, Windows Loader, terminal Manager, Claude Code or the optional Codex adapter.</p>
+        <p class="hero-detail">Lodestar {{VERSION}} brings bounded session recovery, fast evidence lookup and one-line saves to one inspectable project notebook. Use the CLI, Windows Loader, terminal Manager, Claude Code or the optional Codex adapter.</p>
         <div class="actions">
           <a class="button" href="#get-started">Install Lodestar</a>
-          <a class="text-link" href="#release">See what's changed</a>
+          <a class="text-link" href="#research">See the measured research</a>
         </div>
       </div>
       <div class="hero-foot wrap">
@@ -175,6 +176,15 @@ lodestar start --orientation --cwd .</code></pre>
           <a href="https://github.com/VerbalChainsaw/Lodestar/releases/download/v{{VERSION}}/SHA256SUMS.txt"><strong>SHA-256 checksums</strong><span>Verify all three release archives before installing</span></a>
           <a href="https://www.npmjs.com/package/lodestar-agent-context/v/{{VERSION}}"><strong>npm package</strong><span>Registry version and package information</span></a>
         </div>
+        <div class="onboarding">
+          <div><p class="eyebrow ink">After the download</p><h3>Get your agents connected.</h3><p>Windows installation now includes a guided setup command for skills, launcher provisioning, optional native Codex installation, runtime/database binding, and automatic WSL home discovery.</p></div>
+          <div class="onboarding-steps">
+            <div><strong>01 / Install or select the core</strong><span>Run Install.cmd or use the CLI package; keep your database outside the application.</span></div>
+            <div><strong>02 / Configure Windows + WSL</strong><code>.\Configure-Agents.ps1 -Apply -Wsl</code><span>Omit -Wsl if you do not use it. Select a named distro if needed; no separate Linux SQLite store.</span></div>
+            <div><strong>03 / Activate the native adapter</strong><span>Provide the verified extracted adapter with -NativeAdapterRoot. Review and trust Lodestar hooks in Codex, restart, then verify the runtime and store. Bound compaction is opt-in per project/session.</span></div>
+          </div>
+          <a class="button button-quiet" href="guides/docs/installation.html#quick-agent-onboarding-windows-and-codex">Full setup and activation walkthrough</a>
+        </div>
       </section>
       <section class="release-note wrap" id="release" aria-labelledby="release-title">
         <div>
@@ -184,11 +194,38 @@ lodestar start --orientation --cwd .</code></pre>
         <div class="release-body">
           <p>{{VERSION}} makes the existing notebook part of a session's working rhythm. It keeps the core and your project records intact while reducing how much the agent has to read just to resume.</p>
           <dl class="changes-list"><dt>One short startup page</dt><dd>Orient to the next action, blockers, settled choices and evidence without loading a full ledger.</dd><dt>One-line saves and test receipts</dt><dd>Record material changes immediately instead of rediscovering them later; distinguish observed and reported test results.</dd><dt>Bounded compaction recovery</dt><dd>The native Codex adapter preserves authored handoffs and restores explicitly bound context with exact follow-up reads.</dd><dt>Same storage and tools</dt><dd>Contract 5, existing schema-5 and schema-6 stores, Loader and Manager remain compatible; no daemon or automatic migration.</dd></dl>
-          <p class="release-proof">Local package checks: 20 core, 44 native adapter and 14 Windows distribution checks passed. Initial 1,291-test suite: 1,281 passed, eight passed on targeted reruns, two skipped. The release workflow verifies publication separately; model-driven long-session continuity remains a measurement target.</p>
+          <p class="release-proof">{{VERSION}} combines the reproduced first-save race and onboarding fixes with scoped MCP reads, reliable named-save retries, stronger test-receipt evidence and archive diagnostics. Native Codex binds to the selected database. Windows, WSL, the command line and the native adapter were each checked before release.</p>
           <div class="release-links">
             <a href="guides/docs/releases/v{{VERSION}}.html">Complete changes, rationale and upgrade notes</a>
             <a href="guides/README.html#storage-and-recovery">Storage and recovery</a>
           </div>
+        </div>
+      </section>
+      <section class="research" id="research" aria-labelledby="research-title">
+        <div class="wrap">
+          <p class="eyebrow">Evidence over adjectives / Engineering research</p>
+          <div class="research-heading"><h2 id="research-title">Less to read.<br />More to carry forward.</h2><p>Two targeted comparisons, one reproduced defect, and a clear boundary between measured mechanisms and future long-session validation.</p></div>
+          <div class="research-grid">
+            <article class="research-card">
+              <p class="metric-kicker">01 / Command discovery</p><strong class="metric">98.6<span>%</span></strong><h3>Less default help text</h3>
+              <div class="bar-label"><span>Before</span><strong>150,477 chars</strong></div><div class="research-bar before"><i style="width:100%"></i></div>
+              <div class="bar-label"><span>Short agent help</span><strong>~2,146 chars</strong></div><div class="research-bar"><i style="width:1.43%"></i></div>
+              <p>Full typed help remains available. This is text size, not whole-session token savings.</p>
+            </article>
+            <article class="research-card">
+              <p class="metric-kicker">02 / Compaction replay</p><strong class="metric">90.5<span>%</span></strong><h3>Less initial recovery context</h3>
+              <div class="bar-label"><span>Earlier hook + full work check</span><strong>3,787 tokens</strong></div><div class="research-bar before"><i style="width:100%"></i></div>
+              <div class="bar-label"><span>Compact-first prototype</span><strong>360 tokens</strong></div><div class="research-bar"><i style="width:9.51%"></i></div>
+              <p>Same four facts; identical follow-up evidence read and digest verification. Deterministic pressure-case replay, not model billing.</p>
+            </article>
+            <article class="research-card">
+              <p class="metric-kicker">03 / First-save reliability</p><strong class="metric">144<span>/144</span></strong><h3>Concurrent cold saves verified</h3>
+              <div class="bar-label"><span>3.1.0</span><strong>127/144 exits</strong></div><div class="research-bar before"><i style="width:88.19%"></i></div>
+              <div class="bar-label"><span>Corrected core</span><strong>144/144 exits + readback</strong></div><div class="research-bar"><i style="width:100%"></i></div>
+              <p>24 disposable Linux runs, six callers each. All 48 warm-store saves also succeeded in each arm. No production data touched.</p>
+            </article>
+          </div>
+          <div class="research-foot"><span>Measured comparisons, not universal performance claims. Real native model continuity remains a research target.</span><a href="guides/docs/releases/v{{VERSION}}.html#research-what-we-measured">Read the methods and limitations →</a></div>
         </div>
       </section>
       <section class="roadmap wrap" id="roadmap" aria-labelledby="roadmap-title">

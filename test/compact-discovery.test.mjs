@@ -236,9 +236,15 @@ test('compact start skips whole-catalog inventory but retains required sources a
     assert.equal(compact.data.complete, full.data.complete);
     assert.deepEqual(compact.data.record_errors, full.data.record_errors);
     assert.deepEqual(compact.data.context.map(row => row.id), full.data.context.map(row => row.id));
-    assert.equal(compact.data.required[0].sha256, full.data.required[0].sha256);
-    assert.ok(full.data.required[0].text.includes('Required local instructions'));
-    assert.equal(compact.data.required[0].text, undefined);
+    // The user's workspace can supply additional ancestor instructions. Select the
+    // exact fixture source rather than relying on its position in the bundle.
+    const own = path.join(f.root, 'AGENTS.md');
+    const fullSource = full.data.required.find(source => source.path === own);
+    const compactSource = compact.data.required.find(source => source.path === own);
+    assert.ok(fullSource && compactSource, 'the exact project instruction source is present in both reads');
+    assert.equal(compactSource.sha256, fullSource.sha256);
+    assert.ok(fullSource.text.includes('Required local instructions'));
+    assert.equal(compactSource.text, undefined);
     assert.equal(compact.data.requires_full_start, true);
   } finally {
     DatabaseSync.prototype.prepare = original;

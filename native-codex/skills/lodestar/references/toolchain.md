@@ -12,14 +12,12 @@ are read-only. Native environments retain ownership of their settings and instru
 
 `lodestar-agent-context` · [github.com/VerbalChainsaw/Lodestar](https://github.com/VerbalChainsaw/Lodestar) · MIT · Node 24.15+
 
-For current local evaluation, verify the candidate tarball against its own SHA-256
-inventory and use the isolated package procedure in the candidate's included
-`docs/installation.md`. Invoke that exact package with the selected Node runtime.
-The registry commands below select the retained 3.0.0 release. Do not substitute
-a local candidate version until its matching package has been published:
+Install the release from npm. To use a downloaded tarball instead, verify it against
+its own SHA-256 inventory and follow the isolated package procedure in the included
+`docs/installation.md`:
 
 ```bash
-npm install --global lodestar-agent-context@3.0.0
+npm install --global --ignore-scripts lodestar-agent-context@3.1.1
 lodestar setup --target all
 lodestar setup --target all --apply
 lodestar skills verify --target all
@@ -125,7 +123,7 @@ lodestar handoff status --cwd .
 ```
 
 
-## Verified local candidates and client rollout
+## Verified packages and client rollout
 
 Use the exact reviewed package, commit and complete file manifest; a version label alone does not identify the installed bytes. A global npm installation and a separately cached native plugin are different artifacts. Preserve customized installed code in a rollback copy and reconcile its owner before switching a shared launcher. A side-by-side verified installation permits preparation without silently overwriting those changes.
 

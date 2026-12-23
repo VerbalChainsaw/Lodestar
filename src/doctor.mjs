@@ -1,3 +1,5 @@
+import { readFileSync, statSync } from "node:fs";
+import path from "node:path";
 import {
   EXPECTED_COLUMNS,
   inspectSchemaDefinitions,
@@ -86,6 +88,19 @@ export function diagnoseDatabase(db, { database = null, quick = false } = {}) {
     report.reporting = reporting;
     return report;
   };
+  const checkedManifests = new Set();
+  const checkArchivePresence = manifestPath => {
+    try {
+      const meta = JSON.parse(readFileSync(manifestPath, "utf8"));
+      if (meta?.format === "lodestar-settled-segment-v1") return null;
+      if (typeof meta?.archive !== "string" || !path.isAbsolute(meta.archive)) return { code: "archive_history_missing", file: manifestPath };
+      const archive = statSync(meta.archive);
+      if (!archive.isFile() || (Number.isSafeInteger(meta.archive_bytes) && archive.size !== meta.archive_bytes)) return { code: "archive_history_invalid", file: meta.archive };
+      return null; // Presence/size is not a verified restore or a content hash.
+    } catch (error) {
+      return { code: error.code === "ENOENT" || error.code === "ENOTDIR" ? "archive_history_missing" : "archive_history_unavailable", file: error.path ?? manifestPath };
+    }
+  };
   const add = (code, message, identifiers = {}, action = undefined) => {
     issueCount += 1;
     issueCounts[code] = (issueCounts[code] ?? 0) + 1;
@@ -109,6 +124,12 @@ export function diagnoseDatabase(db, { database = null, quick = false } = {}) {
         else summary.manifest_samples_truncated = true;
       }
       if (Number.isSafeInteger(identifiers.required_bytes)) summary.required_restore_bytes_max = Math.max(summary.required_restore_bytes_max, identifiers.required_bytes);
+      if (typeof identifiers.manifest === "string" && !checkedManifests.has(identifiers.manifest)) {
+        checkedManifests.add(identifiers.manifest);
+        const status = checkArchivePresence(identifiers.manifest);
+        if (status) add(status.code, "Historical archive files are missing, invalid, or unavailable.", { manifest: identifiers.manifest, file: status.file },
+          "Locate the exact original archive or verified backup. Current records and replay fences are unchanged; doctor does not restore history.");
+      }
       return;
     }
     normalCount += 1;

@@ -1,12 +1,24 @@
 #!/bin/sh
 # Puts `lodestar` on the PATH of a host that installed Lodestar as a plugin.
-here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+self=$0
+while [ -L "$self" ]; do # Someone may link to this file from their own bin folder.
+  target=$(readlink -- "$self") || break
+  case $target in /*) self=$target ;; *) self=$(dirname -- "$self")/$target ;; esac
+done
+here=$(CDPATH= cd -- "$(dirname -- "$self")" && pwd)
 if [ -n "$WSL_DISTRO_NAME$WSL_INTEROP" ]; then
   # From WSL the database belongs to Windows: use the installed command only.
-  IFS=:
-  for folder in $PATH; do
-    [ "$folder" != "$here" ] && [ -x "$folder/lodestar" ] && exec "$folder/lodestar" "$@"
-  done
+  # Another copy of this same script may be on the PATH too. The mark ends that circle.
+  if [ -z "$LODESTAR_PLUGIN_BIN" ]; then
+    export LODESTAR_PLUGIN_BIN=1
+    IFS=:
+    for folder in $PATH; do
+      [ -f "$folder/lodestar" ] && [ -x "$folder/lodestar" ] || continue
+      [ "$folder/lodestar" -ef "$here/lodestar" ] && continue
+      cmp -s "$folder/lodestar" "$here/lodestar" && continue
+      exec "$folder/lodestar" "$@"
+    done
+  fi
   echo "Lodestar: install the lodestar command for WSL first (lodestar setup on Windows)." >&2
   exit 127
 fi

@@ -6,6 +6,7 @@
 bin/lodestar.cmd text eol=crlf
 *.yml text eol=lf
 *.yaml text eol=lf
+bin/lodestar text eol=lf
 
 # Managed payloads are byte contracts, including canonical source line endings.
 # Git checkout must not rewrite their manifest hashes under core.autocrlf.

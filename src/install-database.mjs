@@ -36,10 +36,11 @@ async function inspect(file, allowOfflineHistory = false) {
       const counts = report.reporting?.issue_counts;
       const unavailable = counts?.archive_restore_required;
       if (allowOfflineHistory && schema === String(SCHEMA_VERSION) &&
-          report.healthy === null && report.complete === false &&
+          report.complete === false &&
           Number.isSafeInteger(unavailable) && unavailable > 0 &&
-          report.reporting.issue_count === unavailable && Object.keys(counts).length === 1) {
-        return { ...report, history_validation: { state: "offline", unavailable_receipts: unavailable } };
+          report.reporting.issue_count === unavailable + (counts.archive_history_missing ?? 0) &&
+          Object.keys(counts).every(code => ["archive_restore_required", "archive_history_missing"].includes(code))) {
+        return { ...report, healthy: null, history_validation: { state: "offline", unavailable_receipts: unavailable } };
       }
       const issue = report.issues?.[0] ?? report.checks?.issues?.[0];
       throw lodestarError(issue?.code ?? "database_unhealthy", issue?.message ?? "The selected store failed integrity and schema diagnosis.", {

@@ -8,9 +8,9 @@ The [README](../README.md) is the one-page version. This is everything else.
 
 **[Explore the splash page](https://verbalchainsaw.github.io/Lodestar/) · [Current release and downloads](https://github.com/VerbalChainsaw/Lodestar/releases/latest) · [Installation guide](installation.md)**
 
-[Operator recipes](operator-recipes.md) · [Reference](README.md) · [3.1.0 changes and roadmap](releases/v3.1.0.md) · [FAQ](../Q&A.md)
+[Operator recipes](operator-recipes.md) · [Reference](README.md) · [3.1.1 changes and roadmap](releases/v3.1.1.md) · [FAQ](../Q&A.md)
 
-**Version documented: 3.1.0.** Check the [published release list](https://github.com/VerbalChainsaw/Lodestar/releases/latest) for availability; when using a development checkout, select its verified local candidate artifacts. The optional native Codex adapter is versioned separately (**1.5.0**). A supported startup hook can read the short scoped brief. Explicitly bound sessions also recover scoped work and next action on compaction or resume. Older cores without the brief command receive a routing hint. Read the [3.1.0 changes](releases/v3.1.0.md) or [configure the native adapter](installation.md#native-codex-adapter).
+**Version documented: 3.1.1.** See the [release downloads](https://github.com/VerbalChainsaw/Lodestar/releases/latest). The optional native Codex adapter is versioned separately (**1.5.1**). A supported startup hook can read the short scoped brief. Explicitly bound sessions also recover scoped work and next action on compaction or resume. Older cores without the brief command receive a routing hint. Read the [3.1.1 changes](releases/v3.1.1.md) or [configure the native adapter](installation.md#native-codex-adapter).
 
 Lodestar keeps project context, decisions, evidence, and unfinished work in one
 local registry. Open **Loader** to see what needs attention, capture a useful
@@ -101,10 +101,10 @@ runtime selection, upgrades and recovery.
 
 The CLI alone requires **Node.js 24.15.0 or newer**. On Linux x86_64, use the
 [native Linux CLI quickstart](installation.md#native-linux-cli-x86_64) for
-a user-local install without Windows or WSL. For an ordinary CLI-only install once this version is published:
+a user-local install without Windows or WSL. For an ordinary CLI-only install:
 
 ```text
-npm install --global --ignore-scripts lodestar-agent-context@3.1.0
+npm install --global --ignore-scripts lodestar-agent-context@3.1.1
 ```
 
 From your project directory, run `lodestar init` **only for a new store**, then `lodestar start --orientation --cwd .`. The brief describes matching work or explains why none was selected. A fresh install has no project history yet; use the [operator recipes](operator-recipes.md) to capture the first useful decision or result.
@@ -127,7 +127,7 @@ compatibility; see [installation checks](installation.md) and
 
 ## Normal use
 
-The everyday page and quick saves are a concise front end to the same existing authority. Start with `lodestar brief`, then use `lodestar look`, `lodestar next`, `lodestar decide`, `lodestar tried`, `lodestar blocked`, `lodestar done`, or the complete typed commands below. See the [release notes](releases/v3.1.0.md) for the full list and rationale.
+The everyday page and quick saves are a concise front end to the same existing authority. Start with `lodestar brief`, then use `lodestar look`, `lodestar next`, `lodestar decide`, `lodestar tried`, `lodestar blocked`, `lodestar done`, or the complete typed commands below. See the [release notes](releases/v3.1.1.md) for the full list and rationale.
 
 ```text
 lodestar start --cwd .
@@ -201,7 +201,7 @@ Lodestar skill and three MCP tools:
 
 - `lodestar_describe` returns the maintained operating guide and installed command
   and mutation declarations.
-- `lodestar_read` invokes a declared read through the installed one-shot package.
+- `lodestar_read` invokes a declared read through the installed one-shot package. Supply the absolute existing checkout as `cwd` (or an explicit supported `--cwd` argument) for project-scoped reads; the server may run elsewhere. Reads do not accept `--output` and never dispatch a record mutation. An ordinary database read may finish SQLite recovery after an interrupted save; doctor and upgrade checks do not recover a journal.
 - `lodestar_mutate` accepts the same short request and operation-specific input
   schema used by the CLI.
 
@@ -344,10 +344,10 @@ See [schema](schema.md), [limitations](limitations.md), and the
 
 ## Development
 
-If a development version has not been published to npm or GitHub, install the **local candidate** from its matching checksum inventory, not an older download:
+To install a tarball you downloaded or built yourself, check it against its checksum inventory first:
 
 ```text
-npm install --global --ignore-scripts "<candidate-directory>/lodestar-agent-context-3.1.0.tgz"
+npm install --global --ignore-scripts "<download-directory>/lodestar-agent-context-3.1.1.tgz"
 ```
 
 The [3.0.0 release](https://github.com/VerbalChainsaw/Lodestar/releases/tag/v3.0.0) is retained for historical comparison.

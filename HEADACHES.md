@@ -9,8 +9,7 @@ First check the version and executable your shell selected. For an exact publish
 exact package. Owned Windows applications upgrade through `Install.cmd`; portable
 bundles use `Update.cmd` from a separate verified extraction.
 
-Select the verified candidate or published release described by the installation
-guide. Keep the shell launcher and any native plugin runtime binding on that same
+Select the release described by the installation guide. Keep the shell launcher and any native plugin runtime binding on that same
 package. Open a new shell or MCP process after changing a binding, then run
 `lodestar --version` and inspect native `lodestar_describe` for the selected
 `package_version`. A wrapper version identifies the adapter, separately from its core.

@@ -2,7 +2,7 @@
 
 **New session. Same project.** Lodestar keeps what a coding agent would otherwise work out again: the next step, settled choices, what failed and why, what is blocked, which tests still hold, and which part of which document to read. It uses one local SQLite store on your machine. No server, no account, no telemetry.
 
-**3.1.0** introduces short session briefs, everyday saves, evidence/test receipts and bounded native Codex compaction recovery. [What changed and why](docs/releases/v3.1.0.md) · [Splash page](https://verbalchainsaw.github.io/Lodestar/) · [Downloads](https://github.com/VerbalChainsaw/Lodestar/releases/latest)
+**3.1.1** introduces short session briefs, everyday saves, evidence/test receipts and bounded native Codex compaction recovery. [What changed and why](docs/releases/v3.1.1.md) · [Splash page](https://verbalchainsaw.github.io/Lodestar/) · [Downloads](https://github.com/VerbalChainsaw/Lodestar/releases/latest)
 
 ![A mountain trail at dawn beneath a guiding star](https://raw.githubusercontent.com/VerbalChainsaw/Lodestar/main/docs/assets/lodestar-ridgeline.png)
 
@@ -31,12 +31,12 @@ This is an illustrative brief. The next step and blockers have priority, and omi
 
 ## Install
 
-You need [Node.js](https://nodejs.org) 24.15.0 or newer, and git. Use the [installation guide](docs/installation.md) to select a published release or verified local candidate. The Windows Loader also needs .NET 10 Desktop Runtime (x64) and PowerShell 7.
+You need [Node.js](https://nodejs.org) 24.15.0 or newer, and git. The [installation guide](docs/installation.md) covers upgrades and checksums. The Windows Loader also needs .NET 10 Desktop Runtime (x64) and PowerShell 7.
 
-**Claude Code** 2.1.275 or later, inside a session, after the matching tag is published:
+**Claude Code** 2.1.275 or later, inside a session:
 
 ```text
-/plugin install lodestar --marketplace VerbalChainsaw/Lodestar#v3.1.0
+/plugin install lodestar --marketplace VerbalChainsaw/Lodestar#v3.1.1
 ```
 
 **Codex:** add this repository as a plugin marketplace and enable Lodestar. [Details](docs/installation.md).
@@ -44,10 +44,10 @@ You need [Node.js](https://nodejs.org) 24.15.0 or newer, and git. Use the [insta
 **The command by itself, or another agent:**
 
 ```text
-npm install --global --ignore-scripts lodestar-agent-context@3.1.0
+npm install --global --ignore-scripts lodestar-agent-context@3.1.1
 ```
 
-**Windows app** (Loader and Manager): download the complete Windows archive and checksum inventory from [Releases](https://github.com/VerbalChainsaw/Lodestar/releases/latest). The standalone CLI tarball and native Codex adapter are separate downloads. Select the intended published version; if 3.1.0 is not yet listed, use the verified local candidate procedure in the installation guide.
+**Windows app** (Loader and Manager): download the complete Windows archive and checksum inventory from [Releases](https://github.com/VerbalChainsaw/Lodestar/releases/latest). The standalone CLI tarball and native Codex adapter are separate downloads. After Windows installation run the [guided agent configuration](docs/installation.md#quick-agent-onboarding-windows-and-codex) to provision Windows and WSL launchers, install the chosen skills and optionally register/bind the native adapter; trust its hooks in Codex and restart.
 
 ## Use
 
@@ -87,7 +87,7 @@ Keep the SQLite database outside the installed application. Existing schema-5 an
 
 ## What's next
 
-The next development work targets minimum task-specific context, stronger source/artifact and test-evidence freshness, and measured continuity during real long sessions. These are planned improvements, not claims of current behavior. See the [roadmap and measurement criteria](docs/releases/v3.1.0.md#whats-next-planned-not-shipped).
+The next development work targets minimum task-specific context, stronger source/artifact and test-evidence freshness, and measured continuity during real long sessions. These are planned improvements, not claims of current behavior. See the [roadmap and measurement criteria](docs/releases/v3.1.1.md#whats-next-planned-not-shipped).
 
 ## More
 

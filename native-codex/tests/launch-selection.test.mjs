@@ -145,7 +145,9 @@ test('one host binding chooses the exact runtime in hook, MCP and direct CLI fix
   const core = path.join(root, 'selected-core');
   const cli = path.join(core, 'lodestar.mjs');
   const cliSource = `console.log(JSON.stringify({selected: "exact-local-core", entry: process.argv[1], node: process.execPath}));`;
-  const config = { schema: 1, node: process.execPath, entry: cli, version: '3.0.3',
+  const database = path.join(root, 'selected.sqlite');
+  await writeFile(database, 'database fixture');
+  const config = { schema: 1, node: process.execPath, entry: cli, version: '3.0.3', database,
     entry_sha256: createHash('sha256').update(cliSource).digest('hex') };
   const fixture = path.join(core, 'codex-plugin/scripts');
   await mkdir(dataDir);
@@ -166,11 +168,12 @@ test('one host binding chooses the exact runtime in hook, MCP and direct CLI fix
     throw new Error('Unexpected fixture command');
   }`);
   await writeFile(path.join(fixture, 'lodestar-mcp.mjs'), `export const NATIVE_TOOLS = [{name:'lodestar_describe'}];
-    export async function callNativeTool(name, args, {env}) { return {entry:env.LODESTAR_ENTRY,node:env.LODESTAR_NODE}; }`);
+    export async function callNativeTool(name, args, {env}) { return {entry:env.LODESTAR_ENTRY,node:env.LODESTAR_NODE,database:env.LODESTAR_DB}; }`);
   const env = { ...process.env, PLUGIN_DATA: dataDir, HOME: root, USERPROFILE: root,
-    LODESTAR_DB: path.join(root, 'never-live.sqlite') };
+    LODESTAR_DB: undefined };
   delete env.LODESTAR_NODE;
   delete env.LODESTAR_ENTRY;
+  delete env.LODESTAR_DB;
   const run = (script, input, execPath = process.execPath) => {
     const child = spawnSync(execPath, [script], { input, env, encoding: 'utf8', windowsHide: true, timeout: 10_000 });
     assert.equal(child.status, 0, child.stderr || child.error?.message);
@@ -200,7 +203,10 @@ test('one host binding chooses the exact runtime in hook, MCP and direct CLI fix
     ...rest, node: await identity(node), entry: await identity(entry),
   });
   const expected = await identifyRuntime({ node: expectedNode, entry: expectedEntry });
-  assert.deepEqual(await identifyRuntime(run(mcp, query).result.structuredContent), expected);
+  const selected = run(mcp, query).result.structuredContent;
+  const { database: selectedDatabase, ...selectedRuntime } = selected;
+  assert.deepEqual(await identifyRuntime(selectedRuntime), expected);
+  assert.deepEqual(await identity(selectedDatabase), await identity(database));
   assert.deepEqual(await identifyRuntime(run(expectedEntry, '', expectedNode)), { selected: 'exact-local-core', ...expected });
 
   const { boundRuntimeOptions } = await import(pathToFileURL(adapter));
@@ -213,6 +219,7 @@ test('one host binding chooses the exact runtime in hook, MCP and direct CLI fix
   assert.match(failure.error.message, /version and entry digest/);
   await writeFile(path.join(dataDir, 'runtime-binding.json'), JSON.stringify(config));
   assert.throws(() => boundRuntimeOptions(dataDir, { ...env, LODESTAR_ENTRY: cli }).resolveRuntime(), /conflicts/);
+  assert.deepEqual(await identity(boundRuntimeOptions(dataDir, env).resolveRuntime().database), await identity(database));
   await writeFile(path.join(dataDir, 'runtime-binding.json'), JSON.stringify({ ...config, entry: 'lodestar.mjs' }));
   assert.throws(() => boundRuntimeOptions(dataDir, env).resolveRuntime(), /Absolute local paths/);
 });

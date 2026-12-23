@@ -35,7 +35,7 @@ export async function resolveClientStateHome(home) {
   return resolved;
 }
 
-export function renderWindowsPosixShim({ node = process.execPath, entry = PACKAGE_ENTRY } = {}) {
+export function renderWindowsPosixShim({ node = process.execPath, entry = PACKAGE_ENTRY, database = "" } = {}) {
   return `#!/usr/bin/env bash
 set -euo pipefail
 
@@ -54,8 +54,11 @@ if [ ! -x "$NODE_BIN" ] || [ ! -f "$LODESTAR_ENTRY" ]; then
 fi
 arguments=("$@")
 command_name=""
+words=0
+first_word=""
 saw_home=false
 saw_launcher=false
+saw_launcher_db=false
 option_end=\${#arguments[@]}
 windows_path() {
   # Automatic MSYS conversion is deliberately disabled below so payload arguments
@@ -78,24 +81,36 @@ for ((index=0; index<\${#arguments[@]}; index++)); do
       case "$option" in
         --home) saw_home=true ;;
         --wsl-shim|--posix-shim) saw_launcher=true ;;
+        --launcher-db) saw_launcher_db=true ;;
       esac
       ((index += 1)) ;;
     ${valueOptions}) ((index += 1)) ;;
     -*) ;;
-    *) [ -n "$command_name" ] || command_name="$option" ;;
+    *)
+      if [ -z "$command_name" ]; then command_name="$option"
+      else
+        # These commands name a file or folder as a plain word.
+        words=$((words + 1))
+        [ $words != 1 ] || first_word="$option"
+        case "$command_name:$words:$first_word:$option" in
+          same-project:1:*:/*|repack:1:*:/*|migration-backup:1:*:/*|upgrade:1:*:/*|card:2:doc:/*)
+            arguments[$index]="$(windows_path "$option")" ;;
+        esac
+      fi ;;
   esac
 done
 case "$command_name" in
   start|setup)
     if [ "$saw_home" = false ] && [ "$saw_launcher" = false ] && [ -f "$0" ]; then
-      arguments=("\${arguments[@]:0:$option_end}" --posix-shim "$(windows_path "$0")" "\${arguments[@]:$option_end}")
+      defaults=(--posix-shim "$(windows_path "$0")")
+      ${database ? 'if [ "$saw_launcher_db" = false ]; then defaults+=(--launcher-db ' + bashLiteral(database) + '); fi\n      ' : ""}arguments=("\${arguments[@]:0:$option_end}" "\${defaults[@]}" "\${arguments[@]:$option_end}")
     fi ;;
 esac
-MSYS2_ARG_CONV_EXCL='*' exec "$NODE_BIN_WIN" "$LODESTAR_ENTRY_WIN" "\${arguments[@]}"
+${database ? 'if [ -z "${LODESTAR_DB:-}" ]; then export LODESTAR_DB=' + bashLiteral(database) + '; fi\n' : ""}MSYS2_ARG_CONV_EXCL='*' exec "$NODE_BIN_WIN" "$LODESTAR_ENTRY_WIN" \${arguments[@]+"\${arguments[@]}"}
 `;
 }
 
-export function renderWslShim({ node = process.execPath, entry = PACKAGE_ENTRY } = {}) {
+export function renderWslShim({ node = process.execPath, entry = PACKAGE_ENTRY, database = "" } = {}) {
   const everyday = Object.keys(EVERYDAY).join("|");
   const cwdCommands = [...Object.entries(COMMANDS).filter(([, command]) => command.values.includes("--cwd"))
     .map(([name]) => name), everyday].join("|");
@@ -115,6 +130,8 @@ if [ ! -f "$(wslpath -u "$NODE_BIN")" ] || [ ! -f "$(wslpath -u "$LODESTAR_ENTRY
 fi
 arguments=("$@")
 command_name=""
+words=0
+first_word=""
 saw_cwd=false
 saw_home=false
 saw_hermes_home=false
@@ -124,6 +141,7 @@ saw_opencode_root=false
 saw_xdg_config_home=false
 saw_database=false
 saw_launcher=false
+saw_launcher_db=false
 saw_session=false
 option_end=\${#arguments[@]}
 windows_path() {
@@ -156,6 +174,7 @@ for ((index=0; index<\${#arguments[@]}; index++)); do
         --db) check_database_path "\${arguments[$((index + 1))]}"; saw_database=true ;;
         --source) check_database_path "\${arguments[$((index + 1))]}" ;;
         --wsl-shim|--posix-shim) saw_launcher=true ;;
+        --launcher-db) saw_launcher_db=true ;;
         --cwd) saw_cwd=true ;;
         --home) saw_home=true; selected_home="\${arguments[$((index + 1))]}" ;;
         --hermes-home) saw_hermes_home=true ;;
@@ -166,9 +185,20 @@ for ((index=0; index<\${#arguments[@]}; index++)); do
       esac
       ((index += 1)) ;;
     --session) saw_session=true; ((index += 1)) ;;
+    --session=*) saw_session=true ;;
     ${valueOptions}) ((index += 1)) ;;
     -*) ;;
-    *) [ -n "$command_name" ] || command_name="$option" ;;
+    *)
+      if [ -z "$command_name" ]; then command_name="$option"
+      else
+        # These commands name a file or folder as a plain word.
+        words=$((words + 1))
+        [ $words != 1 ] || first_word="$option"
+        case "$command_name:$words:$first_word:$option" in
+          same-project:1:*:/*|repack:1:*:/*|migration-backup:1:*:/*|upgrade:1:*:/*|card:2:doc:/*)
+            arguments[$index]="$(windows_path "$option")" ;;
+        esac
+      fi ;;
   esac
 done
 defaults=()
@@ -176,6 +206,7 @@ case "$command_name" in
   start|setup)
     if [ "$saw_home" = false ] && [ "$saw_launcher" = false ] && [ -f "$0" ]; then
       defaults+=(--wsl-shim "$(windows_path "$0")")
+      ${database ? 'if [ "$saw_launcher_db" = false ]; then defaults+=(--launcher-db ' + bashLiteral(database) + '); fi' : ""}
     fi ;;
 esac
 case "$command_name" in
@@ -213,14 +244,15 @@ case "$command_name" in
     fi ;;
 esac
 # Put synthesized options before -- so positional data stays byte-for-byte intact.
-arguments=("\${arguments[@]:0:$option_end}" "\${defaults[@]}" "\${arguments[@]:$option_end}")
-if [ "$saw_database" = false ] && [ -n "\${LODESTAR_DB:-}" ]; then
+# Before Bash 4.4 an empty list counts as an unset variable, which set -u refuses.
+if [ \${#defaults[@]} != 0 ]; then arguments=("\${arguments[@]:0:$option_end}" "\${defaults[@]}" "\${arguments[@]:$option_end}"); fi
+${database ? 'if [ -z "${LODESTAR_DB:-}" ]; then export LODESTAR_DB=' + bashLiteral(database) + '; fi\n' : ""}if [ "$saw_database" = false ] && [ -n "\${LODESTAR_DB:-}" ]; then
   LODESTAR_DB="$(windows_path "$LODESTAR_DB")"
   check_database_path "$LODESTAR_DB"
   export LODESTAR_DB
   export WSLENV="\${WSLENV:+$WSLENV:}LODESTAR_DB/w"
 fi
-exec /init "$(wslpath -u "$NODE_BIN")" -- "$LODESTAR_ENTRY_WIN" "\${arguments[@]}"
+exec /init "$(wslpath -u "$NODE_BIN")" -- "$LODESTAR_ENTRY_WIN" \${arguments[@]+"\${arguments[@]}"}
 `;
 }
 
@@ -297,6 +329,19 @@ async function ensureWslExecutable(target) {
   });
 }
 
+/** Resolve a Linux link that Win32 UNC filesystem calls cannot traverse. */
+export async function resolveWslPhysicalPath(target) {
+  const wsl = parseWslUncTarget(target);
+  if (process.platform !== "win32" || !wsl) throw new Error("A Windows-visible WSL path is required");
+  const { stdout } = await execFileAsync("wsl.exe", [
+    "-d", wsl.distribution, "--exec", "sh", "-c",
+    'p=$(realpath -m -- "$1") && wslpath -w "$p"', "lodestar-resolve", wsl.linuxPath,
+  ], { windowsHide: true, timeout: 10_000 });
+  const resolved = stdout.trim();
+  if (!path.win32.isAbsolute(resolved) || /[\r\n\0]/u.test(resolved))
+    throw new Error("WSL did not return one absolute Windows path");
+  return resolved;
+}
 export async function installWindowsPosixShim(target, options = {}) {
   return await installFileAtomically(target, renderWindowsPosixShim(options), 0o755, options);
 }

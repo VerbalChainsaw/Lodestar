@@ -2,7 +2,7 @@
 // so "off" stays off even when the store is missing or broken.
 import { randomUUID } from "node:crypto";
 import { readFileSync, realpathSync, statSync } from "node:fs";
-import { mkdir, open, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, rename, rm, stat } from "node:fs/promises";
 import { setTimeout as pause } from "node:timers/promises";
 import path from "node:path";
 import { lodestarError } from "./errors.mjs";
@@ -26,10 +26,12 @@ function clean(values) {
   }
   return result;
 }
-function readFile(database) {
+function readChoices(database) {
   let text;
   try { text = readFileSync(settingsPath(database), "utf8"); }
   catch (error) { return { file: {}, problem: error.code === "ENOENT" ? null : "The settings file could not be read, so defaults apply." }; }
+  // A power cut can leave an empty file. It holds no choice that could be lost.
+  if (!text.replace(/[\uFEFF\0\s]/gu, "")) return { file: {}, problem: null };
   try {
     const file = JSON.parse(text.replace(/^\uFEFF/u, ""));
     if (!file || typeof file !== "object" || Array.isArray(file)) throw new Error();
@@ -37,8 +39,8 @@ function readFile(database) {
   } catch { return { file: {}, problem: `The settings file is not valid JSON, so defaults apply: ${settingsPath(database)}` }; }
 }
 const key = (value) => {
-  const normal = normalizeMachinePath(/^[A-Za-z]:[\\/]/u.test(value) ? value : path.resolve(value));
-  return /^[A-Z]:\//u.test(normal) ? normal.toLowerCase() : normal;
+  const normal = normalizeMachinePath(/^(?:[A-Za-z]:[\\/]|\\\\|\/\/)/u.test(value) ? value : path.resolve(value));
+  return /^(?:[A-Z]:|\/\/[^/])/u.test(normal) ? normal.toLowerCase() : normal;
 };
 // A project's setting covers all its worktrees. Found from the files alone, so it works
 // with no database and without starting git.
@@ -59,7 +61,7 @@ export function projectHome(cwd) {
   }
 }
 export function readSettings(database, cwd = null, env = process.env) {
-  const { file, problem } = readFile(database);
+  const { file, problem } = readChoices(database);
   let project = {}, from = null;
   const main = cwd && file.projects ? projectHome(cwd) : null;
   if (cwd) for (const [root, values] of Object.entries(file.projects ?? {})) {
@@ -81,18 +83,38 @@ function projectEntry(file, root) {
   return projects[name];
 }
 // One writer at a time, or two sessions changing two settings would keep only one.
+// The lock carries its owner's mark. A lock that a stopped process left behind is moved
+// aside, and an owner checks that the lock is still its own before it replaces the file.
+const unwritable = (file, error) => lodestarError("settings_write_failed", `The settings file could not be written: ${error.code === "EROFS" ? "this storage is read-only" : "the disk is full"}. Nothing was changed.`,
+  { identifiers: { settings: file, cause_code: error.code }, action: "Make room or choose writable storage, then try again.", cause: error });
+const STALE = 4000;
 async function alone(file, change) {
-  const lock = `${file}.lock`;
-  for (const end = Date.now() + 5000;;) {
-    try { await (await open(lock, "wx")).close(); break; }
-    catch (error) {
-      if (!["EEXIST", "EPERM", "EACCES", "EBUSY"].includes(error.code) || Date.now() > end) throw error;
-      const age = await stat(lock).then(({ mtimeMs }) => Date.now() - mtimeMs, () => 0);
-      if (age > 10_000) await rm(lock, { force: true }); // Left by a process that was stopped.
+  const lock = `${file}.lock`, mark = randomUUID();
+  const holder = () => readFile(lock, "utf8").catch(() => null);
+  for (const end = Date.now() + 15_000;;) {
+    try {
+      const held = await open(lock, "wx");
+      try { await held.writeFile(mark); }
+      catch (error) { await held.close(); await rm(lock, { force: true }); throw error; } // A full disk leaves no lock behind.
+      await held.close();
+    } catch (error) {
+      if (["ENOSPC", "EDQUOT", "EROFS"].includes(error.code)) throw unwritable(file, error);
+      if (!["EEXIST", "EPERM", "EACCES", "EBUSY"].includes(error.code)) throw error;
+      if (Date.now() > end) throw lodestarError("settings_busy", "Another session is changing settings. Nothing was changed.", { identifiers: { lock }, action: "Try again in a moment." });
+      const seen = await holder(), age = await stat(lock).then(({ mtimeMs }) => Math.abs(Date.now() - mtimeMs), () => 0);
+      if (age > STALE && seen === await holder()) {
+        const aside = `${lock}.${randomUUID()}`;
+        await rename(lock, aside).catch(() => {});
+        await rm(aside, { force: true });
+      }
       await pause(10 + Math.random() * 40);
+      continue;
     }
+    try {
+      const { done, value } = await change(async () => await holder() === mark);
+      if (done) return value;
+    } finally { if (await holder() === mark) await rm(lock, { force: true }); }
   }
-  try { return await change(); } finally { await rm(lock, { force: true }); }
 }
 // Windows refuses to replace a file that something else has open for a moment.
 async function replace(from, to) {
@@ -102,22 +124,27 @@ async function replace(from, to) {
   }
 }
 export async function writeSetting(database, name, raw, root = null) {
-  const rule = SETTINGS[name];
+  const rule = Object.hasOwn(SETTINGS, name) ? SETTINGS[name] : null;
   if (!rule) throw lodestarError("invalid_input", `There is no setting called ${name}.`, { action: `Choose one of: ${Object.keys(SETTINGS).join(", ")}.` });
-  const value = rule.values ? raw : Number(raw);
+  const value = rule.values ? raw : /^\d+$/u.test(raw) ? Number(raw) : NaN;
   if (raw !== "default" && !Object.hasOwn(clean({ [name]: value }), name)) {
     throw lodestarError("invalid_input", `${raw} is not a value for ${name}.`, { action: `${rule.help}.` });
   }
   await mkdir(path.dirname(settingsPath(database)), { recursive: true });
-  return alone(settingsPath(database), async () => {
-    const { file, problem } = readFile(database);
+  return alone(settingsPath(database), async (mine) => {
+    const { file, problem } = readChoices(database);
     if (problem) throw lodestarError("invalid_input", problem, { action: "Correct or move that file, then try again. Nothing was changed." });
     const next = structuredClone(file);
     const target = root ? projectEntry(next, root) : next;
     if (raw === "default") delete target[name]; else target[name] = value;
     const destination = settingsPath(database), temporary = `${destination}.${randomUUID()}.tmp`;
-    try { await writeFile(temporary, `${JSON.stringify(next, null, 2)}\n`, { flag: "wx" }); await replace(temporary, destination); }
-    finally { await rm(temporary, { force: true }); }
-    return value;
+    try {
+      const output = await open(temporary, "wx");
+      try { await output.writeFile(`${JSON.stringify(next, null, 2)}\n`); await output.sync(); } finally { await output.close(); }
+      if (!await mine()) return { done: false };
+      await replace(temporary, destination);
+      return { done: true, value };
+    } catch (error) { throw ["ENOSPC", "EDQUOT", "EROFS"].includes(error?.code) ? unwritable(destination, error) : error;
+    } finally { await rm(temporary, { force: true }); }
   });
 }

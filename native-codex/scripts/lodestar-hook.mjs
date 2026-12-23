@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -85,7 +86,11 @@ export async function handleHook(input, dataDir, options = {}) {
   }
   return { continue: true };
 }
-if (process.argv[1] && path.resolve(process.argv[1]) === script) {
+// Through a link, such as a linked plugin folder, Node names this file by its real path.
+function startedDirectly() {
+  try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; }
+}
+if (startedDirectly()) {
   let input, inputReady = false;
   try { input = await readHookJson(process.stdin); inputReady = true; }
   catch (error) {
@@ -93,11 +98,15 @@ if (process.argv[1] && path.resolve(process.argv[1]) === script) {
       systemMessage: `Lodestar hook input rejected: ${error.message}` }));
   }
   if (inputReady) {
-    const dataDir = resolvePluginData();
-    let afterEmission;
-    const output = await handleHook(input, dataDir, {
-      ...boundRuntimeOptions(dataDir), onRecoveryEmission: (complete) => { afterEmission = complete; },
-    });
+    let afterEmission, output;
+    try {
+      const dataDir = resolvePluginData();
+      output = await handleHook(input, dataDir, {
+        ...boundRuntimeOptions(dataDir), onRecoveryEmission: (complete) => { afterEmission = complete; },
+      });
+    } catch (error) { // Whatever went wrong here, the session goes on and says so.
+      output = { continue: true, systemMessage: `Lodestar could not run its ${typeof input?.hook_event_name === "string" ? input.hook_event_name.slice(0, 40) : "hook"} step: ${String(error?.message ?? "unknown problem").split("\n")[0].slice(0, 200)}` };
+    }
     try {
       await new Promise((resolve, reject) => {
         process.stdout.once("error", reject);

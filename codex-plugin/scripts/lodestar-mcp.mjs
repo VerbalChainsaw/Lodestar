@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { readAgentBootstrap } from "../../src/bootstrap.mjs";
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { EVERYDAY } from "../../src/everyday-commands.mjs";
 import { resolveIdentity } from "../../src/project.mjs";
 import { COMMANDS, capabilityOperations, MUTATION_INPUTS, READ_OPERATIONS } from "../../src/cli-commands.mjs";
@@ -28,6 +28,9 @@ for (const command of Object.values(READ_COMMANDS)) {
   if (!Object.hasOwn(COMMANDS, command[0])) throw new Error(`Unknown shared command: ${command[0]}`);
 }
 
+const PROJECT_READS = new Set(capabilityOperations({ put: PUT_INPUT_SCHEMA, delete: DELETE_INPUT_SCHEMA, mutationRequest: MUTATION_REQUEST_SCHEMA })
+  .filter(({ id, context }) => context?.project && Object.hasOwn(READ_COMMANDS, id) && COMMANDS[READ_COMMANDS[id][0]].values.includes("--cwd")).map(({ id }) => id));
+const PROTOCOLS = ["2024-11-05", "2025-03-26", "2025-06-18"];
 const QUICK = Object.keys(EVERYDAY).filter((name) => !["checkpoint", "settings"].includes(name));
 const QUICK_READS = ["brief", "look"];
 
@@ -51,12 +54,13 @@ export const NATIVE_TOOLS = Object.freeze([
   },
   {
     name: "lodestar_read",
-    description: "Run one current read-only Lodestar command through the installed one-shot package.",
+    description: "Run one read-only Lodestar command. Give cwd, the project folder, for anything about a project.",
     inputSchema: {
       type: "object", additionalProperties: false, required: ["operation"],
       properties: {
         operation: { type: "string", enum: Object.keys(READ_COMMANDS) },
         arguments: { type: "array", items: { type: "string" } },
+        cwd: { type: "string", description: "Absolute project folder. This server may run in another one." },
       },
     },
   },
@@ -72,9 +76,10 @@ export const NATIVE_TOOLS = Object.freeze([
   },
 ]);
 
+const coded = (message, rpc) => Object.assign(new Error(message), { rpc });
 function reply(id, result, error) {
   const message = error
-    ? { jsonrpc: "2.0", id, error: { code: -32000,
+    ? { jsonrpc: "2.0", id, error: { code: error?.rpc ?? -32000,
       message: error instanceof Error ? error.message : String(error),
       ...(error?.envelope ? { data: error.envelope } : error?.code ? { data: {
         code: error.code, action: error.action, identifiers: error.identifiers } } : {}) } }
@@ -103,6 +108,7 @@ function exactFields(value, allowed, resource) {
   if (unknown.length) throw new Error(`${resource} contains undeclared fields: ${unknown.sort().join(", ")}.`);
 }
 
+const absolute = (value) => path.isAbsolute(value) || path.win32.isAbsolute(value) && /^[A-Za-z]:|^\\\\/u.test(value);
 function validateToolInput(name, input) {
   if (name === "lodestar_describe") {
     exactFields(input, ["operation", "full"], "lodestar_describe input");
@@ -111,14 +117,15 @@ function validateToolInput(name, input) {
   if (name === "lodestar_quick") {
     exactFields(input, ["command", "arguments", "cwd", "request_id"], "lodestar_quick input");
     if (!QUICK.includes(input.command)) throw new Error(`lodestar_quick has no command ${input.command}.`);
-    if (typeof input.cwd !== "string" || !existsSync(input.cwd)) throw new Error("lodestar_quick needs the project folder as cwd.");
+    if (typeof input.cwd !== "string" || !absolute(input.cwd) || !existsSync(input.cwd)) throw new Error("lodestar_quick needs the project folder as cwd, as an absolute path.");
     if (input.arguments !== undefined && (!Array.isArray(input.arguments) || input.arguments.some((value) => typeof value !== "string"))) {
       throw new Error("lodestar_quick arguments must be an array of strings.");
     }
     return;
   }
   if (name === "lodestar_read") {
-    exactFields(input, ["operation", "arguments"], "lodestar_read input");
+    exactFields(input, ["operation", "arguments", "cwd"], "lodestar_read input");
+    if (input.cwd !== undefined && (typeof input.cwd !== "string" || !absolute(input.cwd) || !existsSync(input.cwd))) throw new Error("lodestar_read needs cwd as the absolute path of an existing folder.");
     if (typeof input.operation !== "string") throw new Error("lodestar_read requires an operation.");
     if (input.arguments !== undefined
       && (!Array.isArray(input.arguments) || input.arguments.some((value) => typeof value !== "string"))) {
@@ -209,6 +216,10 @@ async function quick({ command, arguments: rest = [], cwd, request_id: name }, {
   // The save keeps one name across a retry, so a lost answer cannot save it twice.
   const named = QUICK_READS.includes(command) || rest.includes("--request-id") ? [] : ["--request-id", name ?? randomUUID()];
   const identity = QUICK_READS.includes(command) || resolveIdentity({}, env).session || rest.includes("--session") ? [] : ["--agent", "mcp"];
+  // This call says where the note goes. Its text cannot point it at another folder, store or file.
+  const own = ["--db", "--output", "--cwd", "--human", "--json", "--version", "--help", "-h", "-v"];
+  const smuggled = rest.slice(0, rest.includes("--") ? rest.indexOf("--") : rest.length).map((word) => word.split("=")[0]).find((word) => own.includes(word));
+  if (smuggled) throw lodestarError("invalid_input", `lodestar_quick does not take ${smuggled}. Nothing was saved.`, { action: 'Use cwd for the folder. To save that word as text, put "--" before it.' });
   const cut = rest.includes("--") ? rest.indexOf("--") : rest.length;
   const args = [command, ...rest.slice(0, cut), "--cwd", cwd, ...named, ...identity, "--json", ...rest.slice(cut)];
   // Quick saves carry their own stable request ID, not the full typed write basis.
@@ -249,7 +260,14 @@ export async function callNativeTool(name, input = {}, { env = process.env, sign
   if (name === "lodestar_read") {
     const command = READ_COMMANDS[input.operation];
     if (!command) throw new Error(`Unknown read operation: ${input.operation}`);
-    return await runInstalledLodestar([...command, ...(input.arguments ?? [])], { env, signal, operation: input.operation, effect: "read" });
+    const given = input.arguments ?? [], options = given.slice(0, given.includes("--") ? given.indexOf("--") : given.length).map((word) => word.split("=")[0]);
+    // A host may let a reading tool run without asking, so it writes no file.
+    const writes = options.find((word) => ["--output", "--args-file"].includes(word));
+    if (writes) throw lodestarError("invalid_input", `lodestar_read does not take ${writes}. No file was written.`, { action: "Read the answer here, or run that command in a terminal." });
+    const about = PROJECT_READS.has(input.operation);
+    if (about && !input.cwd && !options.includes("--cwd")) throw lodestarError("missing_argument", "This read is about one project, and this server may run in another folder.", { action: "Send it again with cwd, the absolute project folder." });
+    const where = about && input.cwd && !options.includes("--cwd") ? ["--cwd", input.cwd] : [];
+    return await runInstalledLodestar([...command, ...where, ...given], { env, signal, operation: input.operation, effect: "read" });
   }
   if (name === "lodestar_mutate") {
     if (!Object.hasOwn(MUTATION_OPERATIONS, input.operation)) {
@@ -264,46 +282,68 @@ export async function callNativeTool(name, input = {}, { env = process.env, sign
   throw new Error(`Unknown native tool: ${name}`);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Through a link, such as a linked plugin folder, Node names this file by its real path.
+function startedDirectly() {
+  try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; }
+}
+if (startedDirectly()) {
   // The write callback rejects the awaited response; retain an error listener
   // until the process ends so its subsequent stream event cannot crash the host.
-  let outputFailure = false;
+  let outputFailure = false, broken = null, queue = Promise.resolve();
   process.stdout.on("error", () => { outputFailure = true; });
-  try {
-    for await (const frame of messageFrames(process.stdin)) {
-      if (frame.error) { await reply(null, null, frame.error); continue; }
-      let message;
-      try {
-        message = parseJsonText(decodeUtf8(frame.bytes, { resource: "mcp_message" }), {
-          resource: "mcp_message", maximum: JSON_INPUT_MAXIMUM_BYTES,
-        });
-      } catch (error) {
-        await reply(null, null, error);
-        continue;
+  // Calls run one after another in the order they came. Everything else, a ping or a
+  // cancel above all, is answered while one of them waits.
+  const running = new Map();
+  const call = (message) => {
+    const stop = new AbortController();
+    running.set(message.id, stop);
+    queue = queue.then(async () => {
+      if (stop.signal.aborted) return;
+      let answer;
+      try { const result = await callNativeTool(message.params?.name, message.params?.arguments ?? {}, { signal: stop.signal }); answer = () => replyToolResult(message.id, result); }
+      catch (error) {
+        // A valid tool invocation that fails in the core is an execution error.
+        // Keep its correction basis and next actions in model-visible tool content.
+        const said = error?.toolResult ?? error?.envelope;
+        answer = () => said ? replyToolResult(message.id, said, true) : reply(message.id, null, error);
       }
-      try {
-        validateMessage(message);
-        if (message.id === undefined) continue;
-        if (message.method === "initialize") await reply(message.id, {
-          protocolVersion: message.params?.protocolVersion ?? "2025-03-26",
+      if (!stop.signal.aborted) await answer();
+    }).catch((error) => { broken ??= error; process.stdin.destroy(); }).finally(() => { if (running.get(message.id) === stop) running.delete(message.id); });
+  };
+  try {
+    try {
+      for await (const frame of messageFrames(process.stdin)) {
+        if (frame.error) { await reply(null, null, frame.error); continue; }
+        let message;
+        try {
+          message = parseJsonText(decodeUtf8(frame.bytes, { resource: "mcp_message" }), {
+            resource: "mcp_message", maximum: JSON_INPUT_MAXIMUM_BYTES,
+          });
+        } catch (error) {
+          await reply(null, null, Object.assign(error, { rpc: -32700 }));
+          continue;
+        }
+        const id = typeof message?.id === "string" || typeof message?.id === "number" ? message.id : null;
+        // A notification gets no answer, whatever is wrong with it.
+        const silent = plainObject(message) && typeof message.method === "string" && !Object.hasOwn(message, "id");
+        try { validateMessage(message); }
+        catch (error) { if (!silent) await reply(id, null, Object.assign(error, { rpc: message?.method === "tools/call" ? -32602 : -32600 })); continue; }
+        if (message.method === "notifications/cancelled") running.get(message.params?.requestId)?.abort();
+        if (silent) continue;
+        if (message.method === "initialize") await reply(id, {
+          protocolVersion: PROTOCOLS.includes(message.params?.protocolVersion) ? message.params.protocolVersion : PROTOCOLS.at(-1),
           capabilities: { tools: {} },
           serverInfo: { name: "lodestar", version: packageVersion() },
         });
-        else if (message.method === "ping") await reply(message.id, {});
-        else if (message.method === "tools/list") await reply(message.id, { tools: NATIVE_TOOLS });
-        else if (message.method === "tools/call") {
-          const result = await callNativeTool(message.params?.name, message.params?.arguments ?? {});
-          await replyToolResult(message.id, result);
-        } else await reply(message.id, null, new Error(`Method not found: ${message.method}`));
-      } catch (error) {
-        const id = typeof message?.id === "string" || typeof message?.id === "number" ? message.id : null;
-        // A valid tool invocation that fails in the core is an execution error.
-        // Keep its correction basis and next actions in model-visible tool content.
-        if (message?.method === "tools/call" && (error?.toolResult || error?.envelope)) await replyToolResult(id, error.toolResult ?? error.envelope, true);
-        else await reply(id, null, error);
+        else if (message.method === "ping") await reply(id, {});
+        else if (message.method === "tools/list") await reply(id, { tools: NATIVE_TOOLS });
+        else if (message.method === "tools/call") call(message);
+        else await reply(id, null, coded(`Method not found: ${message.method}`, -32601));
       }
-    }
-  } catch (error) {
+    } finally { await queue; }
+    if (broken) throw broken;
+  } catch (failure) {
+    const error = broken ?? failure;
     const code = typeof error?.code === "string" && /^[A-Z0-9_]{1,40}$/u.test(error.code) ? error.code : "transport_error";
     const operation = outputFailure || error?.mcpOutput ? "response delivery" : "transport";
     process.exitCode = 1;

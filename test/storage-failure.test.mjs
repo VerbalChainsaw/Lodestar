@@ -123,7 +123,7 @@ test("native SQLITE_FULL names storage and preserves the failed transaction", as
   } finally { db.close(); }
 });
 
-test("interrupted writer leaves a genuine hot journal; ordinary reads preserve it", { timeout: 30000 }, async (t) => {
+test("interrupted writer leaves a genuine hot journal; inspections preserve it and an ordinary read finishes it", { timeout: 30000 }, async (t) => {
   const { root, file } = await fixture(t);
   await initializeDatabase(file);
   // Twelve large records still exceed the four-page writer cache. The native
@@ -147,7 +147,7 @@ test("interrupted writer leaves a genuine hot journal; ordinary reads preserve i
     const db = openConnection(location, { readOnly: true });
     try { readMetadata(db); } finally { db.close(); }
   };
-  for (const read of [openReadDatabase, openDiagnosticDatabase, metadataRead]) {
+  for (const read of [openDiagnosticDatabase, metadataRead]) {
     let surfaced;
     try { const db = await read(file); db.close(); }
     catch (error) { surfaced = error; }
@@ -179,6 +179,12 @@ test("interrupted writer leaves a genuine hot journal; ordinary reads preserve i
   control.close();
   assert.deepEqual(await readFile(file), crashedBytes);
   assert.deepEqual(await readFile(journalPath), journal);
+  // An ordinary read recovers the original to exactly those bytes, then reads it.
+  const ordinary = await openReadDatabase(file);
+  assert.equal(ordinary.prepare("SELECT COUNT(*) AS count FROM records WHERE name=?").get("c".repeat(12000)).count, fixtureRows);
+  ordinary.close();
+  await assert.rejects(readFile(journalPath), { code: "ENOENT" });
+  assert.deepEqual(await readFile(file), await readFile(recovered));
 });
 
 test("shared storage classification preserves native causes, branded errors and invalid metadata", () => {

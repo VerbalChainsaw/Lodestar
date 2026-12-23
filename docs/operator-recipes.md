@@ -190,29 +190,30 @@ omissions; do not overwrite newer work with the saved packet. If injection is
 missing, run the current `work check` and read the relevant evidence directly.
 The absence of a packet is not evidence that the work disappeared.
 
-The separate OMX runtime supplies a read-only **checkpoint preview** entrypoint.
-Use an installed OMX generation containing this entrypoint, enabled native hooks
-trusted by the host, and an existing `.omx/lodestar-compaction.json` in the project.
-The binding must contain exactly `project_root`, `intent_record_id`, `handoff_id`,
-`session_id`, `node`, `cli` and `db`: the actual project root, current intent and
-handoff IDs, native session ID, and selected existing executable/store paths.
-The bridge checks the binding against the actual project and native session.
-Host activation and binding configuration require separate authorization.
+The independently installed native Codex adapter supports an explicit project
+and session binding. No OMX runtime or other orchestrator is required; the
+historical `.omx` directory name is just the existing binding location. Start
+with the [native adapter and hook activation guide](installation.md#native-codex-adapter).
+For an existing checked intent record, create `.omx/lodestar-compaction.json`
+in that checkout using the exact host-provided session ID and absolute root:
 
-With the selected compatible Node executable, run:
-
-```text
-node "<OMX-runtime-root>/dist/scripts/lodestar-compaction-preview.js" --cwd "<project-root>" --canonical-session "<actual-host-session>" --native-session "<actual-native-session>"
+```json
+{
+  "version": 1,
+  "project_root": "<absolute-project-root>",
+  "session_id": "<actual-native-session-id>",
+  "intent_record_id": "<existing-checked-intent-record-id>"
+}
 ```
 
-Replace the placeholders with the installed runtime root and actual host-provided
-session IDs. Preview reports the exact generated context, included record versions,
-section sizes, omissions, required reads, latest attempt and last confirmed
-receipt. It neither writes a checkpoint nor replays a request. Automatic
-capture/resume depends on the activated host lifecycle; preview is optional.
-Preview and checkpoint content may be private; they are not redacted support logs.
+The optional `database` field is only for an explicit disposable database inside
+that checkout. Ordinary sessions use the configured native store. Do not guess
+session or intent IDs. On a matching startup, resume or compaction the hook
+reads the bound context and provides required follow-up pointers; a checkpoint
+is saved only when a changed bound projection warrants it. No host restart,
+agent orchestration, or automatic transcript capture is performed by Lodestar.
 
-If the bridge, hook activation or binding is missing, or injection is unavailable,
+If the hook activation or binding is missing, or injection is unavailable,
 use the configured Node executable and CLI entry with these public read arrays:
 
 ```json

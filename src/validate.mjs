@@ -109,6 +109,12 @@ export function validateIdentifier(value, field = "id") {
   return validString(value, field);
 }
 
+// A folder keeps the exact name the file system gave it. macOS and some Linux folders
+// hold accents in pieces, and rewriting that would name another folder.
+export function validateFolder(value, field = "checkout") {
+  return validString(value, field, { requireNfc: false });
+}
+
 export function validateType(value, field = "type") {
   return validString(value, field);
 }
@@ -216,7 +222,7 @@ export function validateSemantics(value, field = "semantics") {
     validateScope(semantics.applicability.project, `${field}.applicability.project`);
   }
   if (semantics.applicability.checkout !== null) {
-    validateIdentifier(semantics.applicability.checkout, `${field}.applicability.checkout`);
+    validateFolder(semantics.applicability.checkout, `${field}.applicability.checkout`);
   }
   return semantics;
 }

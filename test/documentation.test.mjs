@@ -10,27 +10,28 @@ import { validatePutInput } from "../src/validate.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 
-test("current local candidate has one dated changelog entry and exact artifact installation guidance", async () => {
+test("the current release has one dated changelog entry and exact installation guidance", async () => {
   const { version } = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
   const changelog = await readFile(path.join(root, "CHANGELOG.md"), "utf8");
   const entries = [...changelog.matchAll(/^## ([^\r\n]*)/gmu)]
     .filter((match) => match[1].startsWith(`${version} - `));
   assert.equal(entries.length, 1, "Current changes must share one release entry");
-  const candidateDate = entries[0][1].slice(version.length + 3);
-  assert.match(candidateDate, /^\d{4}-\d{2}-\d{2}$/u);
-  assert.equal(new Date(candidateDate).toISOString().slice(0, 10), candidateDate);
+  const releaseDate = entries[0][1].slice(version.length + 3);
+  assert.match(releaseDate, /^\d{4}-\d{2}-\d{2}$/u);
+  assert.equal(new Date(releaseDate).toISOString().slice(0, 10), releaseDate);
   const notes = await readFile(path.join(root, `docs/releases/v${version}.md`), "utf8");
-  const dated = notes.match(/^Candidate date: (\d{4}-\d{2}-\d{2})\.?$/mu);
-  assert.equal(dated?.[1], candidateDate, "Release notes and changelog must agree on the candidate date");
+  const dated = notes.match(/^Release date: (\d{4}-\d{2}-\d{2})\.?$/mu);
+  assert.equal(dated?.[1], releaseDate, "Release notes and changelog must agree on the date");
   for (const file of ["docs/guide.md", "docs/installation.md", `docs/releases/v${version}.md`]) {
     const text = await readFile(path.join(root, file), "utf8");
-    assert.ok(text.includes(`npm install --global --ignore-scripts "<candidate-directory>/lodestar-agent-context-${version}.tgz"`), file);
+    assert.ok(text.includes(`npm install --global --ignore-scripts "<download-directory>/lodestar-agent-context-${version}.tgz"`), file);
+    assert.ok(text.includes(`npm install --global --ignore-scripts lodestar-agent-context@${version}`), file);
     assert.ok(text.includes("https://github.com/VerbalChainsaw/Lodestar/releases/tag/v3.0.0"), file);
     assert.match(text, /Node\.js 24\.15\.0/u);
     assert.match(text, /\.NET 10\s+Desktop\s+Runtime \(x64\)/u);
     assert.match(text, /PowerShell 7/u);
-    assert.match(text, /local candidate/iu, file);
-    assert.match(text, /has not been published to\s+npm or GitHub/iu, file);
+    // What ships must read like a release: npm never replaces a published version.
+    assert.doesNotMatch(text, /<candidate-|verified local candidate|has not been published|not (?:yet )?listed/iu, file);
     assert.ok(!text.includes(`npm install --global lodestar-agent-context@${version}`), file);
     assert.ok(!text.includes(`https://github.com/VerbalChainsaw/Lodestar/releases/tag/v${version}`), file);
   }
@@ -136,9 +137,8 @@ test("current package guidance includes the canonical FAQ, troubleshooting and m
   }
   const toolchain = await readFile(path.join(root, "managed-assets/skills/lodestar/references/toolchain.md"), "utf8");
   const installation = toolchain.slice(0, toolchain.indexOf("```bash"));
-  assert.match(installation, /Do not substitute\s+a local candidate version until its matching package has been published/iu,
-    'npm example must distinguish the retained release from an unpublished candidate');
-  assert.match(installation, /candidate.*tarball/isu, 'current local evaluation needs an exact candidate path');
+  assert.match(installation, /Install the release from npm/u);
+  assert.ok(toolchain.includes(`npm install --global --ignore-scripts lodestar-agent-context@${packageJson.version}\n`), "the packaged guide must install its own version");
 });
 
 test("Windows application manifest identity agrees with the release assembly version", async () => {

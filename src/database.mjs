@@ -82,7 +82,25 @@ function configureWriter(db, file) {
   if (file !== ":memory:") db.exec("PRAGMA journal_mode = DELETE");
 }
 
-export function openConnection(
+// A process that was killed while saving leaves SQLite's own undo journal behind. Only a
+// connection that may write can apply it, so one is opened for exactly that. Every save
+// that was confirmed is already in the file; only the unfinished one is undone. Inspections
+// (doctor, upgrade --check) don't ask for this, so they leave both files exactly as they are.
+function finishInterrupted(file) {
+  const db = new DatabaseSync(nativeDatabasePath(file), { timeout: DATABASE_BUSY_TIMEOUT_MS, allowExtension: false });
+  try { db.prepare("SELECT count(*) FROM sqlite_schema").get(); } finally { db.close(); }
+}
+
+export function openConnection(file, options = {}) {
+  try { return connect(file, options); }
+  catch (error) {
+    if (!options.recover || error?.code !== "database_recovery_required") throw error;
+    try { finishInterrupted(file); } catch { throw error; }
+    return connect(file, options);
+  }
+}
+
+function connect(
   file,
   {
     readOnly = false,
@@ -318,7 +336,7 @@ export async function openReadDatabase(file) {
       },
     );
   }
-  const db = openConnection(file, { readOnly: true });
+  const db = openConnection(file, { readOnly: true, recover: true });
   try {
     assertSupportedSchema(db, file);
     return db;
@@ -330,7 +348,7 @@ export async function openReadDatabase(file) {
   }
 }
 
-export async function openDiagnosticDatabase(file) {
+export async function openDiagnosticDatabase(file, { recover = false } = {}) {
   if (!await existingFile(file)) {
     throw lodestarError(
       "database_not_found",
@@ -342,7 +360,7 @@ export async function openDiagnosticDatabase(file) {
       },
     );
   }
-  const db = openConnection(file, { readOnly: true });
+  const db = openConnection(file, { readOnly: true, recover });
   try {
     db.prepare("SELECT name FROM sqlite_schema LIMIT 1").get();
     return db;
@@ -424,6 +442,22 @@ export function initializeConnection(
   );
 }
 
+async function readInitializedDatabase(file) {
+  const db = await openReadDatabase(file);
+  try {
+    const metadata = readMetadata(db, file);
+    return {
+      database: file,
+      schema_version: Number(metadata.schema_version),
+      created: false,
+      created_at: metadata.created_at,
+      database_instance_id: metadata.database_instance_id,
+    };
+  } finally {
+    db.close();
+  }
+}
+
 export async function initializeDatabase(
   file,
   {
@@ -432,23 +466,17 @@ export async function initializeDatabase(
 ) {
   let resumableEmptyFile = false;
   if (await existingFile(file)) {
-    let existing;
+    const wasEmpty = await databaseFileIsEmpty(file);
     try {
-      existing = openConnection(file, { readOnly: true });
-      assertSupportedSchema(existing, file);
-      const metadata = readMetadata(existing, file);
-      return {
-        database: file,
-        schema_version: Number(metadata.schema_version),
-        created: false,
-        created_at: metadata.created_at,
-        database_instance_id: metadata.database_instance_id,
-      };
+      return await readInitializedDatabase(file);
     } catch (error) {
-      if (!await databaseFileIsEmpty(file)) throw error;
+      if (!await databaseFileIsEmpty(file)) {
+        // A concurrent first writer can commit between the empty metadata
+        // read and the size check. Reopen once; never admit an unrelated file.
+        if (wasEmpty && error?.code === "invalid_database") return await readInitializedDatabase(file);
+        throw error;
+      }
       resumableEmptyFile = true;
-    } finally {
-      existing?.close();
     }
   }
 
@@ -485,21 +513,10 @@ export async function initializeDatabase(
       || error?.code === "database_rollback_failed"
       || error?.code === "database_connection_cleanup_failed";
     if (requiresReconciliation) throw error;
-    let existing;
     try {
-      existing = await openReadDatabase(file);
-      const metadata = readMetadata(existing, file);
-      return {
-        database: file,
-        schema_version: Number(metadata.schema_version),
-        created: false,
-        created_at: metadata.created_at,
-        database_instance_id: metadata.database_instance_id,
-      };
+      return await readInitializedDatabase(file);
     } catch {
       // Preserve the initialization error when no concurrent creator won.
-    } finally {
-      existing?.close();
     }
     throw error?.name === "LodestarError"
       ? error

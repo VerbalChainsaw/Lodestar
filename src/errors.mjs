@@ -21,6 +21,7 @@ const COMPLETE_IDENTIFIER_CODES = new Set([
   "subject_conflict",
 ]);
 const INPUT_ERROR_CODES = new Set([
+  "interface_config_invalid",
   "direction_required",
   "identity_required",
   "interactive_terminal_required",
@@ -40,6 +41,8 @@ const INPUT_ERROR_CODES = new Set([
   "unsupported_numeric_value",
 ]);
 const CONFLICT_ERROR_CODES = new Set([
+  "install_local_changes",
+  "maintenance_destination_exists",
   "database_epoch_conflict",
   "database_instance_conflict",
   "decision_conflict",

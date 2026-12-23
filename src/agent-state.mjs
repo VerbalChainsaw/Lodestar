@@ -1,9 +1,10 @@
-import { statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 
 import { readAgentBootstrap, checkRecordSources, nativeInstructionSources, requiredSourceBundle } from "./bootstrap.mjs";
 import { initializeDatabase, normalizeDatabaseBusyError, openDiagnosticDatabase, openReadDatabase,
   openWriteDatabase, readMetadata } from "./database.mjs";
+import { sqliteError } from "./database-schema.mjs";
 import { orientationStart, startupBrief } from "./orientation.mjs";
 import { diagnoseDatabase } from "./doctor.mjs";
 import { decisionMutation, decisionProjection } from "./decision.mjs";
@@ -56,7 +57,8 @@ export async function withDatabase(open, file, operation, { read = false } = {})
     } catch { /* The original database error remains authoritative. */ }
     try { identifiers.revision = currentRevision(db); }
     catch { /* Revision may be unavailable on a damaged database. */ }
-    throw decorateError(normalizeDatabaseBusyError(error, file), identifiers);
+    // A raw SQLite failure, such as a damaged page, names itself instead of "could not complete".
+    throw decorateError(error?.code === "ERR_SQLITE_ERROR" ? sqliteError(error, file) : normalizeDatabaseBusyError(error, file), identifiers);
   } finally { db.close(); }
 }
 const cwd = (options) => options["--cwd"] ?? process.cwd();
@@ -429,7 +431,9 @@ export async function dispatch(command, { options, positionals }, database, io) 
   }
   if (command === "doctor" && options["--migration-preflight"]) return operationResult(await (await upgrade()).migrationPreflight(database));
   if (command === "doctor" && options["--recovery-preflight"]) {
-    return operationResult(await (await upgrade()).recoveryPreflight(database, resolveInputPath(options["--source"])));
+    const source = resolveInputPath(options["--source"]);
+    if (!existsSync(source)) throw lodestarError("database_not_found", "The --source database does not exist.", { identifiers: { database: source }, action: "Give the path of the accepted database." });
+    return operationResult(await (await upgrade()).recoveryPreflight(database, source));
   }
   if (command === "doctor") return withDatabase(openDiagnosticDatabase, database, (db) => {
     const result = diagnoseDatabase(db, { database, quick: options["--quick"] === true });

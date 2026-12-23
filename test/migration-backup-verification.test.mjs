@@ -121,7 +121,7 @@ test("backup fails safely for occupied directories and unusable parent paths", a
   await writeFile(path.join(occupied, "keep"), "keep");
   await assert.rejects(createMigrationBackup(file, occupied));
   await assert.rejects(createMigrationBackup(file, path.join(directory, "missing", "backup.db")),
-    ({ code }) => code === "migration_backup_failed");
+    ({ code, message }) => code === "invalid_path" && /folder for the backup does not exist/u.test(message));
   assert.deepEqual(await readFile(file), before);
   assert.equal(await readFile(path.join(occupied, "keep"), "utf8"), "keep");
   assert.deepEqual((await readdir(directory)).sort(), ["occupied", "source.db"]);
