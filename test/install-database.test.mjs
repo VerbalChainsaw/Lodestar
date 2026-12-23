@@ -6,7 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { SCHEMA_V4_SQL } from "../src/schema.mjs";
-import { migrationPreflight } from "../src/schema-migration.mjs";
+import { migrationPreflight } from "../src/upgrade/schema-migration.mjs";
 import { prepareInstallDatabase } from "../src/install-database.mjs";
 import { openConnection, admittedTransaction } from "../src/database.mjs";
 import { archivedReceiptPointer } from "../src/receipt-storage.mjs";

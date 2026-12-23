@@ -10,7 +10,8 @@
         "algorithm": "sha256",
         "value": "fcd88c28e5de01cbf2f76428dd0f4a178c4ce03eee203872d6d01f1538fed64c"
       },
-      "payload_root": "skills/adderall",
+      "payload_root": "addons/director/adderall",
+      "addon": "director",
       "files": [
         {
           "path": "SKILL.md",
@@ -26,7 +27,7 @@
       "source_entrypoint": "skills/center-audit/SKILL.md",
       "source_identity": {
         "algorithm": "sha256",
-        "value": "631866805aa15249f4fd3d79ff6c28dd62c31a84a757af82f09ec0ebcca9a20d"
+        "value": "331f0ada66f5ba4b55109aa5ecbf1048b8622d11f8fa9ac4fbe285258adcc36b"
       },
       "payload_root": "skills/center-audit",
       "files": [
@@ -102,8 +103,8 @@
         },
         {
           "path": "SKILL.md",
-          "bytes": 31635,
-          "sha256": "a65768d368a71bde537d3cd5a552344a129c5d0aa044bfdf206b497c800828cb"
+          "bytes": 31814,
+          "sha256": "27c8047d55189cde7aa7a389330eab2302073c3115840ffce294b333e47e914f"
         }
       ],
       "distribution_owner": "npm:lodestar-agent-context"
@@ -114,14 +115,14 @@
       "source_entrypoint": "skills/codeplan/SKILL.md",
       "source_identity": {
         "algorithm": "sha256",
-        "value": "4e384f9e789b31833333fde544e1afc27df4470756e98ec44096c5db5628e8a8"
+        "value": "0bde48c1974c79a920f8eaf671985938566f2da9caab5a46a2413560bbd5298a"
       },
       "payload_root": "skills/codeplan",
       "files": [
         {
           "path": "SKILL.md",
-          "bytes": 27171,
-          "sha256": "5cf5982709eac36af68751ef1349e8c1c6ff7b22b30cbd3aaaf6c1eb205dd38f"
+          "bytes": 27318,
+          "sha256": "0a169239b0f9e93a2547252043c2c7f9bb69573326b842cc221e1ffd9a60cf1a"
         }
       ],
       "distribution_owner": "npm:lodestar-agent-context"
@@ -132,9 +133,10 @@
       "source_entrypoint": "skills/director-protocol/SKILL.md",
       "source_identity": {
         "algorithm": "sha256",
-        "value": "b76f690f4b1758e9a2a272f46a4b43b7e07ee7efd89bbbebab223006657ffcaa"
+        "value": "e98e39f08a03ee115cfb1a1f538e7ce593be2b5a43c142a86a5e7bf7d2700fef"
       },
-      "payload_root": "skills/director-protocol",
+      "payload_root": "addons/director/director-protocol",
+      "addon": "director",
       "files": [
         {
           "path": "agents/openai.yaml",
@@ -143,8 +145,8 @@
         },
         {
           "path": "SKILL.md",
-          "bytes": 1049,
-          "sha256": "ba85754aedd2d4e793ab788ce28ce4b92aca27ed3b603adace4930fd3f9a6664"
+          "bytes": 1189,
+          "sha256": "a68f016be8ba846787deb95101227546f4b881f0ef03aa148fd9954652089c5d"
         }
       ],
       "distribution_owner": "npm:lodestar-agent-context"
@@ -155,7 +157,7 @@
       "source_entrypoint": "skills/ladder-audit/SKILL.md",
       "source_identity": {
         "algorithm": "sha256",
-        "value": "f83a97f6a974bee79c4aa2170bca32285deab8742623b52fd51acc33c0dd1e70"
+        "value": "f5e522c79bcc2a68cf6f419e97ae75785e889ca7a2a36b433f9d5a51e2a236aa"
       },
       "payload_root": "skills/ladder-audit",
       "files": [
@@ -176,8 +178,8 @@
         },
         {
           "path": "SKILL.md",
-          "bytes": 16214,
-          "sha256": "6585ab870b6b224a80a23f4a110c7934d34a7e8ea300420aeba3839300b63ae6"
+          "bytes": 16356,
+          "sha256": "d15deab842f2b94303bd03368fa8d7eb82fa829243df6b69eabb5e4202d10975"
         }
       ],
       "distribution_owner": "npm:lodestar-agent-context"
@@ -188,7 +190,7 @@
       "source_entrypoint": "skills/lodestar/SKILL.md",
       "source_identity": {
         "algorithm": "sha256",
-        "value": "68993e946102787df5b4bc46f638b17a6a5dfa33a219e79991a31412941ad7d2"
+        "value": "5f99484f793e21047ac3ad6e1e8fda8d6d53a2bffd826d668ca81c7284cf51f8"
       },
       "payload_root": "skills/lodestar",
       "files": [
@@ -199,13 +201,13 @@
         },
         {
           "path": "assets/templates/_stub-pattern.AGENTS.md",
-          "bytes": 2047,
-          "sha256": "359b46656f1dae578f3e560e506cf67a960409a48d2ff7a0e92e26025c38ec18"
+          "bytes": 577,
+          "sha256": "88e24007a5645c7e45261775b09347aae560e278e68769b0e5dce9d5ea245a9f"
         },
         {
           "path": "assets/templates/AGENTS.template.md",
-          "bytes": 5570,
-          "sha256": "20a63e7cafefd7fe72c2300ee50e19bf93bac38efb064d532d309d46abb9a16a"
+          "bytes": 5566,
+          "sha256": "b459205d9f6deed1441804425ceca9b9fb66543764096c511ad9b34063063139"
         },
         {
           "path": "assets/templates/CLAUDE.template.md",
@@ -214,8 +216,8 @@
         },
         {
           "path": "assets/templates/SOUL.template.md",
-          "bytes": 4275,
-          "sha256": "9c398720ce3d29bf10c3aefc739e8b9c17dc9baf2af06bac7957f54cf366b409"
+          "bytes": 4267,
+          "sha256": "239772f4d5e27e49254d5b621c64b781abf5ff9e0a5c1a81907a713050eb8d6e"
         },
         {
           "path": "references/bootstrap-and-failures.md",
@@ -224,13 +226,18 @@
         },
         {
           "path": "references/continuity.md",
-          "bytes": 11985,
-          "sha256": "8afd4c5a078987717a6ff1c6b077fb72c8d286af48f34ef3ab4fcf3edb04465c"
+          "bytes": 11981,
+          "sha256": "34c3b9842c1ff800db312f9d2b7727ef83606eb0231d4b3c0532763e7dfac443"
         },
         {
           "path": "references/decisions.md",
           "bytes": 1792,
           "sha256": "863a754405709a41c1bbb4013359daf0f1a6129ea97edbcccbdffc1fdc072488"
+        },
+        {
+          "path": "references/full-contract.md",
+          "bytes": 9338,
+          "sha256": "632a9d21d227f4bade4e2f3e07d8d03bcf269f3dbeab8565a04ba1c4769429dd"
         },
         {
           "path": "references/knowledge.md",
@@ -249,13 +256,13 @@
         },
         {
           "path": "references/work-presence.md",
-          "bytes": 1711,
-          "sha256": "8a7c675cafe253b6dac34219d29deeae9af6ea7c5403cb5ece187344a8fcb456"
+          "bytes": 1713,
+          "sha256": "9ede9e4c316d80019a4ab9b13e73c46758ae61ebfc35385a7451517a000ef2a7"
         },
         {
           "path": "SKILL.md",
-          "bytes": 9193,
-          "sha256": "346065c2704c0b2fdf2a1db6fb08a16437ca9f276825ebb25bca783d6cef2fe0"
+          "bytes": 2006,
+          "sha256": "ec5f366d687a94d19bee6c4238df86e0d5734f6f3cdeeceb902b0c8ec843f4af"
         }
       ],
       "distribution_owner": "npm:lodestar-agent-context"

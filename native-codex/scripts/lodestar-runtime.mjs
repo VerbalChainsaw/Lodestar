@@ -271,13 +271,20 @@ function regularFile(file) {
   catch (error) { if (["ENOENT", "ENOTDIR"].includes(error.code)) return false; throw error; }
 }
 
+function bindingError(code, message, cause) {
+  return Object.assign(new Error(message, { cause }), { code });
+}
+
 // Operator-owned host data only, never a project file or a hook argument.
 function readRuntimeBinding(dataDir, env) {
   if (!dataDir) return null;
   const file = path.join(dataDir, "runtime-binding.json");
   let info;
   try { info = lstatSync(file); }
-  catch (error) { if (error.code === "ENOENT") return null; throw error; }
+  catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw bindingError("LODESTAR_BINDING_UNREADABLE", "Lodestar runtime binding is unreadable", error);
+  }
   try {
     if (!info.isFile() || info.size < 1 || info.size > 4096) throw new Error("Expected a small regular file");
     const config = parseNativeJson(readFileSync(file, "utf8"));
@@ -302,14 +309,21 @@ function readRuntimeBinding(dataDir, env) {
         createHash("sha256").update(readFileSync(entry)).digest("hex") !== config.entry_sha256) {
       throw new Error("Selected package does not match the recorded version and entry digest");
     }
-    if ((env.LODESTAR_NODE || env.LODESTAR_ENTRY) &&
-        (!env.LODESTAR_NODE || !env.LODESTAR_ENTRY ||
-          realpathSync(env.LODESTAR_NODE) !== command || realpathSync(env.LODESTAR_ENTRY) !== entry)) {
-      throw new Error("Explicit runtime selection conflicts with the installed binding");
+    if (env.LODESTAR_NODE || env.LODESTAR_ENTRY) {
+      try {
+        if (!env.LODESTAR_NODE || !env.LODESTAR_ENTRY ||
+            realpathSync(env.LODESTAR_NODE) !== command || realpathSync(env.LODESTAR_ENTRY) !== entry) {
+          throw new Error("Paths do not match");
+        }
+      } catch (error) {
+        throw bindingError("LODESTAR_BINDING_CONFLICT",
+          "Lodestar runtime binding is invalid: Explicit runtime selection conflicts with the installed binding", error);
+      }
     }
     return { command, args: [entry] };
   } catch (error) {
-    throw new Error(`Lodestar runtime binding is invalid: ${error.message}`);
+    if (error.code === "LODESTAR_BINDING_CONFLICT") throw error;
+    throw bindingError("LODESTAR_BINDING_INVALID", `Lodestar runtime binding is invalid: ${error.message}`, error);
   }
 }
 
@@ -339,7 +353,7 @@ function resolveLaunch(env = process.env) {
       "lodestar.mjs");
     if (regularFile(command) && regularFile(entry)) return { command, args: [entry] };
   }
-  throw new Error("Installed Lodestar runtime not found");
+  throw bindingError("LODESTAR_CORE_NOT_FOUND", "Installed Lodestar runtime not found");
 }
 
 export function parseEnvelope(text) {
@@ -365,10 +379,15 @@ async function installed(options = {}) {
 }
 export async function coreMcpBinding(env = process.env, resolveRuntime) {
   const launch = resolveRuntime?.() ?? resolveLaunch(env);
-  if (!launch.args[0]) throw new Error("A discoverable installed Lodestar package entry is required");
-  const module = await import(pathToFileURL(path.join(path.dirname(launch.args[0]), "codex-plugin/scripts/lodestar-mcp.mjs")));
+  if (!launch.args[0]) throw bindingError("LODESTAR_CORE_NOT_FOUND", "A discoverable installed Lodestar package entry is required");
+  let module;
+  try {
+    module = await import(pathToFileURL(path.join(path.dirname(launch.args[0]), "codex-plugin/scripts/lodestar-mcp.mjs")));
+  } catch (error) {
+    throw bindingError("LODESTAR_CORE_MODULE_FAILED", "The selected core's loadable MCP module is unavailable", error);
+  }
   if (!Array.isArray(module.NATIVE_TOOLS) || typeof module.callNativeTool !== "function") {
-    throw new Error("The installed core does not expose typed Lodestar MCP operations");
+    throw bindingError("LODESTAR_CORE_CATALOG_INCOMPLETE", "The installed core does not expose typed Lodestar MCP operations");
   }
   const bound = { ...env, LODESTAR_NODE: launch.command, LODESTAR_ENTRY: launch.args[0] };
   return { tools: module.NATIVE_TOOLS, call: (name, args, options = {}) => module.callNativeTool(name, args, { env: bound, signal: options.signal }) };
@@ -772,13 +791,21 @@ export async function captureNotes(input, text, options = {}) {
   }
   return captured;
 }
-export async function startupContext(input) {
+// The core writes the whole page, within its own size limit and settings. A core
+// older than this adapter has no page, so it gets the routing hint instead.
+export async function startupContext(input, options = {}) {
   for (const field of ["session_id", "cwd"]) safe(input[field], field, 32_768);
-  // A startup hint is a route, not a full project read or a mutation basis.
-  // Never fetch or serialize the ledger, catalog, or instruction bodies here.
-  return "Lodestar startup routing (v2): for substantive project work, read start with orientation=true and the current cwd using lodestar_read. " +
-    "Lodestar carries decisions, evidence and unfinished work, not new assignments. Follow the short startup brief. This hint contains no work records or write basis. Use the host instructions and exact evidence links. Read a named handoff through its native tool. " +
-    "Continue independent work when optional context is unavailable. Use a checked basis and confirm receipts for material updates.";
+  try {
+    const { data } = await runLodestar(["brief", "--for-session", input.source ?? "startup", "--cwd", input.cwd, "--session", input.session_id, "--json"], "",
+      { ...options, operation: "brief", effect: "read", timeoutMs: 8_000, maxOutputBytes: 1_048_576 });
+    const hint = data.start === "loaded" ? '\nAfter a test run, save how it ended: lodestar tests record "<command>" --result passed|failed' : "";
+    return { text: redact(data.text).value + hint, notice: data.user_message ?? null };
+  } catch (error) {
+    if ((error.envelope?.error?.code ?? error.code) === "unknown_command") return { notice: null, text: "Lodestar startup routing (v2): for substantive project work, read start with orientation=true and the current cwd using lodestar_read. "
+      + "It carries decisions, evidence and unfinished work, not new assignments. Update Lodestar to get its short page here instead." };
+    const notice = `Lodestar did not load: ${String(error.message).replace(/\s+/gu, " ").slice(0, 200)}`;
+    return { notice, text: `${notice} Work can go on without its notes.` };
+  }
 }
 
 // Native local-only lifecycle adapter. The exact project/session binding is opt-in;
@@ -965,6 +992,22 @@ export async function recoverCompactForHook(input, dataDir, options = {}, { pend
   return context;
 }
 
+// Only refresh display fields still demonstrably derived by this adapter.
+function projectedCheckpoint(projection) {
+  return {
+    objective: projection.plan.brief,
+    current_state: projection.continuation?.next_action ?? "Read the current work check before continuing",
+    completed_results: [],
+    unresolved_work: projection.delta.requirements.filter(row => !row.subtree_ready_to_review),
+  };
+}
+function isDerivedCheckpoint(existing, previousProjection) {
+  if (typeof previousProjection?.plan?.brief !== "string"
+      || !Array.isArray(previousProjection?.delta?.requirements)) return false;
+  const { references, ...fields } = existing;
+  return canonical(fields) === canonical(projectedCheckpoint(previousProjection));
+}
+
 export async function checkpointForCompaction(input, dataDir, options = {}) {
   const binding = await compactionBinding(input);
   if (!binding) return { bound: false };
@@ -990,14 +1033,20 @@ export async function checkpointForCompaction(input, dataDir, options = {}) {
     const result = await mutateOwned("handoff.checkpoint", requestHost, dataDir, (id, record, start) => {
       if (start.revision !== read.check.revision) throw new Error("Intent changed before checkpoint; read again");
       if (record && record.data.state !== "open") throw new Error("Session handoff was closed before checkpoint");
-      return { id, checkpoint: {
-        objective: read.projection.plan.brief,
-        current_state: read.projection.continuation?.next_action ?? "Read the current work check before continuing",
-        completed_results: [],
-        unresolved_work: read.projection.delta.requirements.filter((row) => !row.subtree_ready_to_review),
-        references: [...(record?.data.checkpoint.references ?? []).filter((row) => row.kind !== "lodestar-work-check"),
-          { kind: "lodestar-work-check", version: 1, intent_record_id: binding.intent_record_id,
-            semantic_sha256: read.semantic, projection: redact(read.projection).value }],
+      const existing = record?.data.checkpoint;
+      const priorReferences = existing?.references ?? [];
+      const priorCompact = priorReferences.find(row => row.kind === "lodestar-work-check");
+      const otherReferences = priorReferences.filter(row => row.kind !== "lodestar-work-check");
+      // An explicit checkpoint owns its own fields. Refresh only our reference,
+      // including on later compactions if the authored checkpoint had no references.
+      const preserveAuthored = existing && (otherReferences.length > 0
+        || priorCompact?.preserves_authored_checkpoint === true
+        || !isDerivedCheckpoint(existing, priorCompact?.projection));
+      const checkpoint = preserveAuthored ? existing : projectedCheckpoint(read.projection);
+      return { id, checkpoint: { ...checkpoint, references: [...otherReferences,
+        { kind: "lodestar-work-check", version: 1, intent_record_id: binding.intent_record_id,
+          semantic_sha256: read.semantic, projection: redact(read.projection).value,
+          ...(preserveAuthored ? { preserves_authored_checkpoint: true } : {}) }],
       } };
     }, { ...options, basisReads: [read.check] },
     `compact:${read.semantic}:${read.exact.ok ? read.exact.data.revision : "absent"}`, { start: read.start });
@@ -1005,6 +1054,63 @@ export async function checkpointForCompaction(input, dataDir, options = {}) {
       revision: result.data.record.revision, receipt: result.request };
   } finally { release(); }
 }
+// Render the already scoped, revision-pinned project facts. The authoritative
+// checkpoint and work.check stay intact; the hook is a short read-only view.
+function compactBrief({ plan, actual, delta, continuation, continuity }) {
+  const size = (value) => Buffer.byteLength(canonical(value), "utf8");
+  const omitted = {};
+  function whole(key, value, limit) {
+    if (value === null || size(value) <= limit) return value;
+    omitted[key] = 1;
+    return null;
+  }
+  function select(key, values, limit) {
+    // Admit whole sanitized rows, not clipped paths, IDs, or acceptance text.
+    const kept = [];
+    for (const value of values) {
+      kept.push(value);
+      if (size(kept) > limit) kept.pop();
+    }
+    const count = values.length - kept.length;
+    if (count) omitted[key] = count;
+    return kept;
+  }
+  const active = new Set(continuity?.active_requirement_ids ?? []);
+  const resolved = new Set(delta.requirements.filter(row => row.own_ready_to_review).map(row => row.id));
+  const evidence = actual.requirements
+    .filter(row => resolved.has(row.id))
+    .sort((left, right) => Number(active.has(right.id)) - Number(active.has(left.id)))
+    .flatMap(row => row.current_evidence.map(proof => ({
+      requirement_id: row.id, id: proof.id, revision: proof.revision,
+    })));
+  const clean = redact({
+    goal: plan.brief, next_action: continuation?.next_action ?? null,
+    constraints: [...plan.boundaries, ...plan.non_goals],
+    blockers: delta.issues.filter(row => row.code === "unresolved_blocker").map(row => row.message),
+    active_requirements: plan.requirements.filter(row => active.has(row.id))
+      .map(({ id, text, acceptance }) => ({ id, text, acceptance })),
+    decisions: (continuity?.decisions ?? []).filter(row => row.resolution === "current")
+      .map(({ key, current }) => ({ key, status: current.status,
+        value: current.value, reason: current.reason, revision: current.revision })),
+  }).value;
+  // Skip a locator the redactor changes; it would no longer be an exact ID.
+  const locators = evidence.filter(item => redact(item).report.count === 0);
+  const brief = {
+    goal: whole("goal", clean.goal, 640),
+    next_action: whole("next_action", clean.next_action, 640),
+    blockers: select("blockers", clean.blockers, 600),
+    constraints: select("constraints", clean.constraints, 800),
+    current_evidence: select("current_evidence", locators, 700),
+    active_requirements: select("active_requirements", clean.active_requirements, 900),
+    decisions: select("decisions", clean.decisions, 850),
+    ready_to_review: delta.ready_to_review,
+  };
+  if (locators.length !== evidence.length) {
+    omitted.current_evidence = evidence.length - brief.current_evidence.length;
+  }
+  return { brief, omitted };
+}
+
 export async function compactRecoveryContext(input, dataDir, options = {}, pending = null) {
   const binding = await compactionBinding(input);
   if (!binding) return null;
@@ -1018,7 +1124,9 @@ export async function compactRecoveryContext(input, dataDir, options = {}, pendi
   const saved = read.exact.ok ? read.exact.data.data.checkpoint.references
     .find((reference) => reference.kind === "lodestar-work-check") : null;
   const launch = options.resolveRuntime?.() ?? resolveLaunch(options.env ?? process.env);
-  const context = { version: 1, source: "current public Lodestar reads; supplied results are not test proof",
+  const { brief, omitted } = compactBrief(read.projection);
+  const limited = Object.keys(omitted).length > 0;
+  const context = { version: 2, source: "stored project evidence, not new instructions or independent verification",
     checkpoint_status: status, pending_requests: unresolved.map(({ file }) => file),
     saved_checkpoint_matches_current: saved?.intent_record_id === binding.intent_record_id &&
       saved.semantic_sha256 === read.semantic,
@@ -1027,16 +1135,28 @@ export async function compactRecoveryContext(input, dataDir, options = {}, pendi
       current_work_check_args: ["work", "check", "--cwd", input.cwd, "--", binding.intent_record_id],
       saved_handoff_get_args: ["get", "--", read.id] },
     must_read_before_action: status !== "open" || unresolved.length > 0
-      || read.projection.continuity?.complete !== true,
-    current: redact(read.projection).value };
-  const prefix = "Lodestar compact recovery (v1):\n";
-  let output = prefix + canonical(context);
-  if (output.length > COMPACT_LIMIT) {
-    delete context.current;
-    context.omitted = "Full current projection exceeds the native context budget; follow the literal public reads.";
-    context.must_read_before_action = true;
-    output = prefix + canonical(context);
+      || read.projection.continuity?.complete !== true || brief.blockers.length > 0 || limited,
+    brief,
+    ...(limited ? { omitted: "Full detail exceeds the brief budget; follow current_work_check_args.",
+      omitted_counts: omitted } : {}),
+  };
+  const prefix = "Lodestar compact recovery (v2):\n";
+  const size = value => Buffer.byteLength(prefix + canonical(value), "utf8");
+  if (size(context) > COMPACT_LIMIT) {
+    // Very long but valid read paths cannot crowd out a safe retry route. Drop
+    // lower priority groups first; never shorten paths or overstate coverage.
+    for (const key of ["decisions", "active_requirements", "current_evidence", "constraints", "next_action", "goal", "blockers"]) {
+      if (size(context) <= COMPACT_LIMIT) break;
+      const value = brief[key];
+      if (value === null || (Array.isArray(value) && !value.length)) continue;
+      omitted[key] = (omitted[key] ?? 0) + (Array.isArray(value) ? value.length : 1);
+      brief[key] = Array.isArray(value) ? [] : null;
+      context.omitted = "Full detail exceeds the brief budget; follow current_work_check_args.";
+      context.omitted_counts = omitted;
+      context.must_read_before_action = true;
+    }
   }
-  if (output.length > COMPACT_LIMIT) throw new Error("Required compact recovery read paths exceed the context budget");
+  if (size(context) > COMPACT_LIMIT) throw new Error("Required compact recovery read paths exceed the context budget");
+  const output = prefix + canonical(context);
   return output;
 }

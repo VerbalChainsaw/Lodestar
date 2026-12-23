@@ -140,7 +140,7 @@ test('ordinary prompt and Stop can leave an armed handoff unchanged',async()=>{
  assert.deepEqual(await handleHook({...host,session_id,hook_event_name:'Stop',last_assistant_message:'Synthetic ordinary assistant turn'},data,offline),{continue:true});
  assert.equal((await read()).revision,before.revision);
 });
-test('pending notes deduplicate/max three, redact, quarantine; route-only startup without a database',async()=>{
+test('pending notes deduplicate/max three, redact, quarantine; startup without a database says so in one line',async()=>{
  const text='LODESTAR NOTE: one API_KEY=private\nLODESTAR NOTE: one API_KEY=private\nLODESTAR NOTE: two\nLODESTAR NOTE: three\nLODESTAR NOTE: four';
  assert.equal(extractNotes(text).length,3);assert.equal(await captureNotes(host,text,opts),3);assert.equal(await captureNotes(host,text,opts),3);
  const transport=await import(pathToFileURL(path.join(path.dirname(entry),'codex-plugin/scripts/lodestar-runtime.mjs')));
@@ -149,8 +149,8 @@ test('pending notes deduplicate/max three, redact, quarantine; route-only startu
  for(const source of ['startup','compact']){
   const result=await handleHook({...host,hook_event_name:'SessionStart',source},data,offline);
   assert.equal(result.continue,true);
-  assert.match(result.hookSpecificOutput.additionalContext,/^Lodestar startup routing \(v2\)/);
-  assert.match(result.hookSpecificOutput.additionalContext,/contains no work records or write basis/);
+  assert.match(result.hookSpecificOutput.additionalContext,/^Lodestar has nothing saved yet\./);
+  assert.ok(result.hookSpecificOutput.additionalContext.length<200);
  }
 });
 test('journal keeps exact requests and confirmed replay avoids duplicate dispatch',async()=>{

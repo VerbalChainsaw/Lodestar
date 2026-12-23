@@ -6,7 +6,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { SCHEMA_V4_SQL } from "../src/schema.mjs";
-import { migrationPreflight } from "../src/schema-migration.mjs";
+import { migrationPreflight } from "../src/upgrade/schema-migration.mjs";
 import { runCli } from "../src/cli.mjs";
 
 async function corruptSource(t, table, text) {

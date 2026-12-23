@@ -3,8 +3,17 @@
     "lodestar": {
       "cwd": ".",
       "command": "node",
-      "args": ["./scripts/lodestar-mcp.mjs"],
-      "type": "stdio"
+      "args": [
+        "./scripts/lodestar-mcp.mjs"
+      ],
+      "type": "stdio",
+      "env_vars": [
+        "LODESTAR_DB",
+        "LODESTAR_NODE",
+        "LODESTAR_ENTRY",
+        "LODESTAR_COMMAND",
+        "XDG_DATA_HOME"
+      ]
     }
   }
 }

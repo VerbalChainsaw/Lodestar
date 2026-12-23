@@ -1,6 +1,6 @@
 {
   "name": "lodestar",
-  "version": "3.0.8",
+  "version": "3.1.0",
   "description": "Native contract-5 tools and automatic project context guidance",
   "author": {
     "name": "VerbalChainsaw"
@@ -20,5 +20,6 @@
       "Use Lodestar automatically for substantive project orientation and evidence-backed updates when it is available."
     ]
   },
-  "mcpServers": "./.mcp.json"
+  "mcpServers": "./.mcp.json",
+  "hooks": "./hosts/codex-hooks.json"
 }

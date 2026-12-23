@@ -250,7 +250,7 @@ async function install(item, onProgress) {
 export async function setup({ apply = false, replaceLocal = false, wslShim, posixShim,
   onProgress, ...options } = {}) {
   const operatingGuide = readAgentBootstrap();
-  if (wslShim === undefined && posixShim === undefined) {
+  if (wslShim === undefined && posixShim === undefined && (options.skillNames === undefined || /(?:^|,)\s*core\s*(?:,|$)/u.test(String(options.skillNames)))) {
     const home = path.resolve(options.home ?? os.homedir());
     if (parseWslUncTarget(home)) wslShim = path.join(home, ".local", "bin", "lodestar");
     else if (process.platform === "win32") posixShim = path.join(home, ".local", "bin", "lodestar");

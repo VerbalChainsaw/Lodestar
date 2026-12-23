@@ -172,7 +172,7 @@ export function schemaVersionGuidance(file, actual) {
   if (actual === String(SCHEMA_V4_VERSION)) {
     const preflight_args = ["--db", file, "doctor", "--migration-preflight"];
     return { identifiers: { ...identifiers, preflight_args },
-      action: `Preserve the selected database at ${file} and pause its writers. Run lodestar with the exact arguments ${JSON.stringify(preflight_args)} for read-only schema-4 migration preflight, then follow README.md#storage-and-recovery to create a separate restore-tested backup and explicitly convert it.` };
+      action: `Preserve the selected database at ${file} and pause its writers. The command lodestar upgrade, given that path, saves a tested copy beside it and upgrades it; add --check to only look. To inspect first, run lodestar with the exact arguments ${JSON.stringify(preflight_args)} for a read-only migration preflight.` };
   }
   if (actual === String(SCHEMA_VERSION)) {
     return { identifiers,

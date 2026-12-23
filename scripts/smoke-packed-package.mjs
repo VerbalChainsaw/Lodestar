@@ -31,7 +31,7 @@ async function mutate(command, request) {
   return run([command, "--file", file]);
 }
 try {
-  run(["--help"]);
+  run(["--help", "--full"]);
   const home = path.join(directory, "home");
   const codexHome = path.join(home, ".codex");
   const metadataPath = path.join(home, ".agents", "skills", "lodestar", "agents", "openai.yaml");

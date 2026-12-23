@@ -49,8 +49,7 @@ test("start provides current guide and installation repair without writing files
   const after = await f.cli(args);
   assert.equal(after.value.data.installation.verified, true);
   assert.equal(after.value.data.installation.repair, null);
-  if (process.platform === "win32") assert.equal(after.value.data.installation.launchers[0].target,
-    path.join(home, ".local", "bin", "lodestar"));
+  assert.deepEqual(after.value.data.installation.launchers, [], "Targeted skill repair does not modify launchers.");
   await writeFile(path.join(home, ".agents", "skills", "lodestar", "SKILL.md"), "new local instructions");
   const changed = await f.cli(args);
   assert.equal(changed.value.data.installation.verified, false);

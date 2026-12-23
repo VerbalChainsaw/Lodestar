@@ -106,7 +106,7 @@ test("the package publishes one executable and the canonical managed assets", as
   assert.equal(manifest.contract, 5);
   assert.equal(manifest.skills.length, 6);
   for (const skill of manifest.skills) {
-    assert.ok(files.has(`managed-assets/${skill.source_entrypoint}`), `missing maintained skill: ${skill.name}`);
+    assert.ok(files.has(`managed-assets/${skill.payload_root}/SKILL.md`), `missing maintained skill: ${skill.name}`);
     for (const payload of skill.files) {
       assert.ok(files.has(`managed-assets/${skill.payload_root}/${payload.path}`),
         `missing manifested payload: ${skill.name}/${payload.path}`);
@@ -203,7 +203,7 @@ test("package metadata and bootstrap have one source of truth", async () => {
   const packageJson = JSON.parse(
     await readFile(path.join(ROOT, "package.json"), "utf8"),
   );
-  assert.deepEqual(packageJson.bin, { lodestar: "lodestar.mjs" });
+  assert.deepEqual(packageJson.bin, { lodestar: "lodestar.mjs", "lodestar-upgrade": "src/upgrade/cli.mjs" });
   assert.deepEqual(packageJson.publishConfig, { access: "public" });
   assert.equal(packageJson.version, LODESTAR_VERSION);
   for (const field of [

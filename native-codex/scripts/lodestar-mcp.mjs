@@ -45,6 +45,29 @@ const tools = HANDOFF_COMMANDS.map((command) => ({
     : { type: "object", additionalProperties: false, properties: {} },
 }));
 
+const statusTool = {
+  name: "lodestar_runtime_status",
+  description: "Check which Lodestar core tools this native adapter can expose and how to repair a failed runtime binding. Does not read or write project records.",
+  inputSchema: { type: "object", additionalProperties: false, properties: {} },
+  annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+};
+
+const bindingProblems = new Map(Object.entries({
+  LODESTAR_BINDING_UNREADABLE: ["The plugin's runtime-binding.json cannot be read.", "Check that Codex can read runtime-binding.json in this plugin's data directory."],
+  LODESTAR_BINDING_INVALID: ["The plugin's runtime-binding.json does not match a verified local core.", "Check its Node and package paths, package version and entry digest against the working local Lodestar install."],
+  LODESTAR_BINDING_CONFLICT: ["LODESTAR_NODE or LODESTAR_ENTRY conflicts with the plugin's runtime binding.", "Remove stale overrides or make the pair match runtime-binding.json."],
+  LODESTAR_CORE_NOT_FOUND: ["The native adapter cannot locate an installed Lodestar package entry.", "Select the working local Lodestar core in runtime-binding.json."],
+  LODESTAR_CORE_MODULE_FAILED: ["The selected core's MCP module failed to load.", "Point runtime-binding.json to a complete verified Lodestar package."],
+  LODESTAR_CORE_CATALOG_INCOMPLETE: ["The selected core does not expose all expected typed MCP operations.", "Select a Lodestar core that supplies describe, read, and mutate."],
+  LODESTAR_CORE_BIND_FAILED: ["The native adapter could not bind to the selected core.", "Verify the local Lodestar launcher and check the native adapter's runtime binding."],
+}));
+
+function degradedBinding(code = "LODESTAR_CORE_BIND_FAILED") {
+  if (!bindingProblems.has(code)) code = "LODESTAR_CORE_BIND_FAILED";
+  const [problem, repair] = bindingProblems.get(code);
+  return { state: "degraded", code, problem, repair };
+}
+
 // Exposed as tools rather than left to the shell so each call carries the host
 // session. A shell has no session id, so a CLI fallback can only guess, and a wrong
 // guess overwrites a concurrent peer's marker.
@@ -119,22 +142,39 @@ export async function* messageFrames(stream) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const dataDir = resolvePluginData();
   const runtimeOptions = boundRuntimeOptions(dataDir);
-  const coreTools = new Set(["lodestar_describe", "lodestar_read", "lodestar_mutate"]);
+  const coreTools = new Set(["lodestar_quick", "lodestar_describe", "lodestar_read", "lodestar_mutate"]);
   let core;
   const bind = async () => core ??= await coreMcpBinding(runtimeOptions.env, runtimeOptions.resolveRuntime);
 
+  const discover = async () => {
+    try {
+      const available = (await bind()).tools.filter(({ name }) => coreTools.has(name));
+      const missing = [...coreTools].filter((name) => !available.some((tool) => tool.name === name));
+      const status = missing.length ? degradedBinding("LODESTAR_CORE_CATALOG_INCOMPLETE") : { state: "bound" };
+      return { available, status, missing };
+    } catch (error) {
+      return { available: [], status: degradedBinding(error?.code), missing: [...coreTools] };
+    }
+  };
+
   const catalog = async () => {
-    let available = [];
-    try { available = (await bind()).tools.filter(({ name }) => coreTools.has(name)); }
-    catch { /* Keep native tool discovery available while the core is offline. */ }
-    return [...tools, ...available];
+    const { available, status } = await discover();
+    const diagnostic = status.state === "degraded" ? { ...statusTool,
+      description: `Lodestar runtime degraded: ${status.problem} ${statusTool.description}` } : statusTool;
+    return [diagnostic, ...tools, ...available];
   };
 
   const execute = async (params, options = {}) => {
     const name = params.name, args = params.arguments ?? {};
     let result;
-    if (coreTools.has(name)) result = await (await bind()).call(name, args, options);
-    else if (tools.some((tool) => tool.name === name)) {
+    if (name === statusTool.name) {
+      const { status, missing } = await discover();
+      result = { ...status, scope: "native core binding and tool discovery only", missing_tools: missing };
+    } else if (coreTools.has(name)) {
+      const { status, missing } = await discover();
+      if (missing.includes(name)) throw new Error(`${status.code}: ${status.problem} ${status.repair}`);
+      result = await core.call(name, args, options);
+    } else if (tools.some((tool) => tool.name === name)) {
       const run = workToolCommand(name) ? executeWork : executeHandoff;
       result = await run(`lodestar__${name}`, args, dataDir, { ...runtimeOptions, ...options });
     } else throw new Error(`Tool not found: ${name}`);

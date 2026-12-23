@@ -1,0 +1,19 @@
+#!/bin/sh
+# Puts `lodestar` on the PATH of a host that installed Lodestar as a plugin.
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+if [ -n "$WSL_DISTRO_NAME$WSL_INTEROP" ]; then
+  # From WSL the database belongs to Windows: use the installed command only.
+  IFS=:
+  for folder in $PATH; do
+    [ "$folder" != "$here" ] && [ -x "$folder/lodestar" ] && exec "$folder/lodestar" "$@"
+  done
+  echo "Lodestar: install the lodestar command for WSL first (lodestar setup on Windows)." >&2
+  exit 127
+fi
+entry="$here/../lodestar.mjs"
+if command -v cygpath >/dev/null 2>&1; then
+  # Git Bash rewrites words that look like paths, such as /api/v2. Saved text must stay as typed.
+  entry=$(cygpath -aw "$entry")
+  MSYS2_ARG_CONV_EXCL='*' exec node "$entry" "$@"
+fi
+exec node "$entry" "$@"

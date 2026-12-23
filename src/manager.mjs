@@ -7,6 +7,7 @@ import { canonicalStringify, decodeUtf8, JSON_INPUT_MAXIMUM_BYTES, parseJsonText
 import { buildReadArgs, childEnvironment, executeCli, loadFindPages } from "./interface-client.mjs";
 import { revalidateSelection } from "./interface-config.mjs";
 import { sameMachinePath } from "./project.mjs";
+import { isOwed } from "./work.mjs";
 import { listRecovery } from "./recovery-journal.mjs";
 import { buildHumanRequest, buildOperatorRecord, combineReadBases, researchReviewFields } from "./operator-actions.mjs";
 
@@ -1432,7 +1433,7 @@ export async function runManager({ selection, io = process, ask: injectedAsk = n
         out(`Roots: ${display(project.data?.roots ?? (root ? [root] : []))}`);
         out(`Current associated records loaded: ${records.length}; library complete: ${library.catalog.complete && library.current.complete}`);
         out(`Latest current-record update: ${sorted[0] ? `${sorted[0].updated_at} (${sorted[0].id})` : "unknown"}`);
-        out(`Recorded open work: ${records.filter((record) => record.kind === "work" && record.data?.status === "open").length}`);
+        out(`Recorded open work: ${records.filter((record) => record.kind === "work" && isOwed(record.data)).length}`);
         out(`Read ${library.current.readAt}; database revision ${library.current.revision}`);
       }
       const emptyMessage = library.catalog.complete && library.current.complete ? "no recorded matches" : partialEmpty;

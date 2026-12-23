@@ -77,5 +77,7 @@ test("stored next action is returned whole only while the selected intent is una
   const after = await f.cli(args);
   assert.equal(after.value.data.intent_count, 2);
   assert.equal(after.value.data.next_action, null);
-  assert.equal((await f.cli(before.value.data.next_action.read_args)).value.error.code, "read_revision_conflict");
+  assert.deepEqual(after.value.data.brief.candidates.map(({ id }) => id).sort(), ["knowledge:intent", "knowledge:other-intent"]);
+  // The pinned record itself has not changed, so its exact read still holds.
+  assert.equal((await f.cli(before.value.data.next_action.read_args)).value.data.id, "knowledge:intent");
 });

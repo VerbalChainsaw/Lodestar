@@ -111,8 +111,9 @@ test('exact resume reads the bound intent without advancing revision; failures k
   assert.match(card, /Read the saved reason; verify the real boundary before finishing/);
   assert.match(card, /"open_requirement_ids":\["R1"\]/);
   assert.match(card, /work\.check/);
+  // Another session sees the project's page, never this session's bound card.
   assert.doesNotMatch(resumeWork(f, { session_id: 'wrong-session' }).hookSpecificOutput.additionalContext,
-    /Read the saved reason/);
+    /explicitly bound work/);
   const file = path.join(f.root, '.omx/lodestar-compaction.json');
   await writeFile(file, JSON.stringify({ ...f.binding, database: path.join(f.root, 'absent.db') }));
   const unavailable = resumeWork(f);
@@ -135,17 +136,16 @@ test('a bound startup delivers the exact current work without a new write; non-b
   assert.match(card, /Read the saved reason; verify the real boundary before finishing/);
   assert.match(card, /work\.check/);
 
-  const noCore = () => assert.fail('an unbound startup must not resolve the core');
   const localStartup = (extra = {}) => handleHook({
     ...f.host, hook_event_name: 'SessionStart', source: 'startup', ...extra,
-  }, f.data, { ...f.options, resolveRuntime: noCore });
+  }, f.data, f.options);
   const wrongSession = await localStartup({ session_id: 'wrong-session' });
   assert.equal(wrongSession.continue, true);
-  assert.match(wrongSession.hookSpecificOutput.additionalContext, /^Lodestar startup routing/);
+  assert.match(wrongSession.hookSpecificOutput.additionalContext, /^Lodestar: saved notes for this project\./);
 
   const file = path.join(f.root, '.omx/lodestar-compaction.json');
   await unlink(file);
-  assert.match((await localStartup()).hookSpecificOutput.additionalContext, /^Lodestar startup routing/);
+  assert.match((await localStartup()).hookSpecificOutput.additionalContext, /^Lodestar: saved notes for this project\./);
   await writeFile(file, JSON.stringify({ ...f.binding, database: path.join(f.root, 'absent.db') }));
   const unavailable = resumeWork(f, { source: 'startup' });
   assert.equal(unavailable.continue, true);
@@ -246,7 +246,7 @@ test('compaction guard remains held by a live process and recovers after termina
   const [ready] = await once(child.stdout, 'data');
   assert.match(ready.toString(), /locked/u);
   const blocked = await pre(f);
-  assert.equal(blocked.continue, false);
+  assert.equal(blocked.continue, true); assert.match(blocked.systemMessage, /checkpoint failed/u);
   assert.match(blocked.systemMessage, /already owns this local guard/u);
   child.kill();
   await closed;
@@ -254,7 +254,7 @@ test('compaction guard remains held by a live process and recovers after termina
   assert.equal(recovered.continue, true, recovered.systemMessage);
   assert.match(recovered.systemMessage, /saved/u);
 });
-test('unbound and wrong-session events do nothing; invalid matching binding stops before compaction', async (t) => {
+test('unbound and wrong-session events do nothing; an invalid matching binding is reported without stopping compaction', async (t) => {
   const f = await fixture(t), before = (await start(f)).revision;
   const bindingFile = path.join(f.root, '.omx/lodestar-compaction.json');
   await unlink(bindingFile);
@@ -262,9 +262,9 @@ test('unbound and wrong-session events do nothing; invalid matching binding stop
   await writeFile(bindingFile, JSON.stringify(f.binding));
   assert.deepEqual(await pre(f, { session_id: 'other-session' }), { continue: true });
   await writeFile(bindingFile, JSON.stringify({ ...f.binding, database: path.join(path.dirname(f.root), 'outside.db') }));
-  const outside = await pre(f); assert.equal(outside.continue, false); assert.match(outside.systemMessage, /inside the bound project/);
+  const outside = await pre(f); assert.equal(outside.continue, true); assert.match(outside.systemMessage, /inside the bound project/);
   await writeFile(bindingFile, JSON.stringify({ ...f.binding, project_root: path.dirname(f.root) }));
-  const result = await pre(f); assert.equal(result.continue, false); assert.match(result.systemMessage, /working directory/);
+  const result = await pre(f); assert.equal(result.continue, true); assert.match(result.systemMessage, /working directory/);
   assert.equal((await start(f)).revision, before);
 });
 test('identical semantic checkpoint and unrelated writes create no additional checkpoint receipts', async (t) => {
@@ -294,7 +294,7 @@ test('identical semantic checkpoint and unrelated writes create no additional ch
 test('missing bound intent fails visibly and does not write a guessed checkpoint', async (t) => {
   const f = await fixture(t), before = (await start(f)).revision;
   await writeFile(path.join(f.root, '.omx/lodestar-compaction.json'), JSON.stringify({ ...f.binding, intent_record_id: 'knowledge:absent-intent' }));
-  const result = await pre(f); assert.equal(result.continue, false); assert.match(result.systemMessage, /checkpoint failed/);
+  const result = await pre(f); assert.equal(result.continue, true); assert.match(result.systemMessage, /checkpoint failed/);
   assert.equal((await start(f)).revision, before);
 });
 test('unknown committed response replays the exact journal once; unresolved second attempt blocks', async (t) => {
@@ -307,7 +307,7 @@ test('unknown committed response replays the exact journal once; unresolved seco
   assert.equal(canonical(recovered.request), original); assert.equal(recovered.automatic_replays, 1);
   assert.equal(recovered.result.request.replayed, true); assert.equal((await start(f)).revision, before);
   await loseJournalResponse(f, file, recovered);
-  const blocked = await pre(f, { turn_id: 'third-turn' }); assert.equal(blocked.continue, false);
+  const blocked = await pre(f, { turn_id: 'third-turn' }); assert.equal(blocked.continue, true); assert.match(blocked.systemMessage, /checkpoint failed/u);
   assert.match(blocked.systemMessage, /already attempted/); assert.equal((await start(f)).revision, before);
 });
 test('oversized recovery names full literal reads; post-checkpoint decision changes remain current', async (t) => {
@@ -391,7 +391,7 @@ test('compaction leaves an unresolved original request untouched after rebinding
     attempted++;
     throw new Error('Fixture disconnected before dispatch');
   } });
-  assert.equal((await pre(f)).continue, false);
+  assert.match((await pre(f)).systemMessage, /checkpoint failed/u);
   assert.equal(attempted, 1);
   const { file, saved } = await journal(f);
   assert.equal(saved.state, 'unknown');
@@ -399,7 +399,7 @@ test('compaction leaves an unresolved original request untouched after rebinding
     ...f.binding, intent_record_id: 'knowledge:different-bound-work',
   }));
   const retry = await pre(f, { turn_id: 'after-binding-change' });
-  assert.equal(retry.continue, false);
+  assert.equal(retry.continue, true);
   assert.match(retry.systemMessage, /different work binding/u);
   assert.equal(attempted, 1);
   assert.deepEqual(JSON.parse(await readFile(file, 'utf8')), saved);
@@ -413,8 +413,8 @@ test('checkpoint still rejects when a linked work-check decision changes before 
     decisionWrite = await decision(f, 'Concurrent linked decision update in the synthetic store.');
   } });
   const output = await pre(f);
-  assert.equal(output.continue, false);
-  assert.equal(output.stopReason, 'lodestar_checkpoint_failed');
+  assert.equal(output.continue, true);
+  assert.match(output.systemMessage, /checkpoint failed, and the session goes on/u);
   assert.deepEqual(calls, ['start', 'work check', 'get', 'get', 'handoff checkpoint']);
   const { saved } = await journal(f);
   assert.equal(saved.state, 'rejected');
@@ -432,7 +432,7 @@ test('checkpoint refresh rejects an unrelated revision advance before preparing 
     otherWrite = await put(f, 'knowledge:unrelated-late-write', { evidence: 'Synthetic revision advance.' });
   } });
   const output = await pre(f);
-  assert.equal(output.continue, false);
+  assert.equal(output.continue, true);
   assert.match(output.systemMessage, /database changed/i);
   assert.deepEqual(calls, ['start', 'work check', 'get', 'get']);
   await assert.rejects(journal(f), /No compaction request journal|ENOENT/);

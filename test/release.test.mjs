@@ -57,7 +57,7 @@ test("the installed entry point keeps both streams machine-readable", () => {
 test("current native adapter guides identify the manifest version and archive", async () => {
   const read = (name) => readFile(path.join(ROOT, name), "utf8");
   const { version } = JSON.parse(await read("native-codex/.codex-plugin/plugin.json"));
-  for (const file of ["README.md", "docs/installation.md", "docs/publishing.md"]) {
+  for (const file of ["docs/guide.md", "docs/installation.md", "docs/publishing.md"]) {
     assert.ok((await read(file)).includes(`**${version}**`), `${file} must identify native adapter ${version}`);
   }
   assert.ok((await read("docs/installation.md")).includes(`lodestar-native-codex-${version}.tgz`));

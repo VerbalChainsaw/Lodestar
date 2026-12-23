@@ -8,7 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 
 import { SCHEMA_V4_SQL } from "../src/schema.mjs";
-import { createMigrationBackup, migrateDatabase, migrationPreflight } from "../src/schema-migration.mjs";
+import { createMigrationBackup, migrateDatabase, migrationPreflight } from "../src/upgrade/schema-migration.mjs";
 
 async function v4Store(t) {
   const directory = await mkdtemp(path.join(os.tmpdir(), "lodestar-backup-check-"));
@@ -129,7 +129,7 @@ test("backup fails safely for occupied directories and unusable parent paths", a
 
 test("documented backup command refuses existing and racing destinations and restores a fresh artifact", async (t) => {
   const { directory, file } = await v4Store(t);
-  const readme = await readFile(new URL("../README.md", import.meta.url), "utf8");
+  const readme = await readFile(new URL("../docs/guide.md", import.meta.url), "utf8");
   const command = /^lodestar (migration-backup) --db \$db \$backup\r?$/mu.exec(readme)?.[1];
   assert.ok(command, "exercise the exact documented public backup command");
   const run = (destination) => spawnSync(process.execPath,
@@ -163,7 +163,7 @@ test("documented backup command refuses existing and racing destinations and res
 
 test("documented migration request preserves an existing exact request and rejects mismatched evidence", async (t) => {
   const { directory, file } = await v4Store(t);
-  const readme = await readFile(new URL("../README.md", import.meta.url), "utf8");
+  const readme = await readFile(new URL("../docs/guide.md", import.meta.url), "utf8");
   const script = /^node -e "([^\r\n]+migration-request\.json[^\r\n]+)"\r?$/mu.exec(readme)?.[1];
   assert.ok(script, "execute the exact documented request-creation script");
   const backupPath = path.join(directory, 'request-backup.db');

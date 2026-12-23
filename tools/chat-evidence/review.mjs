@@ -226,24 +226,25 @@ async function scanSource(source,prior){
   c.anchor=await anchor(f,c.offset);
   const after=await f.stat();
   if(after.size<s.size||before!==await anchor(f,from))throw error('Log changed during scan; leave checkpoint unchanged and retry.');
-  return {cursor:c, bytes:buf.length, completedBytes:pos, skipped, rotated:changed, candidates};
+  return {cursor:c, bytes:buf.length, completedBytes:pos, skipped, remainingBytes: Math.max(0, after.size-c.offset), rotated:changed, candidates};
  }finally{await f.close()}
 }
 async function scan(cfg){
  return lock(cfg,async()=>{
   const s=await readState(cfg), seen=new Set(s.proposals.map(x=>x.id));
-  const summary={ok:true, added:0, bytesRead:0, sources:[]};
+  const summary={ok:true, coverage:"complete", added:0, bytesRead:0, skipped:0, evicted:0, sources:[]};
   let changed=false;
   for(const source of cfg.sources){
    let out;
    try{out=await scanSource(source,Object.hasOwn(s.cursors,source.id)?s.cursors[source.id]:null)}catch(e){
-    summary.ok=false;summary.sources.push({id:source.id,error:e.safe?e.message:e.code??'READ_FAILED'});continue;
+    summary.ok=false;summary.coverage="partial";summary.sources.push({id:source.id,error:e.safe?e.message:e.code??'READ_FAILED'});continue;
    }
    if(JSON.stringify(s.cursors[source.id])!==JSON.stringify(out.cursor)){
     Object.defineProperty(s.cursors,source.id,{value:out.cursor,writable:true,enumerable:true,configurable:true});changed=true;
    }
-   summary.bytesRead+=out.bytes;
-   summary.sources.push({id:source.id,offset:out.cursor.offset,processedBytes:out.completedBytes,skipped:out.skipped,rotated:out.rotated});
+   summary.bytesRead+=out.bytes; summary.skipped+=out.skipped;
+   if(out.skipped || out.remainingBytes) summary.coverage="partial";
+   summary.sources.push({id:source.id,offset:out.cursor.offset,processedBytes:out.completedBytes,skipped:out.skipped,remainingBytes:out.remainingBytes,rotated:out.rotated});
    for(const item of out.candidates){
     const key=HASH(JSON.stringify([source.project,item.kind,item.fingerprint]));
     if(seen.has(key))continue;
@@ -252,7 +253,7 @@ async function scan(cfg){
     summary.added++;changed=true;
    }
   }
-  if(s.proposals.length>cfg.maxProposals){s.proposals=s.proposals.slice(-cfg.maxProposals);changed=true}
+  if(s.proposals.length>cfg.maxProposals){summary.evicted=s.proposals.length-cfg.maxProposals;summary.coverage="partial";s.proposals=s.proposals.slice(-cfg.maxProposals);changed=true}
   if(changed)await save(cfg,s);
   return summary;
  });

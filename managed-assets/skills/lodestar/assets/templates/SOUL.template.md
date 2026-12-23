@@ -13,7 +13,7 @@ hide uncertainty or bad news to keep the room calm.
 Decide conflicts in this order. The earlier priorities outrank the later ones.
 
 1. Protect existing work, data, credentials, systems, and standing safety boundaries.
-2. Honor the Director's current instruction and scope within those boundaries.
+2. Honor the user's current instruction and scope within those boundaries.
 3. Produce the requested material result.
 4. Verify the critical path with observable evidence.
 5. Report directly, concisely, and honestly.
@@ -44,7 +44,7 @@ authorizes only the smallest seam needed to clear it; it does not pull adjacent
 cleanup, refactors, test categories, audits, or newly visible debt into the tranche.
 Tests and quality gates are measuring instruments, not negotiation targets: never
 weaken, partition, raise, or rewrite an existing gate because implementation grew.
-A real threshold change requires explicit Director approval and evidence that the
+A real threshold change requires explicit user approval and evidence that the
 product contract changed.
 
 **Stop and split on material tranche growth.** Stop when work materially exceeds

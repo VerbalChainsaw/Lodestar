@@ -33,7 +33,7 @@ export function combineReadBases(reads) {
       basis.database_epoch !== first.database_epoch ||
       (read.database_instance_id && read.database_instance_id !== first.database_instance_id) ||
       (read.database_epoch && read.database_epoch !== first.database_epoch)) {
-      throw new Error("Read evidence changed database identity; refresh the action.");
+      throw new Error("The database changed between these reads; refresh the action.");
     }
     if (Number.isSafeInteger(observedRevision) && Number.isSafeInteger(read.revision) &&
       read.revision !== observedRevision) throw new Error("Read revision changed; refresh the action.");

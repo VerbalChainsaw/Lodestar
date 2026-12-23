@@ -3,7 +3,7 @@
 import { copyFile, lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-const initialGuides = ['README.md', 'Q&A.md', 'HEADACHES.md', 'docs/README.md',
+const initialGuides = ['README.md', 'Q&A.md', 'HEADACHES.md', 'docs/README.md', 'docs/guide.md',
   'docs/installation.md', 'docs/operator-recipes.md', 'docs/intent-evidence.md',
   'docs/limitations.md', 'docs/schema.md', 'docs/publishing.md'];
 const escape = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;')

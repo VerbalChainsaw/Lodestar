@@ -1,6 +1,6 @@
 # Installation and startup
 
-**Public release: Lodestar 3.0.8.** [Release downloads and SHA-256 checksums](https://github.com/VerbalChainsaw/Lodestar/releases/latest) include the Windows x64 ZIP, CLI tarball and optional native Codex adapter **1.4.17** (`lodestar-native-codex-1.4.17.tgz`). Choose an interface below.
+**Public release: Lodestar 3.0.8.** [Release downloads and SHA-256 checksums](https://github.com/VerbalChainsaw/Lodestar/releases/latest) include the Windows x64 ZIP, CLI tarball and optional native Codex adapter **1.4.17** (`lodestar-native-codex-1.4.17.tgz`). Choose an interface below. This page also covers the unpublished 3.1.0 candidate in this checkout, whose adapter archive is `lodestar-native-codex-1.5.0.tgz`.
 
 For **Loader or Manager on Windows**, install Node.js 24.15.0 or newer, the .NET 10
 Desktop Runtime (x64), and PowerShell 7. Verify and extract the whole Windows ZIP,
@@ -18,15 +18,15 @@ the CLI, native skill and MCP plugin do not install or activate that hook.
 
 For a release download, compare the exact archive against its entry in `SHA256SUMS.txt`. If a development version has not been published to npm or GitHub, use its verified local candidate artifacts instead. The commands below also work with release downloads: replace `<candidate-directory>` with your download directory.
 
-The local package build produces `lodestar-agent-context-3.0.8.tgz`; the Windows
-release builder produces `Lodestar-3.0.8-win-x64.zip`. The candidate delivery
+The local package build produces `lodestar-agent-context-3.1.0.tgz`; the Windows
+release builder produces `Lodestar-3.1.0-win-x64.zip`. The candidate delivery
 report identifies their absolute paths and SHA-256 hashes. Replace every path
 placeholder below with the selected artifact from that report, and compare its
 hash before installation:
 
 ```powershell
-Get-FileHash -LiteralPath "<candidate-directory>/lodestar-agent-context-3.0.8.tgz" -Algorithm SHA256
-Get-FileHash -LiteralPath "<candidate-directory>/Lodestar-3.0.8-win-x64.zip" -Algorithm SHA256
+Get-FileHash -LiteralPath "<candidate-directory>/lodestar-agent-context-3.1.0.tgz" -Algorithm SHA256
+Get-FileHash -LiteralPath "<candidate-directory>/Lodestar-3.1.0-win-x64.zip" -Algorithm SHA256
 ```
 
 Use the tarball for CLI/native skills or extract the whole ZIP for Loader and
@@ -43,7 +43,7 @@ For the published CLI, install `lodestar-agent-context@3.0.8` with npm and run `
 For an exact local candidate or downloaded release tarball, install from its verified absolute path. The following example includes optional host skills; preview setup before applying it, and skip `init` when using an existing store:
 
 ```text
-npm install --global --ignore-scripts "<candidate-directory>/lodestar-agent-context-3.0.8.tgz"
+npm install --global --ignore-scripts "<candidate-directory>/lodestar-agent-context-3.1.0.tgz"
 lodestar setup --target all
 lodestar setup --target all --apply
 lodestar init
@@ -54,16 +54,16 @@ lodestar start --cwd .
 
 Use `lodestar init` only when creating a new store. An existing schema-5 store
 needs no 3.0 migration. An older schema-4 store requires the explicit
-[migration/recovery procedure](../README.md#storage-and-recovery); setup never
+[migration/recovery procedure](guide.md#storage-and-recovery); setup never
 changes a database. The older published tarball remains available from the
 [3.0.0 GitHub release](https://github.com/VerbalChainsaw/Lodestar/releases/tag/v3.0.0).
 
-To use an isolated CLI package, verify `lodestar-agent-context-3.0.8.tgz`
+To use an isolated CLI package, verify `lodestar-agent-context-3.1.0.tgz`
 against the local candidate's SHA-256 inventory, then install it in a new directory.
 Replace the placeholders with your selected paths and invoke that exact package:
 
 ```text
-npm install --prefix "<local-package-directory>" --ignore-scripts "<candidate-directory>/lodestar-agent-context-3.0.8.tgz"
+npm install --prefix "<local-package-directory>" --ignore-scripts "<candidate-directory>/lodestar-agent-context-3.1.0.tgz"
 node "<local-package-directory>/node_modules/lodestar-agent-context/lodestar.mjs" --db "<existing-database>" start --cwd "<project-root>"
 ```
 
@@ -124,11 +124,11 @@ does not change global npm packages, PATH, or host agent settings.
 ```sh
 (
   set -eu
-  archive='/absolute/path/to/lodestar-agent-context-3.0.8.tgz'
+  archive='/absolute/path/to/lodestar-agent-context-3.1.0.tgz'
   expected_sha256='REPLACE_WITH_SHA256_FROM_ARTIFACT_INVENTORY'
   printf '%s  %s\n' "$expected_sha256" "$archive" | sha256sum --check --strict
 
-  prefix="$HOME/.local/opt/lodestar-3.0.8"
+  prefix="$HOME/.local/opt/lodestar-3.1.0"
   if [ -e "$prefix" ] || [ -L "$prefix" ]; then
     printf 'Choose an unused prefix: %s\n' "$prefix" >&2
     exit 1
@@ -140,10 +140,10 @@ does not change global npm packages, PATH, or host agent settings.
 
 With that prefix, initialize a **new** Linux-local registry, then check it from
 the project checkout. Use a distinct unused database path if one already exists
-or follow [storage and recovery](../README.md#storage-and-recovery) for upgrades.
+or follow [storage and recovery](guide.md#storage-and-recovery) for upgrades.
 
 ```sh
-cli="$HOME/.local/opt/lodestar-3.0.8/node_modules/.bin/lodestar"
+cli="$HOME/.local/opt/lodestar-3.1.0/node_modules/.bin/lodestar"
 db="$HOME/.local/share/lodestar/lodestar.db"
 "$cli" init --db "$db"
 "$cli" start --cwd "$PWD" --db "$db"
@@ -273,7 +273,7 @@ are refused before staging. Each launcher supports `--help`.
 The apps invoke the packaged CLI as one-shot operations. The database
 remains a separate Windows-owned file; do not copy only its main SQLite file as a
 backup while a WAL file may be present. An older schema-4 store still needs the
-[explicit migration/recovery procedure](../README.md#storage-and-recovery).
+[explicit migration/recovery procedure](guide.md#storage-and-recovery).
 The [3.0.0 release notes](releases/v3.0.0.md) describe the interface changes.
 
 ## Homes and discovery
@@ -322,7 +322,7 @@ automatic selection.
 
 The skill and CLI work without the optional MCP plugin. `lodestar setup` installs
 native skills and launchers; it does not enable a plugin or modify Codex settings.
-For 3.0.8, add the complete installed package's root as a
+For 3.1.0, add the complete installed package's root as a
 local marketplace, replacing the placeholder with its absolute path:
 
 ```text
@@ -330,8 +330,8 @@ codex plugin marketplace add "<local-package-directory>/node_modules/lodestar-ag
 codex plugin add lodestar@lodestar
 ```
 
-For the retained public 3.0.0 package, the marketplace source is
-`VerbalChainsaw/Lodestar --ref v3.0.0`. Use the 3.0.8 tag only after its release is listed. The included
+For the published 3.0.8 package, the marketplace source is
+`VerbalChainsaw/Lodestar --ref v3.0.8`. Use the 3.1.0 tag only after its release is listed. The included
 `.agents/plugins/marketplace.json` points to the package root. This is also the root
 for custom marketplace entries. Node.js 24.15.0 or newer must be available to the
 host. Initialize or select the intended Lodestar store through the CLI first.
@@ -367,7 +367,7 @@ still depends on the task and host configuration.
 ## Native Codex adapter
 
 The separate `native-codex/` plugin supplies capabilities beyond the generic MCP
-plugin. Native adapter **1.4.17** is the candidate paired with core **3.0.8**.
+plugin. Native adapter **1.5.0** is the candidate paired with core **3.1.0**.
 The adapter source, generated skill, tests and packaging live in this repository;
 the core npm tarball remains a separate installation. The
 [adapter guide](../native-codex/README.md) owns its runtime and test details.
@@ -512,7 +512,7 @@ recover its receipt without duplicating the effect.
 
 ## Agent contract discovery and recovery
 
-Use `lodestar <command> --help` in JSON mode, or native `lodestar_describe`, for
+Use `lodestar <command> --help --full` in 3.1.0, or native `lodestar_describe`, for
 the complete mutation envelope and operation input schema. `decision show` reads
 the stream; `decision status` changes its status. Do not guess write fields.
 
@@ -527,13 +527,13 @@ scope. A changed binding invalidates a prior basis; reread before correcting it.
 
 ## Local 3.0.1 candidate
 
-This retained heading preserves links from the [3.0.1 candidate notes](releases/v3.0.1.md). For the current package, use the [3.0.8 local candidate procedure](#local-package-installation) above; do not install a different package under an old checksum.
+This retained heading preserves links from the [3.0.1 candidate notes](releases/v3.0.1.md). For the current package, use the [3.1.0 local candidate procedure](#local-package-installation) above; do not install a different package under an old checksum.
 
 For coordinated deployment to existing clients, see [client deployment and rollback](client-deployment.md). Keep package identity, cached plugin identity, custom skills and actual client execution proof separate.
 
 ## Local 3.0.2 candidate
 
-This historical heading preserves links from the [3.0.2 candidate notes](releases/v3.0.2.md). Use the current [3.0.8 artifact procedure](#local-package-installation) for the new package.
+This historical heading preserves links from the [3.0.2 candidate notes](releases/v3.0.2.md). Use the current [3.1.0 artifact procedure](#local-package-installation) for the new package.
 
 ## Local 3.0.7 candidate
 

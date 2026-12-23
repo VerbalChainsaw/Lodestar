@@ -106,7 +106,7 @@ export async function smokePluginPackage(packageRoot, {
     ], { cacheRoot, env, resolveCommand });
     assert.equal(first[0].result.serverInfo.name, "lodestar");
     assert.deepEqual(first[1].result.tools.map(({ name }) => name), [
-      "lodestar_describe", "lodestar_read", "lodestar_mutate",
+      "lodestar_quick", "lodestar_describe", "lodestar_read", "lodestar_mutate",
     ]);
     assert.equal(first[2].result.structuredContent.contract, 5);
     const missing = first[3].result.structuredContent;

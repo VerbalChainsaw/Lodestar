@@ -68,7 +68,7 @@ cannot fit, it counts omitted paths in `read_required_omitted`, requires a curre
 work read, and keeps `must_read_before_action`. Use that read's exact named paths
 before dependent work. Older projections remain compatible.
 
-When the Director accepts new work after a previous delivery, update the current
+When the user accepts new work after a previous delivery, update the current
 intent actually bound to the host before implementation. Append the new stable
 requirement IDs, honest unverified results and active continuation while retaining
 previous outcomes and history. A separate task note alone is not a linked active

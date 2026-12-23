@@ -18,11 +18,15 @@ test('bare handoff and decision are explicit reads and preserve database bytes',
   for(const command of ['handoff','decision']){const result=await f.cli([command,'--cwd',f.root]);assert.equal(result.code,0,JSON.stringify(result.value));assert.equal(result.value.more,false);assert.equal(result.value.operation,command+'.'+(command==='decision'?'show':'status'));}
   assert.deepEqual(await readFile(f.database),before);
 });
-test('get revision pin refuses a newer basis and accepts the current one',async t=>{
+test('get revision pin accepts an unchanged subject but refuses a changed subject or future revision',async t=>{
   const f=await fixture(t);const first=await f.create('note:pin','note',{});await f.create('note:newer','note',{});
+  const pinned=await f.cli(['get','note:pin','--at-revision',String(first.value.revision)]);
+  assert.equal(pinned.code,0);assert.equal(pinned.value.data.id,'note:pin');
+  assert.equal((await f.cli(['put'],await f.request({mode:'update',id:'note:pin',set:{data:{changed:true}},remove:[]},[{kind:'record',id:'note:pin'}]))).code,0);
   const stale=await f.cli(['get','note:pin','--at-revision',String(first.value.revision)]);
   assert.equal(stale.code,3);assert.equal(stale.value.error.code,'read_revision_conflict');
   const current=await f.cli(['get','note:pin']);assert.equal((await f.cli(['get','note:pin','--at-revision',String(current.value.revision)])).code,0);
+  assert.equal((await f.cli(['get','note:pin','--at-revision',String(current.value.revision+1)])).value.error.code,'read_revision_conflict');
 });
 test('help publishes diagnostic exit four and decision status write effect',async t=>{
   const f=await fixture(t),help=await f.cli(['decision','--help']);

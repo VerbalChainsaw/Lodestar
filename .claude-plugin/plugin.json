@@ -1,0 +1,21 @@
+{
+  "name": "lodestar",
+  "version": "3.1.0",
+  "description": "Keeps a project's next step, settled choices and failed attempts between sessions, and loads them by itself.",
+  "author": {
+    "name": "VerbalChainsaw"
+  },
+  "homepage": "https://verbalchainsaw.github.io/Lodestar/",
+  "repository": "https://github.com/VerbalChainsaw/Lodestar",
+  "license": "MIT",
+  "skills": "./codex-plugin/skills/",
+  "hooks": "./hosts/claude-hooks.json",
+  "mcpServers": {
+    "lodestar": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/codex-plugin/scripts/lodestar-mcp.mjs"
+      ]
+    }
+  }
+}

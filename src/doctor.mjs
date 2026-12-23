@@ -11,7 +11,6 @@ import { diagnoseHandoff } from "./continuity.mjs";
 import { storedSemanticIssues } from "./stored-semantics.mjs";
 import { validateTimestamp } from "./validate.mjs";
 import { schemaVersionGuidance } from "./database-schema.mjs";
-export { migrationPreflight } from "./schema-migration.mjs";
 
 function orderedNames(db, type) {
   return db.prepare(

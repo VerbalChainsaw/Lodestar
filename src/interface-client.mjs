@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { assertJsonNumericDomain, decodeUtf8 } from "./json.mjs";
 
 const SCRUB = ["CODEX_THREAD_ID", "CODEX_SESSION_ID", "CLAUDE_SESSION_ID",
-  "OPENCODE_SESSION_ID", "CODEX_AGENT_NAME", "LODESTAR_AGENT", "LODESTAR_HARNESS",
+  "CLAUDE_CODE_SESSION_ID", "CLAUDECODE", "OPENCODE_SESSION_ID", "CODEX_AGENT_NAME", "LODESTAR_AGENT", "LODESTAR_HARNESS",
   "LODESTAR_DB", "NODE_OPTIONS", "NODE_PATH"];
 export function childEnvironment(parent = process.env) {
   const env = { ...parent };

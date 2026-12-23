@@ -450,7 +450,7 @@ For capacity failure, inspect the identified database/storage location, free
 space, quota and SQLite page limit. Preserve exact pending requests before
 reconciling their receipts. A hot-journal recovery error requires preserving the
 database and matching journal together. Use the explicit recovery-preflight and
-tested backup procedure in [storage and recovery](../README.md#storage-and-recovery)
+tested backup procedure in [storage and recovery](guide.md#storage-and-recovery)
 on a separate copy; ordinary reads do not silently switch to writes or delete a
 journal. Do not initialize a new database over a damaged or uncertain store.
 
@@ -473,3 +473,26 @@ to make the Pending saves list look clean.
 Use the existing pending add request with text containing a bounded summary and request_source containing provider, conversation_id, message_id, and kind (question or task). Keep the original message with the host. Capture is an evidence record under the caller's identity and does not dispatch work. A duplicate source returns the exact existing candidate ID. Project list and start --orientation count unresolved requests separately from ordinary pending candidates.
 
 For a question, keep the complete reviewed answer in a current project knowledge or fact record with data.text, data.complete set to true, and an answers link to the pending ID. For a task, choose the current same-project work record or work event with a verified outcome and evidence. Submit pending resolve with id, evidence_id, and reason, using the current write basis for both IDs plus project binding. The settlement preserves the linked revision and reviewer. An attempted, failed or interrupted report does not close a request.
+
+### Reconcile stale work reports
+
+Run this one-shot maintenance command from the owning Lodestar checkout. Dot Activity
+still owns Dot jobs; this only reconciles Lodestar's advisory work reports.
+
+```powershell
+node tools/reconcile-work.mjs --db "$env:LOCALAPPDATA/Lodestar/lodestar.db" --limit 3
+```
+
+By default this finds open reports untouched for 14 days. It separates reports with
+a matching terminal event from those that need an owner or repo receipt. Add
+`--agentlink-db <existing database>` to read a local managed-attempt receipt, without
+starting or changing anything in AgentLink. Add `--apply` to close only matched,
+still-open reports through Lodestar's existing work-report operation. A closed
+report is not a new verification of the delivery. The report includes a review
+cursor for the existing daily reconciliation; nothing runs in the background.
+For a set already reviewed by the current owner, pass `--retire-file <json>`
+with `--apply --before <date>`. The JSON array contains the exact `id`, observed
+`updated` timestamp, and review `reason` per report. This marks those unchanged
+reports historical in one receipt-bearing transaction; it keeps their text,
+links, artifacts and prior outcomes. It does not mark the underlying work done.
+A routine context read or an already-owned job does not need a duplicate work report.

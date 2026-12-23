@@ -25,7 +25,7 @@ test("capabilities classify every command and preserve mutation schemas", async 
   const result = await f.cli(["--help"]);
   assert.equal(result.code, 0);
   const { capability_version, operations } = result.value.data;
-  const native = await callNativeTool("lodestar_describe");
+  const native = await callNativeTool("lodestar_describe", { full: true });
   assert.equal(native.capability_version, capability_version);
   assert.deepEqual(native.operations, operations);
   assert.equal(capability_version, 1);
@@ -148,7 +148,7 @@ test("find --all has stable pages, exclusions, and revision-bound continuation",
 test("domain paging discovery matches the live parser and names a supported correction", async (t) => {
   const f = await fixture(t);
   const help = (await f.cli(["--help"])).value.data.operations;
-  const native = (await callNativeTool("lodestar_describe")).operations;
+  const native = (await callNativeTool("lodestar_describe", { full: true })).operations;
   for (const operations of [help, native]) {
     for (const id of ["decision.show", "handoff.status", "handoff.history", "work.status", "work.history", "pending.list"]) {
       const entry = operations.find((operation) => operation.id === id);

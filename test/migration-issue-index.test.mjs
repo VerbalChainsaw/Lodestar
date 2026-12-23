@@ -4,7 +4,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 
-import { migrationPreflight } from "../src/schema-migration.mjs";
+import { migrationPreflight } from "../src/upgrade/schema-migration.mjs";
 import { SCHEMA_V4_SQL } from "../src/schema.mjs";
 import { temporaryDirectory } from "./helpers/contract.mjs";
 

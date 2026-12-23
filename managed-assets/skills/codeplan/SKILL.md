@@ -16,6 +16,7 @@ metadata:
   platforms: [linux, macos, windows]
   methodology: "evidence-gated-mechanism-selection"
   tags: [variant-analysis, implementation-planning, evidence-gated, baseline-guard, divergence-audit, uncertainty-control, self-correction, regression-control]
+whenToUse: Use before implementing when two or more credible mechanisms exist and the choice carries real engineering, compatibility or data risk.
 ---
 # Codeplan
 

@@ -4,15 +4,15 @@ import path from "node:path";
 import { backup as sqliteBackup } from "node:sqlite";
 
 import { admittedTransaction, assertSupportedSchema, openConnection,
-  beginImmediate, readMetadata, rollback } from "./database.mjs";
-import { decorateError, errorPayload, lodestarError, wrapError } from "./errors.mjs";
-import { nativeDatabasePath, nativeStorageCode, schemaVersionGuidance, sqliteError } from "./database-schema.mjs";
-import { assertJsonNumericDomain, canonicalStringify } from "./json.mjs";
-import { contentData, parseStoredContent, writeRecordSnapshot } from "./records.mjs";
-import { allocateRevision } from "./revisions.mjs";
+  beginImmediate, readMetadata, rollback } from "../database.mjs";
+import { decorateError, errorPayload, lodestarError, wrapError } from "../errors.mjs";
+import { nativeDatabasePath, nativeStorageCode, schemaVersionGuidance, sqliteError } from "../database-schema.mjs";
+import { assertJsonNumericDomain, canonicalStringify } from "../json.mjs";
+import { contentData, parseStoredContent, writeRecordSnapshot } from "../records.mjs";
+import { allocateRevision } from "../revisions.mjs";
 import { CONTRACT_VERSION, createDatabaseInstanceId, inspectSchemaDefinitions,
-  SCHEMA_V4_VERSION, SCHEMA_V5_VERSION, WRITE_FENCE_V5_SQL } from "./schema.mjs";
-import { validateIdentifier, validateSourceMetadata, validateTimestamp } from "./validate.mjs";
+  SCHEMA_V4_VERSION, SCHEMA_V5_VERSION, WRITE_FENCE_V5_SQL } from "../schema.mjs";
+import { validateIdentifier, validateSourceMetadata, validateTimestamp } from "../validate.mjs";
 
 const TABLE_COLUMNS = Object.freeze({
   metadata: ["key", "value"],

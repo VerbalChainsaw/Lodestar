@@ -5,6 +5,7 @@ metadata:
   version: "2.5.1"
   methodology: "goalpost-delta-fusion"
   compatibility: "Agent Skills-compatible coding agents with repository read access. Git, exact search, LSP/AST, test, trace, schema, and subagent tools are optional accelerators. The audit itself is read-only."
+whenToUse: Use when a concrete defect or regression has a reproduction, failing test, trace or anchored contract, and its causal owner or safe repair boundary is still uncertain.
 ---
 
 # CENTER-AUDIT: Evidence-Gated Goalpost / Delta / Fusion Method

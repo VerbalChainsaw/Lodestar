@@ -7,7 +7,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { SCHEMA_V4_SQL } from "../src/schema.mjs";
-import { createMigrationBackup, migrationPreflight } from "../src/schema-migration.mjs";
+import { createMigrationBackup, migrationPreflight } from "../src/upgrade/schema-migration.mjs";
 
 async function fixture(t) {
   const directory = await mkdtemp(path.join(os.tmpdir(), "lodestar-backup-copy-"));

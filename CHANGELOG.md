@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.1.0 - 2026-12-23
+
+Not published. Claude Code and Codex sessions start with one short page, everyday saves are one line, blockers stay until someone clears them, and repeated failures and dropped choices are flagged. Existing databases need no conversion. See [the candidate notes](docs/releases/v3.1.0.md).
+
 ## 3.0.8 - 2026-12-21
 
 Agent startup now explains its first action, exact records and material writeback. See [the release notes](docs/releases/v3.0.8.md).
