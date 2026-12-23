@@ -35,7 +35,7 @@ export async function resolveClientStateHome(home) {
   return resolved;
 }
 
-export function renderWindowsPosixShim({ node = process.execPath, entry = PACKAGE_ENTRY } = {}) {
+export function renderWindowsPosixShim({ node = process.execPath, entry = PACKAGE_ENTRY, database = "" } = {}) {
   return `#!/usr/bin/env bash
 set -euo pipefail
 
@@ -56,6 +56,7 @@ arguments=("$@")
 command_name=""
 saw_home=false
 saw_launcher=false
+saw_launcher_db=false
 option_end=\${#arguments[@]}
 windows_path() {
   # Automatic MSYS conversion is deliberately disabled below so payload arguments
@@ -78,6 +79,7 @@ for ((index=0; index<\${#arguments[@]}; index++)); do
       case "$option" in
         --home) saw_home=true ;;
         --wsl-shim|--posix-shim) saw_launcher=true ;;
+        --launcher-db) saw_launcher_db=true ;;
       esac
       ((index += 1)) ;;
     ${valueOptions}) ((index += 1)) ;;
@@ -88,14 +90,15 @@ done
 case "$command_name" in
   start|setup)
     if [ "$saw_home" = false ] && [ "$saw_launcher" = false ] && [ -f "$0" ]; then
-      arguments=("\${arguments[@]:0:$option_end}" --posix-shim "$(windows_path "$0")" "\${arguments[@]:$option_end}")
+      defaults=(--posix-shim "$(windows_path "$0")")
+      ${database ? 'if [ "$saw_launcher_db" = false ]; then defaults+=(--launcher-db ' + bashLiteral(database) + '); fi\n      ' : ""}arguments=("\${arguments[@]:0:$option_end}" "\${defaults[@]}" "\${arguments[@]:$option_end}")
     fi ;;
 esac
-MSYS2_ARG_CONV_EXCL='*' exec "$NODE_BIN_WIN" "$LODESTAR_ENTRY_WIN" "\${arguments[@]}"
+${database ? 'if [ -z "${LODESTAR_DB:-}" ]; then export LODESTAR_DB=' + bashLiteral(database) + '; fi\n' : ""}MSYS2_ARG_CONV_EXCL='*' exec "$NODE_BIN_WIN" "$LODESTAR_ENTRY_WIN" "\${arguments[@]}"
 `;
 }
 
-export function renderWslShim({ node = process.execPath, entry = PACKAGE_ENTRY } = {}) {
+export function renderWslShim({ node = process.execPath, entry = PACKAGE_ENTRY, database = "" } = {}) {
   const everyday = Object.keys(EVERYDAY).join("|");
   const cwdCommands = [...Object.entries(COMMANDS).filter(([, command]) => command.values.includes("--cwd"))
     .map(([name]) => name), everyday].join("|");
@@ -124,6 +127,7 @@ saw_opencode_root=false
 saw_xdg_config_home=false
 saw_database=false
 saw_launcher=false
+saw_launcher_db=false
 saw_session=false
 option_end=\${#arguments[@]}
 windows_path() {
@@ -156,6 +160,7 @@ for ((index=0; index<\${#arguments[@]}; index++)); do
         --db) check_database_path "\${arguments[$((index + 1))]}"; saw_database=true ;;
         --source) check_database_path "\${arguments[$((index + 1))]}" ;;
         --wsl-shim|--posix-shim) saw_launcher=true ;;
+        --launcher-db) saw_launcher_db=true ;;
         --cwd) saw_cwd=true ;;
         --home) saw_home=true; selected_home="\${arguments[$((index + 1))]}" ;;
         --hermes-home) saw_hermes_home=true ;;
@@ -176,6 +181,7 @@ case "$command_name" in
   start|setup)
     if [ "$saw_home" = false ] && [ "$saw_launcher" = false ] && [ -f "$0" ]; then
       defaults+=(--wsl-shim "$(windows_path "$0")")
+      ${database ? 'if [ "$saw_launcher_db" = false ]; then defaults+=(--launcher-db ' + bashLiteral(database) + '); fi' : ""}
     fi ;;
 esac
 case "$command_name" in
@@ -214,7 +220,7 @@ case "$command_name" in
 esac
 # Put synthesized options before -- so positional data stays byte-for-byte intact.
 arguments=("\${arguments[@]:0:$option_end}" "\${defaults[@]}" "\${arguments[@]:$option_end}")
-if [ "$saw_database" = false ] && [ -n "\${LODESTAR_DB:-}" ]; then
+${database ? 'if [ -z "${LODESTAR_DB:-}" ]; then export LODESTAR_DB=' + bashLiteral(database) + '; fi\n' : ""}if [ "$saw_database" = false ] && [ -n "\${LODESTAR_DB:-}" ]; then
   LODESTAR_DB="$(windows_path "$LODESTAR_DB")"
   check_database_path "$LODESTAR_DB"
   export LODESTAR_DB

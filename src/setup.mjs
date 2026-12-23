@@ -247,7 +247,7 @@ async function install(item, onProgress) {
 }
 
 /** Explicit deployment only. Never called by start, skills verify, or the MCP adapter. */
-export async function setup({ apply = false, replaceLocal = false, wslShim, posixShim,
+export async function setup({ apply = false, replaceLocal = false, wslShim, posixShim, launcherDb,
   onProgress, ...options } = {}) {
   const operatingGuide = readAgentBootstrap();
   if (wslShim === undefined && posixShim === undefined && (options.skillNames === undefined || /(?:^|,)\s*core\s*(?:,|$)/u.test(String(options.skillNames)))) {
@@ -288,6 +288,9 @@ export async function setup({ apply = false, replaceLocal = false, wslShim, posi
     if (!unique.has(key)) unique.set(key, item);
   }
   const items = [...unique.values()].sort((a, b) => a.target.localeCompare(b.target));
+  if (launcherDb !== undefined && (!/^[a-z]:[\\/]/iu.test(launcherDb) || !await pathExists(launcherDb))) {
+    throw lodestarError("invalid_input", "The launcher database must be an existing absolute Windows drive path.");
+  }
   const launchers = [];
   for (const [kind, target] of [["wsl", wslShim], ["posix", posixShim]]) {
     if (!target) continue;
@@ -296,7 +299,7 @@ export async function setup({ apply = false, replaceLocal = false, wslShim, posi
     const resolved = await safeRealpath(target);
     const present = entry !== null;
     const expectedContent = present ? await readFile(resolved) : undefined;
-    const desired = kind === "wsl" ? renderWslShim() : renderWindowsPosixShim();
+    const desired = kind === "wsl" ? renderWslShim({database: launcherDb}) : renderWindowsPosixShim({database: launcherDb});
     const prior = await optionalJson(path.join(stateFor(resolved), "installed.json"));
     const owned = present && prior?.contract === 5 && prior.kind === "launcher" && prior.target === resolved &&
       same(prior.fingerprint, fingerprint(expectedContent));
@@ -359,7 +362,7 @@ export async function setup({ apply = false, replaceLocal = false, wslShim, posi
     for (const item of plans) results.push(await install(item, onProgress));
     for (const launcher of launchers) {
       const helper = launcher.kind === "wsl" ? installWslShim : installWindowsPosixShim;
-      await helper(launcher.target, { expectedContent: launcher.expectedContent });
+      await helper(launcher.target, { expectedContent: launcher.expectedContent, database: launcherDb });
       const content = await readFile(launcher.target);
       if (!content.equals(Buffer.from(launcher.desired))) throw lodestarError("install_changed", "Launcher changed before its receipt could be saved.");
       await save(path.join(stateFor(launcher.target), "installed.json"), {
