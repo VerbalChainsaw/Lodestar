@@ -160,6 +160,17 @@ try {
         Check ($r.Stdout -match '"ok":true' -and $r.Stderr -match 'Warning: harmless') 'Separate stdout/stderr were lost.'
         Check (($r.Output | ConvertFrom-Json).ok -eq $true) 'Compatibility Output is not stdout alone.'
     }
+    if ($IsWindows) {
+        Case 'child that finishes before it is assigned to the job is still read' {
+            $module=Join-Path $DistributionSource 'DistributionTools.psm1'
+            $line=(Select-String -LiteralPath $module -SimpleMatch '::AssignProcessToJobObject($job,$process.Handle)').LineNumber
+            $pause=Set-PSBreakpoint -Script $module -Line $line -Action { Start-Sleep -Milliseconds 1500 }
+            try { $r = Invoke-CleanNode $NodePath @('-e','process.stdout.write("finished");process.exitCode=3;') }
+            finally { Remove-PSBreakpoint -Breakpoint $pause }
+            Check ($pause.HitCount -gt 0) 'The pause before the assignment was not reached.'
+            Check ($r.Stdout -ceq 'finished' -and $r.ExitCode -eq 3) 'A finished child was refused or its answer was lost.'
+        }
+    }
     Case 'deadline stops owned child' {
         $pidFile = Join-Path $root 'timeout.pid'
         $script = 'require("fs").writeFileSync(process.argv[1],String(process.pid));setTimeout(()=>{},1500);'

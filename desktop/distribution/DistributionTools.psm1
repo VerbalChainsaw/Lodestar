@@ -352,7 +352,9 @@ function Invoke-CleanNode([string]$Node,[string[]]$Arguments,[int]$TimeoutMs=150
         $process = [Diagnostics.Process]::Start($start)
         if (-not $process) { throw 'start failed' }
         $dispatched = $true
-        if ($job -ne [IntPtr]::Zero -and -not [LodestarDistributionJob]::AssignProcessToJobObject($job,$process.Handle)) {
+        # Windows refuses to assign a child that has already finished. A quick one, such as
+        # "dotnet --list-runtimes" on a busy PC, needs no job; its output is still read below.
+        if ($job -ne [IntPtr]::Zero -and -not [LodestarDistributionJob]::AssignProcessToJobObject($job,$process.Handle) -and -not $process.WaitForExit(100)) {
             $failureCode = 'process_isolation_failed'; throw 'job assignment failed'
         }
         $process.StandardInput.Close()
