@@ -424,6 +424,22 @@ export function initializeConnection(
   );
 }
 
+async function readInitializedDatabase(file) {
+  const db = await openReadDatabase(file);
+  try {
+    const metadata = readMetadata(db, file);
+    return {
+      database: file,
+      schema_version: Number(metadata.schema_version),
+      created: false,
+      created_at: metadata.created_at,
+      database_instance_id: metadata.database_instance_id,
+    };
+  } finally {
+    db.close();
+  }
+}
+
 export async function initializeDatabase(
   file,
   {
@@ -432,23 +448,17 @@ export async function initializeDatabase(
 ) {
   let resumableEmptyFile = false;
   if (await existingFile(file)) {
-    let existing;
+    const wasEmpty = await databaseFileIsEmpty(file);
     try {
-      existing = openConnection(file, { readOnly: true });
-      assertSupportedSchema(existing, file);
-      const metadata = readMetadata(existing, file);
-      return {
-        database: file,
-        schema_version: Number(metadata.schema_version),
-        created: false,
-        created_at: metadata.created_at,
-        database_instance_id: metadata.database_instance_id,
-      };
+      return await readInitializedDatabase(file);
     } catch (error) {
-      if (!await databaseFileIsEmpty(file)) throw error;
+      if (!await databaseFileIsEmpty(file)) {
+        // A concurrent first writer can commit between the empty metadata
+        // read and the size check. Reopen once; never admit an unrelated file.
+        if (wasEmpty && error?.code === "invalid_database") return await readInitializedDatabase(file);
+        throw error;
+      }
       resumableEmptyFile = true;
-    } finally {
-      existing?.close();
     }
   }
 
@@ -485,21 +495,10 @@ export async function initializeDatabase(
       || error?.code === "database_rollback_failed"
       || error?.code === "database_connection_cleanup_failed";
     if (requiresReconciliation) throw error;
-    let existing;
     try {
-      existing = await openReadDatabase(file);
-      const metadata = readMetadata(existing, file);
-      return {
-        database: file,
-        schema_version: Number(metadata.schema_version),
-        created: false,
-        created_at: metadata.created_at,
-        database_instance_id: metadata.database_instance_id,
-      };
+      return await readInitializedDatabase(file);
     } catch {
       // Preserve the initialization error when no concurrent creator won.
-    } finally {
-      existing?.close();
     }
     throw error?.name === "LodestarError"
       ? error

@@ -21,7 +21,7 @@ The 2.x rebuild makes reads and writes easier to trust and recover:
 - setup plans owned skill and launcher updates, preserves replaced bytes, detects local edits, and recovers interrupted installs; and
 - UTF-8 file/stdin requests, argument arrays, and hash-receipted output files provide complete transport when shell quoting or output limits get in the way.
 
-In 3.1.0, a short startup page surfaces the next step, blockers, choices, attempts, test receipts and document pointers; quick commands save material updates. The native Codex adapter preserves authored handoffs and recovers bounded context after compaction. See [changes and roadmap](docs/releases/v3.1.0.md).
+In 3.1.1, a short startup page surfaces the next step, blockers, choices, attempts, test receipts and document pointers; quick commands save material updates. The native Codex adapter preserves authored handoffs and recovers bounded context after compaction. See [changes and roadmap](docs/releases/v3.1.1.md).
 
 ## Does `lodestar start` change anything?
 

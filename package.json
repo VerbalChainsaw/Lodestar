@@ -1,6 +1,6 @@
 {
   "name": "lodestar-agent-context",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "description": "Local contract-5 project context, evidence, decisions, work, and continuity",
   "type": "module",
   "bin": {
@@ -48,6 +48,7 @@
     "docs/releases/v3.0.7.md",
     "docs/releases/v3.0.8.md",
     "docs/releases/v3.1.0.md",
+    "docs/releases/v3.1.1.md",
     "docs/installation.md",
     "docs/client-deployment.md",
     "docs/intent-evidence.md",

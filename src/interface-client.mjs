@@ -28,7 +28,7 @@ const DIAGNOSTIC_ARGV = new Map([
 ]);
 const DIAGNOSTIC_VALUE_FLAGS = new Set(["--db", "--output", "--source", "--cwd", "--mode",
   "--target", "--home", "--codex-root", "--codex-home", "--claude-home",
-  "--xdg-config-home", "--hermes-home", "--opencode-root", "--wsl-shim", "--posix-shim"]);
+  "--xdg-config-home", "--hermes-home", "--opencode-root", "--wsl-shim", "--posix-shim", "--launcher-db"]);
 const DIAGNOSTIC_BOOLEAN_FLAGS = new Set(["--human", "--apply", "--replace-local",
   "--migration-preflight", "--recovery-preflight", "--quick"]);
 function diagnosticExitAllowed(operation, args) {

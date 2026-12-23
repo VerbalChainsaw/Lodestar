@@ -86,10 +86,10 @@ export const SKILL_OPTIONS = Object.freeze({ ...HOST_OPTIONS, "--skills": "skill
 export const skillOptions = (options) => Object.fromEntries(Object.entries(SKILL_OPTIONS)
   .filter(([flag]) => options[flag] !== undefined).map(([flag, field]) => [field, options[flag]]));
 export const INSTALLATION_OPTIONS = Object.freeze({ ...SKILL_OPTIONS,
-  "--wsl-shim": "wslShim", "--posix-shim": "posixShim" });
+  "--wsl-shim": "wslShim", "--posix-shim": "posixShim", "--launcher-db": "launcherDb" });
 export const installationOptions = (options) => Object.fromEntries(Object.entries(INSTALLATION_OPTIONS)
   .filter(([flag]) => options[flag] !== undefined).map(([flag, field]) => [field, options[flag]]));
-export const PATH_OPTIONS = Object.freeze(["--cwd", "--file", "--db", "--source", "--wsl-shim", "--posix-shim",
+export const PATH_OPTIONS = Object.freeze(["--cwd", "--file", "--db", "--source", "--wsl-shim", "--posix-shim", "--launcher-db",
   "--args-file", "--output", ...Object.keys(HOST_OPTIONS).filter((flag) => !["--target", "--codex-root"].includes(flag))]);
 const domain = (usage, summary, positionals, { limitedReads = true, paging = false, booleans = [] } = {}) => ({ usage,
   summary: `${summary} Reads accept ${limitedReads ? "--limit and " : ""}--at-revision; mutations are guarded by the request write basis.`,

@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { lodestarError, wrapError } from "./errors.mjs";
-import { pathExists as exists } from "./windows-install.mjs";
+import { pathExists as exists, parseWslUncTarget, resolveWslPhysicalPath } from "./windows-install.mjs";
 
 const TARGETS = Object.freeze({ claude: [".claude", "skills"], opencode: [".config", "opencode", "skills"] });
 const CODEX_ROOTS = Object.freeze({ codex: [".codex", "skills"], agents: [".agents", "skills"] });
@@ -23,8 +23,11 @@ export async function safeRealpath(candidate, seen = new Set()) {
   seen.add(absolute);
   const entry = await lstat(absolute).catch((error) => {
     if (error.code === "ENOENT") return null;
+    // Windows UNC lstat fails with EISDIR on a Linux symlink to /mnt/c.
+    if (error.code === "EISDIR" && process.platform === "win32" && parseWslUncTarget(absolute)) return { wslLink: true };
     throw error;
   });
+  if (entry?.wslLink) return resolveWslPhysicalPath(absolute);
   // Preserve a link's target identity while an interrupted install has displaced
   // that target. Falling back to the alias would orphan its recovery journal.
   if (entry?.isSymbolicLink()) return safeRealpath(path.resolve(path.dirname(absolute), await readlink(absolute)), seen);
@@ -137,7 +140,7 @@ async function codexSelection(home, skills, override, env, codexHome) {
     if (name === "codex" && (codexHome !== undefined || env.CODEX_HOME?.trim())) {
       roots[name] = path.resolve(codexHome ?? env.CODEX_HOME.trim(), "skills");
     }
-    for (const skill of skills) if (await exists(path.join(roots[name], skill.name))) populated[name].push(skill.name);
+    for (const skill of skills) if (await exists(await safeRealpath(path.join(roots[name], skill.name)))) populated[name].push(skill.name);
   }
   const samePhysicalRoot = await safeRealpath(roots.codex) === await safeRealpath(roots.agents);
   const occupied = Object.keys(roots).filter((name) => populated[name].length > 0);
@@ -209,9 +212,10 @@ async function verifySkill(target, roots, skill, nested = []) {
   const copies = [];
   const candidates = [];
   for (const candidate of new Set([...roots.map((entry) => path.join(entry, skill.name)), ...nested])) {
-    const present = await exists(candidate);
-    const copy = { path: candidate, physicalPath: await safeRealpath(candidate),
-      action: !present ? "missing" : await matches(candidate, skill) ? "verified" : "stale" };
+    const physicalPath = await safeRealpath(candidate);
+    const present = await exists(physicalPath);
+    const copy = { path: candidate, physicalPath,
+      action: !present ? "missing" : await matches(physicalPath, skill) ? "verified" : "stale" };
     candidates.push(copy);
     if (present || candidate === destination) copies.push(copy);
   }
