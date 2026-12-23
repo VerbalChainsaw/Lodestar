@@ -55,6 +55,54 @@ function need(value, message, command) {
   if (typeof value === "string" && value.trim()) throw lodestarError("invalid_input", "That text holds invisible control characters, such as terminal colors.", { action: "Send it again as plain text." });
   throw lodestarError("missing_argument", message, { identifiers: { command }, action: `Use: ${EVERYDAY[command].usage}` });
 }
+// Validate input that needs no saved records before reserving a new store.
+// These are the same text requirements the actions use for an existing store;
+// do not change the write transaction, retry, or state-dependent validation.
+const requiredBody = {
+  next: "Say what the next step is.",
+  tried: "Say what was tried.",
+  "rule-out": "Say what is ruled out.",
+  blocked: "Say what stands in the way.",
+  unblocked: "Give the id shown beside the blocker.",
+  note: "Say what to remember.",
+  forget: "Give the id shown in brackets, or the topic of a choice.",
+  "same-project": "Name the folder the project was saved under.",
+};
+const body = (command, text) => need(text, requiredBody[command], command);
+const triedWhy = (options) => need(options["--why"], options["--worked"]
+  ? "Say what it achieved." : "Say what happened, so the reason survives.", "tried");
+const ruledWhy = (options) => need(options["--why"], "Say why.", "rule-out");
+const unblockedHow = (options) => need(options["--how"], "Say what cleared it.", "unblocked");
+const decideWhy = (options) => need(options["--why"], "Say why, so the next session does not reopen it.", "decide");
+function decisionWords(words) {
+  let [key, ...rest] = words;
+  if (!rest.length && /[:=]/u.test(key ?? "")) [key, rest] = [key.slice(0, key.search(/[:=]/u)), [key.slice(key.search(/[:=]/u) + 1)]];
+  if (typeof key === "string" && /[^\s:=]/u.test(key)) key = key.replace(/[\s:=]+$/u, "");
+  if (/^[:=]+$/u.test(rest[0] ?? "") && rest.length > 1) rest = rest.slice(1);
+  return { key: normalizeDecisionKey(need(key, "Name the topic, then the choice.", "decide")), rest };
+}
+function cardWords(words) {
+  const [type, given] = words;
+  const name = type === "skill" && given ? oneLine(need(given, "Name the skill.", "card")) : given;
+  if (!["doc", "skill"].includes(type) || !name) throw lodestarError("missing_argument", "Say doc and its path, or skill and its name.", { action: `Use: ${EVERYDAY.card.usage}` });
+  return { type, name };
+}
+const cardAnswer = (type, options) => need(options[type === "doc" ? "--answers" : "--use-for"], type === "doc"
+  ? "Say which questions it answers." : "Say what it is for.", "card");
+function validateFirstSave(command, { text, words, options }) {
+  if (Object.hasOwn(requiredBody, command) && !(command === "same-project" && options["--undo"])) body(command, text);
+  if (command === "tried") triedWhy(options);
+  if (command === "rule-out") ruledWhy(options);
+  if (command === "unblocked") unblockedHow(options);
+  if (command === "decide") {
+    const { key, rest } = decisionWords(words);
+    need(rest.join(" "), `Say what was chosen for "${key}".`, "decide");
+    decideWhy(options);
+  }
+  if (command === "card") cardAnswer(cardWords(words).type, options);
+  // An omitted done body may mean a saved next step; keep that inference in the transaction.
+  if (command === "done" && text) need(text, "Say what was finished. No next step is saved that it could mean.", "done");
+}
 const short = (value, length = 8) => createHash("sha256").update(value).digest("hex").slice(0, length);
 const slug = (value) => value.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 2).slice(0, 5).join("-").slice(0, 40) || "item";
 const same = (a, b) => String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
@@ -186,7 +234,7 @@ const claimsPass = (evidence, command) => { const text = evidence.trim().replace
 const topic = (key) => key.toLowerCase().replace(/[\s_-]+/gu, " ").trim();
 const actions = {
   next(save, { text }) {
-    const step = need(text, "Say what the next step is.", "next");
+    const step = body("next", text);
     // A step of a folder that is gone, after a move or a removed worktree, has nobody left to finish it there.
     const lost = shownHere(save), gone = lost?.elsewhere && !existsSync(lost.elsewhere) ? saveNext(save, null, lost.record.id) : null;
     const old = saveNext(save, step) ?? (gone && !sameText(gone, step) ? gone : null);
@@ -194,16 +242,11 @@ const actions = {
     return [`Next step saved.${old ? ` It replaced: ${clip(old, 120)}` : ""}`, ...(finished ? [`This was already finished ${shortDate(finished.data.last_seen_at ?? finished.updated_at)}: ${clip(finished.name, 120)} [${finished.id}]`] : []), ...warnings(save, step)];
   },
   decide(save, { options, words }) {
-    let [key, ...rest] = words;
-    if (!rest.length && /[:=]/u.test(key ?? "")) [key, rest] = [key.slice(0, key.search(/[:=]/u)), [key.slice(key.search(/[:=]/u) + 1)]];
-    // The page prints "db: postgres", so "db:" and "db =" mean the topic db.
-    if (typeof key === "string" && /[^\s:=]/u.test(key)) key = key.replace(/[\s:=]+$/u, "");
-    if (/^[:=]+$/u.test(rest[0] ?? "") && rest.length > 1) rest = rest.slice(1);
-    key = normalizeDecisionKey(need(key, "Name the topic, then the choice.", "decide"));
+    let { key, rest } = decisionWords(words);
     const all = decisionProjection(save.db, save.project, null, { details: false }), known = [...all.facts, ...all.blocked, ...all.conflicts].map((item) => item.key);
     key = known.includes(key) ? key : known.find((item) => topic(item) === topic(key)) ?? key;
     const value = need(rest.join(" "), `Say what was chosen for "${key}".`, "decide");
-    const why = need(options["--why"], "Say why, so the next session does not reopen it.", "decide");
+    const why = decideWhy(options);
     const before = decisionProjection(save.db, save.project, key, { details: false });
     const old = [...before.facts, ...before.blocked][0], rivals = before.conflicts.flatMap(({ candidates }) => candidates);
     const theirs = options["--by-user"] ? null : rivals.find((item) => item.direction?.kind === "user" && !same(item.value, value));
@@ -222,8 +265,8 @@ const actions = {
       ...banned.map((item) => `"${clip(item.subject, 80)}" is still ruled out everywhere else. To lift that too: lodestar forget ${item.id} --by-user "<their words>"`), ...(old && old.value !== value ? [`It was: ${clip(old.value, 140)}${old.reason ? ` (${clip(old.reason, 140)})` : ""}`] : []), ...result.next ?? []];
   },
   tried(save, { text, options }) {
-    const what = need(text, "Say what was tried.", "tried");
-    const why = need(options["--why"], options["--worked"] ? "Say what it achieved." : "Say what happened, so the reason survives.", "tried");
+    const what = body("tried", text);
+    const why = triedWhy(options);
     const id = `attempt:${short(`${save.project.scope}\0${what.toLowerCase().replace(/\s+/gu, " ").replace(/[.!]+$/u, "")}`)}:${slug(what)}`;
     const old = save.get(id)?.data, times = options["--worked"] ? old?.times ?? 0 : (old?.times ?? 0) + 1;
     save.put(id, "attempt", what, { subject: old?.subject ?? what, result: options["--worked"] ? "worked" : "failed", reason: why, times,
@@ -235,7 +278,7 @@ const actions = {
     return [`Saved: "${clip(what, 100)}" failed${times > 1 ? `. That is ${times} times now; last time: ${clip(old.reason, 140)}` : ". Later sessions will see it"}${times > 1 ? "" : "."}`];
   },
   "rule-out"(save, { text, options }) {
-    const what = need(text, "Say what is ruled out.", "rule-out"), why = need(options["--why"], "Say why.", "rule-out");
+    const what = body("rule-out", text), why = ruledWhy(options);
     const id = `rejection:${short(`${save.project.scope}\0${what.toLowerCase()}`)}:${slug(what)}`;
     const old = save.get(id)?.data;
     if (old?.direction && save.get(id).semantics?.lifecycle !== "historical" && !options["--by-user"]) throw userOwned(`"${what}" is saved as ruled out by the user.`, old.direction.instruction);
@@ -246,7 +289,7 @@ const actions = {
         .map(({ key, value }) => `"${clip(key, 60)}" is still settled as: ${clip(value, 100)}. Change it: lodestar decide ${quoted(key)} "<new choice>" --why "<reason>" --instead-of ${quoted(value)}`)];
   },
   blocked(save, { text, options }) {
-    const what = need(text, "Say what stands in the way.", "blocked"), step = currentStep(save)?.text ?? null;
+    const what = body("blocked", text), step = currentStep(save)?.text ?? null;
     const open = owed(save), own = open.filter(({ data }) => data.session === save.identity.session);
     let id = options["--work"] ?? (own.length === 1 ? own[0].id : open.length === 1 && !step ? open[0].id : null);
     const repeat = options["--work"] ? null : open.find(({ data }) => sameText(data.last_outcome?.unresolved_consequence, what));
@@ -266,7 +309,7 @@ const actions = {
     return [`Blocked: ${clip(what, 160)}. It stays on the page until: lodestar unblocked ${id} --how "<what cleared it>"`];
   },
   unblocked(save, { text, options }) {
-    const id = need(text, "Give the id shown beside the blocker.", "unblocked"), how = need(options["--how"], "Say what cleared it.", "unblocked");
+    const id = body("unblocked", text), how = unblockedHow(options);
     const record = save.get(id), was = record?.data?.last_outcome?.unresolved_consequence;
     if (!was) throw lodestarError("work_not_found", `${id} has no blocker.`, { action: "lodestar look blocked shows what is blocked." });
     const finished = ["completed", "verified"].includes(record.data.last_outcome.outcome) || sameText(record.name, was); // A line that only ever named the blocker is over with it.
@@ -311,15 +354,14 @@ const actions = {
         : finished ? 'That was the saved next step, so none is saved now. Add one: lodestar next "<step>"' : 'No next step is saved. Add one: lodestar next "<step>"'];
   },
   note(save, { text }) {
-    const what = need(text, "Say what to remember.", "note");
+    const what = body("note", text);
     save.put(`note:${short(`${save.project.scope}\0${what.toLowerCase()}`)}:${slug(what)}`, "knowledge", what, { text: what, at: new Date().toISOString() });
     return ["Noted."];
   },
   card(save, { words, options }) {
-    const [type, given] = words, name = type === "skill" && given ? oneLine(need(given, "Name the skill.", "card")) : given, root = save.project.checkout_root, here = folderOf(options);
-    if (!["doc", "skill"].includes(type) || !name) throw lodestarError("missing_argument", "Say doc and its path, or skill and its name.", { action: `Use: ${EVERYDAY.card.usage}` });
+    const { type, name } = cardWords(words), root = save.project.checkout_root, here = folderOf(options);
     const file = type === "doc" ? name : options["--path"] ?? null, full = file ? resolveInputPath(file, { cwd: here }) : null;
-    const text = need(options[type === "doc" ? "--answers" : "--use-for"], type === "doc" ? "Say which questions it answers." : "Say what it is for.", "card");
+    const text = cardAnswer(type, options);
     const heading = options["--section"] ?? null, found = full ? readSection(full, heading) : null;
     if (full && !found) throw lodestarError("invalid_path", `There is no readable file at ${full}.`, { identifiers: { path: full } });
     if (found?.missing_section) throw lodestarError("invalid_input", `${file} has no heading "${heading}".`, { identifiers: { path: full }, action: "Copy the heading exactly as it is in the file." });
@@ -332,7 +374,7 @@ const actions = {
     return [`Card saved for ${type === "doc" ? saved : name}${heading ? `, lines ${found.from}-${found.to}` : ""}.`];
   },
   forget(save, { text, options }) {
-    const given = need(text, "Give the id shown in brackets, or the topic of a choice.", "forget");
+    const given = body("forget", text);
     let record;
     try { record = getRecord(save.db, given); }
     catch (error) {
@@ -368,7 +410,10 @@ async function write(command, parsed, database, env) {
   return patient(async () => {
     // Git is asked before the store is locked, so a slow checkout never holds up another session.
     const found = askGit(folder);
-    if (!existsSync(database) || statSync(database).size === 0) created = (await initializeDatabase(database)).created || created;
+    if (!existsSync(database) || statSync(database).size === 0) {
+      validateFirstSave(command, parsed);
+      created = (await initializeDatabase(database)).created || created;
+    }
     const { project: here, place, known } = await withDatabase(openReadDatabase, database, (db) => {
       const project = resolveProject(db, folder, found), id = placeId(project.scope);
       const row = db.prepare("SELECT json_extract(content_json,'$.value.root_commit') AS commit_id FROM records WHERE id=?").get(id);
@@ -592,7 +637,7 @@ actions.tests = (save, { command, result, options }) => {
 };
 actions["same-project"] = (save, { text, options }) => {
   if (options["--undo"]) return leaveProject(save);
-  const typed = resolveInputPath(need(text, "Name the folder the project was saved under.", "same-project"));
+  const typed = resolveInputPath(body("same-project", text));
   let old = normalizeMachinePath(typed);
   try { old = normalizeMachinePath(realpathSync.native(typed)); } catch { /* It is gone, so only its saved name is left. */ }
   const places = save.db.prepare("SELECT id,scope,name,content_json FROM records WHERE type='place'").all().map((row) => ({ ...row, data: JSON.parse(row.content_json).value }));
