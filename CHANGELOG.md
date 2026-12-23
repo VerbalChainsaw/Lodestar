@@ -5,6 +5,7 @@
 - Fix the first-save initialization race reproduced after the 3.1.0 merge; concurrent creators read back the winning committed schema instead of rejecting a valid new store.
 - Improve installation guidance, WSL onboarding, and published research evidence. Preserve core 3.1 continuity features; native adapter 1.5.1 carries the selected database.
 - Integrate late adversarial review findings: exact named-save retry, receipt evidence and freshness, cross-worktree continuity, bounded recall, project-scoped read-only MCP, WSL session identity, clearer ordinary input errors, and diagnostic reporting for missing archived history.
+- Keep long saves from holding up other sessions, accept a Windows setup check that finishes at once, and start the WSL launcher under Bash versions before 4.4.
 - 3.1.0 was tagged but its publication was canceled before release artifacts were published. See [changes, rationale, evidence and upgrade guide](docs/releases/v3.1.1.md).
 
 ## 3.1.0 - 2026-12-23
