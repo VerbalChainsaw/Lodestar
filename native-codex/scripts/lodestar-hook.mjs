@@ -2,6 +2,8 @@
 import { realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { performance } from "node:perf_hooks";
+const { recordHostFailure }=await import("./operational-log-store.mjs").catch(()=>({recordHostFailure:async()=>false}));
 import {
   authorizePrompt, attestTool, captureNotes, startupContext,
   checkpointForCompaction, recoverCompactForHook, recoverWorkOnResume, boundRuntimeOptions,
@@ -18,11 +20,12 @@ async function optionalCapture(run, label, errors) {
   try { await run(); } catch (error) { errors.push(`${label}: ${error.message}`); }
 }
 export async function handleHook(input, dataDir, options = {}) {
+  const started=performance.now(), env=options.env;
   try {
     if (input === null || typeof input !== "object" || Array.isArray(input)) throw new Error("Invalid hook input");
     assertJsonValue(input);
   }
-  catch { return { continue: false, stopReason: "lodestar_invalid_input",
+  catch { await recordHostFailure("native_hook.input",env,started,{inputRejected:true});return { continue: false, stopReason: "lodestar_invalid_input",
     systemMessage: "Lodestar hook input contains unsupported JSON values." }; }
   const budget = Object.hasOwn(HOOK_BUDGET_MS, input.hook_event_name)
     ? HOOK_BUDGET_MS[input.hook_event_name] : undefined;
@@ -36,7 +39,7 @@ export async function handleHook(input, dataDir, options = {}) {
       return { continue: true, ...(result.bound ? { systemMessage:
         `Lodestar compaction checkpoint ${result.changed ? "saved" : "unchanged"}: ${result.handoff_id} revision ${result.revision}.` } : {}) };
     // A missed checkpoint costs a note. Stopping the summary would cost the session.
-    } catch (error) { return { continue: true,
+    } catch (error) { await recordHostFailure("native_hook.compact",env,started);return { continue: true,
       systemMessage: `Lodestar compaction checkpoint failed, and the session goes on without it: ${error.message}` }; }
   }
   let recoveryProblem = null;
@@ -45,10 +48,11 @@ export async function handleHook(input, dataDir, options = {}) {
       const additionalContext = await recoverCompactForHook(input, dataDir, options);
       if (additionalContext !== null) return { continue: true,
         hookSpecificOutput: { hookEventName: "SessionStart", additionalContext } };
-    } catch (error) { recoveryProblem = `Lodestar compact recovery failed, so only the saved page is shown: ${error.message}`; }
+    } catch (error) { await recordHostFailure("native_hook.compact",env,started);recoveryProblem = `Lodestar compact recovery failed, so only the saved page is shown: ${error.message}`; }
   }
   if (input.hook_event_name === "SessionStart" && ["startup", "resume"].includes(input.source)) {
     const recovered = await recoverWorkOnResume(input, options);
+    if (recovered?.problem) await recordHostFailure("native_hook.startup",env,started);
     if (recovered) return { continue: true, ...(recovered.problem ? { systemMessage: recovered.problem } : {
       hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: recovered.context },
     }) };
@@ -60,6 +64,7 @@ export async function handleHook(input, dataDir, options = {}) {
     await optionalCapture(async () => {
       recovered = await recoverCompactForHook(input, dataDir, options, { pendingOnly: true });
     }, "compact recovery", errors);
+    if (errors.length) await recordHostFailure("native_hook.prompt",env,started);
     const additionalContext = [authorization?.additionalContext, recovered].filter(Boolean).join("\n\n");
     return { ...captureResult(errors), ...(additionalContext ? { hookSpecificOutput: {
       hookEventName: "UserPromptSubmit", additionalContext } } : {}) };
@@ -82,6 +87,7 @@ export async function handleHook(input, dataDir, options = {}) {
     const message = input.last_assistant_message ?? "";
     const errors = [];
     await optionalCapture(() => captureNotes(input, message, { ...options, dataDir }), "pending notes", errors);
+    if(errors.length) await recordHostFailure("native_hook.capture",env,started);
     return captureResult(errors);
   }
   return { continue: true };
@@ -91,9 +97,11 @@ function startedDirectly() {
   try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; }
 }
 if (startedDirectly()) {
+  const start=performance.now();
   let input, inputReady = false;
   try { input = await readHookJson(process.stdin); inputReady = true; }
   catch (error) {
+    await recordHostFailure("native_hook.input",process.env,start,{inputRejected:true});
     process.stdout.write(JSON.stringify({ continue: false, stopReason: "lodestar_invalid_input",
       systemMessage: `Lodestar hook input rejected: ${error.message}` }));
   }
@@ -104,7 +112,7 @@ if (startedDirectly()) {
       output = await handleHook(input, dataDir, {
         ...boundRuntimeOptions(dataDir), onRecoveryEmission: (complete) => { afterEmission = complete; },
       });
-    } catch (error) { // Whatever went wrong here, the session goes on and says so.
+    } catch (error) { await recordHostFailure("native_hook.startup",process.env,start); // Whatever went wrong here, the session goes on and says so.
       output = { continue: true, systemMessage: `Lodestar could not run its ${typeof input?.hook_event_name === "string" ? input.hook_event_name.slice(0, 40) : "hook"} step: ${String(error?.message ?? "unknown problem").split("\n")[0].slice(0, 200)}` };
     }
     try {
@@ -120,6 +128,7 @@ if (startedDirectly()) {
       });
       await afterEmission?.();
     } catch {
+      await recordHostFailure("native_hook.delivery",process.env,start,{delivery:true});
       process.stderr.write("Lodestar hook could not finish emitting its result or clearing its recovery marker.\n");
       process.exitCode = 1;
     }

@@ -2,6 +2,8 @@
 import { readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { performance } from "node:perf_hooks";
+const {recordHostFailure}=await import("./operational-log-store.mjs").catch(()=>({recordHostFailure:async()=>false}));
 import { makeModernTransport } from "./modern-stdio.mjs";
 import { JSON_MAXIMUM_BYTES, parseNativeJson } from "./lodestar-json.mjs";
 
@@ -86,7 +88,8 @@ tools.push(...WORK_COMMANDS.map((command) => ({
 
 function reply(id, result, error, code = -32000) {
   const message = error ? { jsonrpc: "2.0", id,
-    error: { code, message: error instanceof Error ? error.message : String(error) } }
+    error: { code, message: error instanceof Error ? error.message : String(error),
+      ...(error?.envelope?{data:error.envelope}:error?.code?{data:{code:error.code,action:error.action,identifiers:error.identifiers}}:{}) } }
     : { jsonrpc: "2.0", id, result };
   return new Promise((resolve, reject) => {
     process.stdout.write(`${JSON.stringify(message)}\n`, (failure) => {
@@ -151,12 +154,15 @@ if (startedDirectly()) {
   const bind = async () => core ??= await coreMcpBinding(runtimeOptions.env, runtimeOptions.resolveRuntime);
 
   const discover = async () => {
+    const started=performance.now();
     try {
       const available = (await bind()).tools.filter(({ name }) => coreTools.has(name));
       const missing = [...coreTools].filter((name) => !available.some((tool) => tool.name === name));
       const status = missing.length ? degradedBinding("LODESTAR_CORE_CATALOG_INCOMPLETE") : { state: "bound" };
+      if(missing.length) await recordHostFailure("native_mcp.bind",runtimeOptions.env,started);
       return { available, status, missing };
     } catch (error) {
+      await recordHostFailure("native_mcp.bind",runtimeOptions.env,started);
       return { available: [], status: degradedBinding(error?.code), missing: [...coreTools] };
     }
   };
@@ -180,7 +186,9 @@ if (startedDirectly()) {
       result = await core.call(name, args, options);
     } else if (tools.some((tool) => tool.name === name)) {
       const run = workToolCommand(name) ? executeWork : executeHandoff;
-      result = await run(`lodestar__${name}`, args, dataDir, { ...runtimeOptions, ...options });
+      const started=performance.now();
+      try{result = await run(`lodestar__${name}`, args, dataDir, { ...runtimeOptions, ...options });}
+      catch(error){await recordHostFailure("native_mcp.call",runtimeOptions.env,started);throw error;}
     } else throw new Error(`Tool not found: ${name}`);
     return { content: [{ type: "text", text: JSON.stringify(result) }],
       structuredContent: result, isError: false };
@@ -197,13 +205,13 @@ if (startedDirectly()) {
     });
   try {
     for await (const frame of messageFrames(process.stdin)) {
-      if (frame.error) { await reply(null, null, frame.error); continue; }
+      if (frame.error) { await recordHostFailure("native_mcp.transport",runtimeOptions.env,performance.now(),{inputRejected:true});await reply(null, null, frame.error); continue; }
       let message;
       let line;
       try { line = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(frame.bytes); }
-      catch { await reply(null, null, new Error("Invalid UTF-8"), -32700); continue; }
+      catch { await recordHostFailure("native_mcp.transport",runtimeOptions.env,performance.now(),{inputRejected:true});await reply(null, null, new Error("Invalid UTF-8"), -32700); continue; }
       try { message = parseNativeJson(line); }
-      catch { await reply(null, null, new Error("Parse error"), -32700); continue; }
+      catch { await recordHostFailure("native_mcp.transport",runtimeOptions.env,performance.now(),{inputRejected:true});await reply(null, null, new Error("Parse error"), -32700); continue; }
       if (message === null || typeof message !== "object" || Array.isArray(message)
           || message.jsonrpc !== "2.0" || typeof message.method !== "string"
           || message.id !== undefined && !requestId(message.id)
@@ -240,6 +248,7 @@ if (startedDirectly()) {
     const code = typeof error?.code === "string" && /^[A-Z0-9_]{1,40}$/u.test(error.code)
       ? error.code : "transport_error";
     const operation = outputFailure || error?.mcpOutput ? "response delivery" : "transport";
+    await recordHostFailure("native_mcp.transport",runtimeOptions.env,performance.now(),{delivery:true});
     process.exitCode = 1;
     process.stderr.write(`Lodestar MCP ${operation} failed (${code}). Restore the client transport. A completed write may have committed; reconcile its journal and exact original request before retrying.\n`);
     process.stdin.destroy();

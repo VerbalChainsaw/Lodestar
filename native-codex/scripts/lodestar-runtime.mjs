@@ -1,3 +1,4 @@
+import { performance } from "node:perf_hooks";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { mkdir, open, readFile, readdir, rename, unlink } from "node:fs/promises";
@@ -806,6 +807,7 @@ export async function captureNotes(input, text, options = {}) {
 // The core writes the whole page, within its own size limit and settings. A core
 // older than this adapter has no page, so it gets the routing hint instead.
 export async function startupContext(input, options = {}) {
+  const started=performance.now();
   for (const field of ["session_id", "cwd"]) safe(input[field], field, 32_768);
   try {
     const { data } = await runLodestar(["brief", "--for-session", input.source ?? "startup", "--cwd", input.cwd, "--session", input.session_id, "--json"], "",
@@ -813,6 +815,7 @@ export async function startupContext(input, options = {}) {
     const hint = data.start === "loaded" ? '\nAfter a test run, save how it ended: lodestar tests record "<command>" --result passed|failed' : "";
     return { text: redact(data.text).value + hint, notice: data.user_message ?? null };
   } catch (error) {
+    try { const {recordHostFailure}=await import("./operational-log-store.mjs");await recordHostFailure("native_hook.startup",options.env,started); }catch{}
     if ((error.envelope?.error?.code ?? error.code) === "unknown_command") return { notice: null, text: "Lodestar startup routing (v2): for substantive project work, read start with orientation=true and the current cwd using lodestar_read. "
       + "It carries decisions, evidence and unfinished work, not new assignments. Update Lodestar to get its short page here instead." };
     const notice = `Lodestar did not load: ${String(error.message).replace(/\s+/gu, " ").slice(0, 200)}`;

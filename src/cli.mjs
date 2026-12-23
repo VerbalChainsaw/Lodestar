@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { open } from "node:fs/promises";
 import { Writable } from "node:stream";
 import { manageAgents } from "./agents.mjs";
+import { createOperationTrace, recordOperation, readOperationalLog } from "./operational-log.mjs";
 import {
   errorResult,
   internalErrorResult,
@@ -306,6 +307,7 @@ function successEnvelope(operation, result) {
   };
 }
 async function writeSuccess(io, operation, result, human, delivery = null) {
+  if (io.operationTrace && (result.request?.replayed === true || result.data?.replayed === true)) io.operationTrace.fallback = "receipt_replay";
   const envelope = successEnvelope(operation, result);
   if (io.recoveryJournal) {
     if (delivery) { delivery.phase = "recovery_response_save"; delivery.journal = io.recoveryJournal.folder; }
@@ -336,7 +338,8 @@ async function writeSuccess(io, operation, result, human, delivery = null) {
         ...diagnostic,code:"recovery_journal_cleanup_failed"})}\n`;
       if(delivery)delivery.phase="recovery_journal_warning";
       try { await writeChannel(io.stderr,warning); }
-      catch { await writeChannel(io.stdout,warning); }
+      catch { /* A delivered success remains the only stdout envelope. The operation log retains the classified cleanup failure. */ }
+      if (io.operationTrace) io.operationTrace.fallback = "recovery_journal_cleanup_failed";
     }
   }
 }
@@ -415,6 +418,9 @@ export async function runCli(
   },
 ) {
   let attemptedOperation = "cli";
+  const trace = createOperationTrace(io.env);
+  const finish = (code) => { trace.exit = code; return code; };
+  io = { ...io, operationTrace: trace };
   let outputHandle, plainWords = false;
   try {
     if (!Array.isArray(args)) {
@@ -479,33 +485,37 @@ export async function runCli(
     const reader = io.env && (command === "help" || io.stdout?.isTTY === true || AGENT_SESSION.some((name) => env[name]?.trim()));
     if (helping && !global.version && (everyday || (reader && !wantsFull && !global.human && !io.outputFile
       && (topic === null || Object.hasOwn(COMMANDS, topic))))) {
+      trace.operation = "help";
       await writeChannel(io.stdout, `${topic === null || everyday ? everydayHelp(topic) : `${COMMANDS[topic].summary}\n${COMMANDS[topic].usage}\nInput shapes and every option, as JSON: lodestar ${topic} --help --full`}\n`);
-      return 0;
+      return finish(0);
     }
     // Rare, and the only command an old store still accepts. Its code loads here and nowhere else.
     if (command === "upgrade") {
       const { runUpgrade } = await import("./upgrade/cli.mjs");
-      return await runUpgrade([...rest.slice(1), ...(global.database === undefined ? [] : [global.database]), ...(global.help ? ["--help"] : [])], { stdout: io.stdout, stderr: io.stderr, env });
+      return finish(await runUpgrade([...rest.slice(1), ...(global.database === undefined ? [] : [global.database]), ...(global.help ? ["--help"] : [])], { stdout: io.stdout, stderr: io.stderr, env }));
     }
     if (everyday) {
       attemptedOperation = everyday; plainWords = plain;
       const result = await runEveryday(everyday, rest.slice(1).filter((token, index, all) => token !== "--json" || all.slice(0, index).includes("--")), resolveDatabasePath({ explicit: global.database }), env);
       const { text, ...envelope } = result;
+      if (envelope.data?.replayed === true || envelope.request?.replayed === true) trace.fallback = "receipt_replay";
       if (plain) { if (text) await writeChannel(io.stdout, `${text}\n`); } else await writeSuccess(io, everyday, { ...envelope, data: { ...envelope.data, text } }, global.human);
-      return 0;
+      return finish(0);
     }
     const asked = { help: global.help || command === "help",
       version: global.version || command === "version" };
     if (asked.version) {
+      trace.operation = "version";
       const data = { name: "lodestar", version: LODESTAR_VERSION, contract_version: CONTRACT_VERSION, schema_version: SCHEMA_VERSION };
       await writeSuccess(io, "version", operationResult(data), global.human);
-      return 0;
+      return finish(0);
     }
     if (asked.help || command === null) {
+      trace.operation = "help";
       const data = helpData(command === "help" ? rest[1] ?? null : command);
       if (global.human && !io.outputFile) await writeChannel(io.stdout, `${humanHelp(data)}\n`);
       else await writeSuccess(io, "help", operationResult(data), global.human);
-      return 0;
+      return finish(0);
     }
     if (!Object.hasOwn(COMMANDS, command)) {
       throw lodestarError(
@@ -523,8 +533,8 @@ export async function runCli(
       const selection = parsed.options["--interface-config"]
         ? await loadInterfaceConfig(parsed.options["--interface-config"], { database: global.database })
         : await directInterfaceSelection(global.database);
-      return await runManager({ selection, io, initialProject: parsed.options["--project"],
-        initialCwd: parsed.options["--cwd"] });
+      return finish(await runManager({ selection, io, initialProject: parsed.options["--project"],
+        initialCwd: parsed.options["--cwd"] }));
     }
     if (["work", "handoff", "decision", "skills", "agents"].includes(command)) {
       attemptedOperation = `${command}.${parsed.positionals[0] ?? "status"}`;
@@ -535,36 +545,50 @@ export async function runCli(
         mode: parsed.options["--mode"] ?? "stub",
       }));
       await writeSuccess(io, attemptedOperation, result, global.human);
-      return result.data.verified === false && parsed.positionals[0] === "verify" ? 4 : 0;
+      return finish(result.data.verified === false && parsed.positionals[0] === "verify" ? 4 : 0);
     }
     if (command === "setup") {
+      trace.operation = parsed.options["--apply"] ? "setup.apply" : "setup.plan";
       const result = operationResult(await setup({
         ...installationOptions(parsed.options),
         apply: parsed.options["--apply"], replaceLocal: parsed.options["--replace-local"],
       }));
-      await writeSuccess(io, attemptedOperation, result, global.human);
-      return result.data.ready === false || (parsed.options["--apply"] && result.data.verified === false) ? 4 : 0;
+      if (result.data.recoveries?.length > 0) trace.fallback = "install_recovered";
+      await writeSuccess(io, "setup", result, global.human);
+      return finish(result.data.ready === false || (parsed.options["--apply"] && result.data.verified === false) ? 4 : 0);
     }
     if (command === "skills") {
       const result = operationResult(await manageSkills(parsed.positionals[0] ?? "verify", {
         ...skillOptions(parsed.options),
       }));
       await writeSuccess(io, attemptedOperation, result, global.human);
-      return result.data.verified === false ? 4 : 0;
+      return finish(result.data.verified === false ? 4 : 0);
+    }
+    if (command === "recovery" && parsed.positionals[0] === "log") {
+      attemptedOperation = "recovery.log";
+      trace.skip = true; // an explicit log review never changes the log it reads
+      if (parsed.positionals.length !== 1 || parsed.options["--automatic"] || parsed.options["--interface-config"]) {
+        throw lodestarError("invalid_input", "Use recovery log [--limit <1..2000>] without replay or Loader options.");
+      }
+      const data = await readOperationalLog(env, parsed.options["--limit"]);
+      await writeSuccess(io, attemptedOperation, operationResult(data,{more:data.more, next:data.more?["Read recovery log with a larger --limit, up to 2000, for the remaining retained records."]:[]}), global.human);
+      return finish(0);
     }
     const database = resolveDatabasePath({ explicit: global.database });
     if (command === "recovery") {
       attemptedOperation = `recovery.${parsed.positionals[0]}`;
+      if (parsed.options["--limit"] !== undefined) throw lodestarError("unknown_option", "--limit applies only to recovery log.");
       const selection = parsed.options["--interface-config"]
         ? await loadInterfaceConfig(parsed.options["--interface-config"], { database, requireLoader: false })
         : await directInterfaceSelection(database);
       if (parsed.positionals[0] === "list" && parsed.positionals.length === 1 && !parsed.options["--automatic"]) {
         await writeSuccess(io, attemptedOperation, operationResult(await listRecovery(selection)), global.human);
-        return 0;
+        return finish(0);
       }
       if (parsed.positionals[0] !== "replay" || parsed.positionals.length !== 2) {
-        throw lodestarError("invalid_input", "Use recovery list or recovery replay <listed-key>.");
+        throw lodestarError("invalid_input", "Use recovery list, recovery log or recovery replay <listed-key>.");
       }
+      trace.fallback = "receipt_replay";
       const replay = await recoveryReplay(selection, parsed.positionals[1], async (_selection, saved) => {
         attemptedOperation = saved.operation;
         io = { ...io, recoveryJournal: { folder: saved.journalFolder } };
@@ -574,7 +598,7 @@ export async function runCli(
       }, { automatic: parsed.options["--automatic"] === true });
       io = { ...io, recoveryJournal: null };
       await writeSuccess(io, attemptedOperation, replay.result, global.human);
-      return 0;
+      return finish(0);
     }
     const operation = ["work", "handoff", "decision", "pending", "project"].includes(command)
       ? `${command}.${parsed.positionals[0] ?? (["pending", "project"].includes(command) ? "list" : "status")}`
@@ -587,7 +611,7 @@ export async function runCli(
     const delivery = { phase: "response_encode", outputFile: null };
     try { await writeSuccess(io, operation, result, global.human, delivery); }
     catch (error) { throw responseDeliveryError(error, result, delivery, io.outputFile?.path, database); }
-    return command === "doctor" && result.data.healthy === false ? 4 : 0;
+    return finish(command === "doctor" && result.data.healthy === false ? 4 : 0);
   } catch (error) {
     let normalized;
     try {
@@ -595,6 +619,7 @@ export async function runCli(
     } catch {
       normalized = internalErrorResult();
     }
+    trace.code = normalized.envelope.error.code;
     let text;
     try {
       const identifiers = normalized.envelope.error.identifiers ?? {};
@@ -645,6 +670,7 @@ export async function runCli(
         io.recoveryJournal.receiptSaved = true;
       }
       catch (journalError) {
+        trace.fallback = "recovery_response_save_failed";
         const envelope = JSON.parse(text);
         envelope.error.identifiers.recovery_journal = io.recoveryJournal.folder;
         envelope.error.identifiers.recovery_save_failed = true;
@@ -657,6 +683,7 @@ export async function runCli(
         const outputFile = await persistResponse(io.outputFile, text);
         text = canonicalStringify({ ...JSON.parse(text), data: { output_file: outputFile } });
       } catch (outputError) {
+        trace.fallback = "response_file_delivery_failed";
         // Preserve the operation error and expose the separate delivery failure.
         // No replay or second database operation is attempted here.
         const envelope = JSON.parse(text);
@@ -671,7 +698,7 @@ export async function runCli(
     if (plainWords) {
       const { message, action } = normalized.envelope.error;
       try { await writeChannel(io.stderr, `Lodestar: ${message}${action ? `\n${action}` : ""}\n`); } catch { /* The exit code still reports it. */ }
-      return normalized.exitCode;
+      return finish(normalized.exitCode);
     }
     let errorDelivered = false;
     try { await writeChannel(io.stderr, `${text}\n`); errorDelivered = true; }
@@ -679,6 +706,7 @@ export async function runCli(
     if (errorDelivered && savedRejection && io.recoveryJournal?.receiptSaved) {
       try { await retireCliJournal(io.recoveryJournal, savedRejection); }
       catch (cleanupError) {
+        trace.fallback = "recovery_journal_cleanup_failed";
         const warning = canonicalStringify({ code: "recovery_journal_cleanup_failed",
           message: "The rejection was delivered, but its recovery journal could not be retired.",
           identifiers: { journal: io.recoveryJournal.folder, response_delivered: true, committed: false,
@@ -688,9 +716,11 @@ export async function runCli(
         catch { /* The original rejection remains the sole operation result. */ }
       }
     }
-    return normalized.exitCode;
+    return finish(normalized.exitCode);
   } finally {
     try { await outputHandle?.close(); }
     catch { /* Cleanup cannot replace the operation or response-delivery result. */ }
+    if (trace.operation === "cli") trace.operation = attemptedOperation;
+    await recordOperation(trace, io.env);
   }
 }
