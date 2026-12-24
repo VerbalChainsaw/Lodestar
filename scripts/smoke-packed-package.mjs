@@ -4,17 +4,24 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promi
 import os from "node:os";
 import path from "node:path";
 
-import { smokePluginPackage } from "./smoke-plugin-package.mjs";
+import { isolatedEnvironment, smokePluginPackage } from "./smoke-plugin-package.mjs";
 
 const entry = path.resolve(process.argv[2] ?? ".package-smoke/node_modules/lodestar-agent-context/lodestar.mjs");
 const launcher = process.argv[3] ? path.resolve(process.argv[3]) : null;
+if (process.env.LODESTAR_SMOKE_EXPECTED_ARCH) {
+  assert.equal(process.arch, process.env.LODESTAR_SMOKE_EXPECTED_ARCH, "packed launcher smoke must run on the intended CPU architecture");
+}
 const temporaryRoot = await realpath(os.tmpdir());
 const directory = await mkdtemp(path.join(temporaryRoot, "lodestar-packed-smoke-"));
 const database = path.join(directory, "registry.db");
+const env = isolatedEnvironment(directory, database);
+const powershellLauncher = process.platform === "win32" && launcher?.endsWith(".ps1");
+const command = powershellLauncher ? "pwsh" : launcher ?? process.execPath;
+const launcherArgs = powershellLauncher ? ["-NoProfile", "-NonInteractive", "-File", launcher] : launcher ? [] : [entry];
 let checks = 0;
 function run(args, expectedStatus = 0, expectedOk = expectedStatus === 0) {
-  const result = spawnSync(launcher ?? process.execPath, [...(launcher ? [] : [entry]), ...args, "--db", database], {
-    cwd: directory, encoding: "utf8", windowsHide: true, timeout: 60_000,
+  const result = spawnSync(command, [...launcherArgs, ...args, "--db", database], {
+    cwd: directory, env, encoding: "utf8", windowsHide: true, timeout: 60_000,
   });
   if (result.error) throw result.error;
   if (expectedStatus === null) assert.notEqual(result.status, 0, args.join(" "));
@@ -82,6 +89,7 @@ try {
   assert.equal(run(["find", "packed"]).data.records.length, 0);
   const plugin = await smokePluginPackage(path.dirname(entry));
   console.log(JSON.stringify({ ok: true, contract: 5, checks, entry, launcher,
+    platform: process.platform, architecture: process.arch, node: process.version,
     explicit_initialization: true, observed_bases: true, exact_replay: true,
     unicode_and_line_endings: true, retirement: true,
     packaged_codex_policy: true, native_settings_preserved: true, local_policy_edits_preserved: true,

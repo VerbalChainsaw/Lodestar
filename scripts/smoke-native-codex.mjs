@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, readFile, readdir, realpath, rm } from "node:fs/promise
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isolatedEnvironment } from "./smoke-plugin-package.mjs";
 import { NATIVE_ENTRIES, runNativeCheck } from "./build-native-codex.mjs";
 
 export function validateNativeArchive(archive) {
@@ -33,6 +34,9 @@ export function validateNativeArchive(archive) {
 
 export async function smokeNativeCodex(archivePath, coreEntry) {
   const archive = await realpath(archivePath), entry = await realpath(coreEntry);
+  if (process.env.LODESTAR_SMOKE_EXPECTED_ARCH) {
+    assert.equal(process.arch, process.env.LODESTAR_SMOKE_EXPECTED_ARCH, "native archive smoke must run on the intended CPU architecture");
+  }
   const coreRoot = path.dirname(entry);
   const core = JSON.parse(await readFile(path.join(coreRoot, "package.json"), "utf8"));
   assert.equal(core.name, "lodestar-agent-context");
@@ -41,7 +45,8 @@ export async function smokeNativeCodex(archivePath, coreEntry) {
   assert.ok(checksum.split(/\r?\n/u).includes(`${sha256}  ${path.basename(archive)}`),
     "native archive must match its recorded checksum");
   validateNativeArchive(archive);
-  const temporary = await mkdtemp(path.join(os.tmpdir(), "lodestar-native-smoke-"));
+  const temporaryRoot = await realpath(os.tmpdir());
+  const temporary = await mkdtemp(path.join(temporaryRoot, "lodestar-native-smoke-"));
   try {
     // Mimic a native cache root, independent of both source and installed core.
     const plugin = path.join(temporary, "plugins", "cache", "personal", "lodestar", "candidate");
@@ -55,8 +60,11 @@ export async function smokeNativeCodex(archivePath, coreEntry) {
     assert.deepEqual(mcp.mcpServers.lodestar.args, ["./scripts/lodestar-mcp.mjs"]);
     const hooks = JSON.parse(await readFile(path.join(plugin, "hooks", "hooks.json"), "utf8"));
     assert.ok(hooks.hooks.PreCompact && hooks.hooks.SessionStart && hooks.hooks.PreToolUse);
-    const env = { ...process.env, LODESTAR_ENTRY: entry, LODESTAR_NODE: process.execPath,
-      LODESTAR_DB: path.join(temporary, "fixture.db"), PLUGIN_DATA: data };
+    const env = { ...isolatedEnvironment(temporary, path.join(temporary, "fixture.db")),
+      // Descendant fixtures use the physical temporary path (macOS /var aliases
+      // /private/var). Keep their homes, databases and temporary files isolated.
+      TMPDIR: temporary, TEMP: temporary, TMP: temporary,
+      LODESTAR_ENTRY: entry, LODESTAR_NODE: process.execPath, PLUGIN_DATA: data };
     const initialized = runNativeCheck(process.execPath, [path.join(plugin, "scripts", "lodestar-mcp.mjs")], {
       cwd: plugin, env,
       input: `${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {
@@ -74,8 +82,11 @@ export async function smokeNativeCodex(archivePath, coreEntry) {
     if (result.stderr) process.stderr.write(result.stderr);
     return { archive, sha256, adapter_version: manifest.version, core_version: core.version,
       core_entry: entry, test_files: tests, isolated_cached_payload: true,
+      platform: process.platform, architecture: process.arch, node: process.version,
       native_desktop_precompact_delivery: "not-tested" };
   } finally {
+    assert.equal(path.dirname(path.resolve(temporary)), temporaryRoot);
+    assert.ok(path.basename(temporary).startsWith("lodestar-native-smoke-"));
     await rm(temporary, { recursive: true, force: true });
   }
 }

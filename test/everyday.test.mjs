@@ -38,6 +38,19 @@ test("Claude Code's session name identifies a save, and a terminal says it is on
   assert.equal(JSON.parse(f.raw(["decision", "show", "queue", "--cwd", f.root]).stdout).data.facts[0].actor, "terminal");
 });
 
+test("invalid everyday first-save syntax does not initialize a store", async (t) => {
+  const f = await project(t, { git: false });
+  for (const command of ["note", "next", "tried", "rule-out", "decide", "blocked", "unblocked", "forget", "card"]) {
+    const result = f.raw([command, "--json"]);
+    assert.equal(result.status, 2, command);
+    assert.equal(result.stdout, "", command);
+    assert.equal(JSON.parse(result.stderr).error.code, "missing_argument", command);
+    assert.equal(existsSync(f.database), false, command);
+  }
+  assert.match(f.ok("next", "First valid save"), /Next step saved/u);
+  assert.equal(existsSync(f.database), true);
+});
+
 test("one-line saves say what changed and keep the old answer", async (t) => {
   const f = await project(t);
   f.ok("decide", "database", "sqlite", "--why", "one file");
@@ -133,7 +146,12 @@ test("the one-line tool saves for hosts without a shell, once per call", async (
   assert.match((await quick("decide", "database", "postgres", "--why", "two writers")).text, /^Settled/u);
   assert.match((await quick("brief")).text, /database: postgres/u);
   assert.equal(JSON.parse(f.raw(["decision", "show", "database", "--cwd", f.root]).stdout).data.facts[0].actor, "mcp");
-  await assert.rejects(quick("settings", "start", "off"), /no command settings/u);
+  await assert.rejects(quick("settings", "start", "off"), (error) => {
+    assert.equal(error.code, "unknown_operation");
+    assert.equal(error.message, "Unknown quick operation.");
+    assert.match(error.action, /No write was dispatched/u);
+    return true;
+  });
 });
 
 test("a moved or copied project is recognized, and joined only when told", async (t) => {

@@ -1,4 +1,4 @@
-LODESTAR 3 — LOADER + MANAGER
+LODESTAR 3 â€” LOADER + MANAGER
 
 Requirements: Windows x64, Node.js 24.15.0 or newer, .NET 10 Desktop Runtime
 (x64), and PowerShell 7. This framework-dependent package uses your installed
@@ -10,6 +10,10 @@ INSTALL FOR EVERYDAY USE
    runtime/database and adds Start Menu entries for Loader and Manager.
 3. Open Lodestar Loader or Lodestar Manager from the Start Menu. Close the app
    window to quit; Manager closes separately.
+
+New shortcuts use system PowerShell 7 when available. An upgrade keeps the
+previously selected PowerShell if it is still installed and discoverable.
+A bundled shell earlier on PATH does not change owned shortcuts or uninstall.
 
 The application defaults to %LOCALAPPDATA%\Programs\Lodestar. The database defaults
 to %LOCALAPPDATA%\Lodestar\lodestar.db and stays outside the application. Install

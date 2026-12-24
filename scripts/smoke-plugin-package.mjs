@@ -17,7 +17,7 @@ async function declaredPluginRoot(packageRoot) {
   throw new Error(`No Codex plugin manifest was found in ${root}.`);
 }
 
-function isolatedEnvironment(directory, database) {
+export function isolatedEnvironment(directory, database) {
   const home = path.join(directory, "home");
   const env = {
     ...process.env,

@@ -5,6 +5,8 @@ import { spawnSync } from "node:child_process";
 import { accessSync, constants, existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { performance } from "node:perf_hooks";
+const { recordHostFailure } = await import("../native-codex/scripts/operational-log-store.mjs").catch(()=>({recordHostFailure:async()=>false}));
 
 // A damaged install must not stop the session, so this file loads without its helpers too.
 const { runEvidence, testRun } = await import("../src/test-commands.mjs").catch(() => ({ runEvidence: () => "nothing", testRun: () => null }));
@@ -73,18 +75,18 @@ export function outcome(input) {
 }
 
 export async function handle(input, { env = process.env, host = process.argv[2] ?? "agent" } = {}) {
-  const event = input.hook_event_name;
+  const event = input.hook_event_name, started=performance.now();
   if (event === "SessionStart") {
     let text, notice = null;
     try { const data = call(["brief", `--for-session=${input.source ?? "startup"}`], input, { env }); text = data.text; notice = data.user_message ?? null; }
-    catch (error) { notice = failed(error); text = `${notice} Work can go on without its notes. To try by hand: lodestar brief`; }
+    catch (error) { await recordHostFailure("hook.startup",env,started);notice = failed(error); text = `${notice} Work can go on without its notes. To try by hand: lodestar brief`; }
     if (host !== "claude" && /^Lodestar(?::| has nothing)/mu.test(text ?? "")) text += `\n${SAVE_TESTS}`;
     if (text && host !== "claude" && !onPath("lodestar", env)) text += `\nHere "lodestar" means: node "${ENTRY}". If a sandbox refuses a save, use the lodestar_quick tool instead.`;
     return text || notice ? { ...(notice ? { systemMessage: notice } : {}), ...(text ? { hookSpecificOutput: { hookEventName: event, additionalContext: text } } : {}) } : null;
   }
   if (event === "PreCompact") {
     try { const { text } = call(["checkpoint", "--for-session", "compact"], input, { env }); return host === "claude" && text ? text : null; }
-    catch { return null; } // The next SessionStart reports a real problem; this one must not get in the way.
+    catch { await recordHostFailure("hook.compact",env,started);return null; } // The next SessionStart reports a real problem; this one must not get in the way.
   }
   if (["PreToolUse", "PostToolUse", "PostToolUseFailure"].includes(event)) {
     const run = testRun(input.tool_input?.command), starting = event === "PreToolUse", result = run && !starting && outcome(input);
@@ -94,7 +96,7 @@ export async function handle(input, { env = process.env, host = process.argv[2] 
     if (run.folder && !existsSync(cwd)) return null;
     // The same run is seen twice, before and after, so code that changed meanwhile is noticed.
     const id = `${input.session_id ?? ""}:${input.tool_use_id}`;
-    try { call(["tests", ...(starting ? ["begin", run.command] : ["record", run.command, "--result", result === "ended" ? "passed" : result, "--noted", ...(result === "ended" ? ["--uncounted"] : [])]), "--run", id], { ...input, cwd }, { env }); } catch { /* A missed note only means the test runs again. */ }
+    try { call(["tests", ...(starting ? ["begin", run.command] : ["record", run.command, "--result", result === "ended" ? "passed" : result, "--noted", ...(result === "ended" ? ["--uncounted"] : [])]), "--run", id], { ...input, cwd }, { env }); } catch { await recordHostFailure("hook.test_receipt",env,started); /* A missed note only means the test runs again. */ }
   }
   return null;
 }
@@ -105,5 +107,5 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
     for await (const chunk of process.stdin) text += chunk;
     const output = await handle(JSON.parse(text.replace(/^\uFEFF/u, "")));
     if (output) say(output);
-  } catch { /* Whatever went wrong, the session goes on. */ }
+  } catch { await recordHostFailure("hook.input",process.env,performance.now(),{inputRejected:true}); /* Whatever went wrong, the session goes on. */ }
 }

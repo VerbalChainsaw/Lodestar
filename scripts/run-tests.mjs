@@ -66,8 +66,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (child.error) console.error("Could not start the test launcher", child.error);
     process.exit(child.status ?? 125);
   }
+  // Ordinary test journeys cannot pollute the user's persistent operational log.
+  // The focused log fixture explicitly enables it in a disposable home.
+  process.env.LODESTAR_OPERATION_LOG_DISABLE = "1";
   // Tests act as programs, so an agent's session must not change what they see.
-  for (const name of ["CODEX_THREAD_ID", "CODEX_SESSION_ID", "CLAUDE_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "OPENCODE_SESSION_ID", "LODESTAR_START"]) delete process.env[name];
+  for (const name of ["CODEX_THREAD_ID", "CODEX_SESSION_ID", "CLAUDE_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "OPENCODE_SESSION_ID", "LODESTAR_START", "LODESTAR_AGENT", "LODESTAR_HARNESS"]) delete process.env[name];
   try { process.exitCode = await runOwnedTests(); }
   catch (error) { console.error(error); process.exitCode = 1; }
 }

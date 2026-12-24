@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const ROOT = fileURLToPath(new URL("../../", import.meta.url));
-export const SESSION = ["CODEX_THREAD_ID", "CODEX_SESSION_ID", "CLAUDE_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "OPENCODE_SESSION_ID", "LODESTAR_START", "LODESTAR_DB"];
+export const SESSION = ["CODEX_THREAD_ID", "CODEX_SESSION_ID", "CLAUDE_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "OPENCODE_SESSION_ID", "LODESTAR_START", "LODESTAR_DB", "LODESTAR_AGENT", "LODESTAR_HARNESS"];
 
 export async function project(t, { git = true } = {}) {
   const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "lodestar-everyday-")));

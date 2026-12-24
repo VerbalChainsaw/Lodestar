@@ -140,9 +140,9 @@ export const COMMANDS = Object.freeze({
     values: ["--limit", "--offset", "--at-revision"], booleans: [], positionals: 1 },
   pending: domain("lodestar pending <list|add|resolve|promote|drop> [--file <request.json>]",
     "Keep candidates unresolved until an explicit checked promotion.", { min: 0, max: 1 }, { paging: true }),
-  recovery: { usage: "lodestar recovery <list|replay <key> [--automatic]> [--interface-config <path>]",
-    summary: "Inspect local CLI, Manager and Loader journals or replay one exact guarded request. Automatic replay is limited to one previously submitted eligible Loader edit.",
-    values: ["--interface-config"], booleans: ["--automatic"], positionals: { min: 1, max: 2 } },
+  recovery: { usage: "lodestar recovery <list|replay <key> [--automatic]|log [--limit <1..2000>]> [--interface-config <path> for list/replay only]",
+    summary: "Inspect local CLI, Manager and Loader journals, read the bounded classified operational log, or replay one exact guarded request. Automatic replay is limited to one previously submitted eligible Loader edit.",
+    values: ["--interface-config", "--limit"], booleans: ["--automatic"], positionals: { min: 1, max: 2 } },
   agents: { usage: "lodestar agents [status|verify|template] [--cwd <path>] [--mode <stub|full>]",
     summary: "Inspect native instruction routing or print its template.", values: ["--cwd", "--mode"], booleans: [], positionals: { min: 0, max: 1 } },
   skills: { usage: "lodestar skills [verify] [--target <codex|claude|hermes|opencode|all>] [--home <path>] [--hermes-home <path>] [--skills <name,...>]",
@@ -156,7 +156,7 @@ export const COMMANDS = Object.freeze({
 // Core dispatch and native tools share the operation effect classification.
 // In particular, decision.status changes a decision; decision.show reads it.
 export const READ_OPERATIONS = Object.freeze({
-  start: ["start"], get: ["get"], find: ["find"], links: ["links"], "recovery.list": ["recovery", "list"],
+  start: ["start"], get: ["get"], find: ["find"], links: ["links"], "recovery.list": ["recovery", "list"], "recovery.log": ["recovery", "log"],
   doctor: ["doctor"], export: ["export"],
   "work.status": ["work", "status"], "work.history": ["work", "history"],
   "work.check": ["work", "check"],
@@ -180,6 +180,7 @@ const cwd = option("cwd", "--cwd");
 const bindings = Object.freeze({
   "migration-backup": [positional("destination", 0)],
   "recovery.list": [option("interface_config", "--interface-config")],
+  "recovery.log": [option("limit", "--limit", { type: "integer", minimum: 1, maximum: 2000 })],
   "recovery.replay": [positional("key", 0), option("interface_config", "--interface-config"), flag("automatic", "--automatic")],
   start: [cwd, option("topic", "--topic"), flag("orientation", "--orientation"), flag("compact", "--compact"), page[2]],
   get: [positional("id", 0), flag("history", "--history"), flag("raw", "--raw"), page[2]],

@@ -23,6 +23,43 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
+function Get-NativeFileInventory([string]$Root) {
+    $files=[Collections.Generic.Dictionary[string,string]]::new([StringComparer]::Ordinal)
+    $pending=[Collections.Generic.Stack[string]]::new()
+    $rootPath=[IO.Path]::GetFullPath($Root)
+    if(-not [IO.Directory]::Exists($rootPath)){return $null}
+    $pending.Push($rootPath)
+    while($pending.Count){
+        $directory=$pending.Pop()
+        if(([IO.File]::GetAttributes($directory) -band [IO.FileAttributes]::ReparsePoint)){return $null}
+        foreach($item in Get-ChildItem -LiteralPath $directory -Force){
+            if($item.Attributes -band [IO.FileAttributes]::ReparsePoint){return $null}
+            if($item.PSIsContainer){$pending.Push($item.FullName)}
+            else{$files.Add([IO.Path]::GetRelativePath($rootPath,$item.FullName),(Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash)}
+        }
+    }
+    return ,$files
+}
+function Test-ExactNativePlugin($Entry,[string]$Selector,[string]$Version,[string]$SourceRoot,[string]$HomePath) {
+    if(-not $Entry -or $Entry.pluginId -cne $Selector -or $Entry.version -cne $Version -or -not $Entry.enabled -or -not $Entry.installed -or
+       $Entry.source.source -cne 'local' -or [IO.Path]::GetFullPath($Entry.source.path) -ine $SourceRoot){return $false}
+    if($Entry.marketplaceName -notmatch '\A[A-Za-z0-9_-]+\z' -or $Version -notmatch '\A[0-9]+\.[0-9]+\.[0-9]+\z'){return $false}
+    $cache=Join-Path $HomePath ("plugins/cache/"+$Entry.marketplaceName+"/lodestar/"+$Version)
+    try{
+        $sourceFiles=Get-NativeFileInventory $SourceRoot
+        $cachedFiles=Get-NativeFileInventory $cache
+        if($null -eq $sourceFiles -or $null -eq $cachedFiles -or $sourceFiles.Count -eq 0 -or $sourceFiles.Count -ne $cachedFiles.Count){return $false}
+        foreach($relative in $sourceFiles.Keys){
+            if(-not $cachedFiles.ContainsKey($relative) -or $cachedFiles[$relative] -cne $sourceFiles[$relative]){return $false}
+        }
+        return $true
+    }catch{return $false}
+}
+function Get-CodexPluginInventory {
+    $value=(& $codex.Source plugin list --json | Out-String | ConvertFrom-Json)
+    if ($LASTEXITCODE -ne 0) { throw 'Codex plugin inventory is unavailable.' }
+    return $value
+}
 try {
     $cli=Join-Path $PSScriptRoot 'Lodestar.cmd'
     if (-not [IO.File]::Exists($cli)) { throw 'Use the installed or configured Lodestar distribution.' }
@@ -56,8 +93,7 @@ try {
         $market=Get-Content -LiteralPath (Join-Path $NativeAdapterRoot '.agents/plugins/marketplace.json') -Raw | ConvertFrom-Json
         if ($plugin.name -ne 'lodestar' -or $market.name -ne 'lodestar-native') { throw 'Select the extracted, checksum-verified native Lodestar adapter root, not the generic core.' }
         $codex=Get-Command $CodexCommand -ErrorAction Stop
-        $installed=(& $codex.Source plugin list --json | Out-String | ConvertFrom-Json)
-        if ($LASTEXITCODE -ne 0) { throw 'Codex plugin inventory is unavailable.' }
+        $installed=Get-CodexPluginInventory
         $existing=@($installed.installed | Where-Object { $_.name -eq 'lodestar' })
         if ($existing.Count -gt 1 -or ($existing.Count -eq 1 -and ($existing[0].source.source -ne 'local' -or [IO.Path]::GetFullPath($existing[0].source.path) -ine $NativeAdapterRoot))) {
             throw 'An existing Lodestar plugin uses a different source. Update its own marketplace to the verified adapter root first; this command will not install a duplicate.'
@@ -112,8 +148,20 @@ try {
             & $codex.Source plugin marketplace add $NativeAdapterRoot
             if ($LASTEXITCODE -ne 0) { throw 'Adding the verified local native marketplace failed.' }
         }
-        & $codex.Source plugin add $nativeSelector --json
-        if ($LASTEXITCODE -ne 0) { throw 'Codex native plugin installation failed.' }
+        $latest=@((Get-CodexPluginInventory).installed | Where-Object { $_.name -eq 'lodestar' })
+        if($latest.Count -gt 1 -or ($latest.Count -eq 1 -and ($latest[0].pluginId -cne $nativeSelector -or $latest[0].source.source -cne 'local' -or [IO.Path]::GetFullPath($latest[0].source.path) -ine $NativeAdapterRoot))){
+            throw 'The selected Lodestar plugin changed during setup; inspect it before retrying.'
+        }
+        if($latest.Count -eq 1 -and (Test-ExactNativePlugin $latest[0] $nativeSelector $plugin.version $NativeAdapterRoot $codexHome)){
+            Write-Host "Native plugin $nativeSelector already matches the verified adapter version and bytes; retaining its installed cache."
+        }else{
+            & $codex.Source plugin add $nativeSelector --json
+            if ($LASTEXITCODE -ne 0) { throw 'Codex native plugin installation failed.' }
+        }
+        $observed=@((Get-CodexPluginInventory).installed | Where-Object { $_.name -eq 'lodestar' })
+        if($observed.Count -ne 1 -or -not (Test-ExactNativePlugin $observed[0] $nativeSelector $plugin.version $NativeAdapterRoot $codexHome)){
+            throw 'Native plugin was not observed enabled at the requested source, version and cached bytes.'
+        }
         [IO.Directory]::CreateDirectory((Split-Path -Parent $bindingPath)) | Out-Null
         $bytes=[Text.UTF8Encoding]::new($false).GetBytes(($binding|ConvertTo-Json -Depth 4))
         if ($null -eq $priorBytes) {
@@ -127,9 +175,8 @@ try {
             [IO.File]::WriteAllBytes($stage,$bytes)
             [IO.File]::Replace($stage,$bindingPath,"$bindingPath.$([guid]::NewGuid()).previous")
         }
-        $plugins=(& $codex.Source plugin list --json | Out-String | ConvertFrom-Json)
-        if ($LASTEXITCODE -ne 0 -or -not @($plugins.installed | Where-Object { $_.pluginId -eq $nativeSelector -and $_.version -eq $plugin.version -and $_.enabled }).Count) {
-            throw 'Native plugin was not observed enabled at the requested version.'
+        if(-not [Linq.Enumerable]::SequenceEqual([byte[]]$bytes,[IO.File]::ReadAllBytes($bindingPath))){
+            throw 'The written native runtime binding could not be confirmed. Inspect it before retrying.'
         }
         Write-Host "Verified installed native plugin $nativeSelector $($plugin.version). Restart Codex and check the actual MCP runtime; hook trust still needs user review."
     }

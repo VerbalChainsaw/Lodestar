@@ -17,7 +17,7 @@ its own SHA-256 inventory and follow the isolated package procedure in the inclu
 `docs/installation.md`:
 
 ```bash
-npm install --global --ignore-scripts lodestar-agent-context@3.1.1
+npm install --global --ignore-scripts lodestar-agent-context@3.1.2
 lodestar setup --target all
 lodestar setup --target all --apply
 lodestar skills verify --target all

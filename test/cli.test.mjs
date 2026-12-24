@@ -260,7 +260,7 @@ test("CLI help and version survive damaged bootstrap metadata while dependent op
   const entry = path.join(root, "lodestar.mjs");
   const database = path.join(root, "would-be-new.db");
   await mkdir(path.join(root, "managed-assets"));
-  for (const name of ["src", "lodestar.mjs", "package.json"]) {
+  for (const name of ["src", "native-codex", "lodestar.mjs", "package.json"]) {
     await cp(path.join(source, name), path.join(root, name), { recursive: true });
   }
   const run = (...args) => spawnSync(process.execPath, [entry, ...args], {

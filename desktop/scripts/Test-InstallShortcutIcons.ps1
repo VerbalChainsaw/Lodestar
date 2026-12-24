@@ -34,6 +34,20 @@ function Write-Link($Entry,[string]$Icon='',[bool]$Foreign=$false){
  finally{[void][Runtime.InteropServices.Marshal]::ReleaseComObject($shell)}
 }
 try{
+ Case 'installer host PATH cannot redirect a controlled PowerShell shortcut or uninstall command' {
+  $stable=Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'PowerShell/7/pwsh.exe'
+  $expected=if([IO.File]::Exists($stable)){[IO.Path]::GetFullPath($stable)}else{(Get-Command pwsh.exe -CommandType Application).Source}
+  $foreign=Join-Path $root 'unselected/pwsh.exe'
+  foreach($recorded in @('', $expected, $foreign)){
+   $plan=&$module {param($homePath,$shell) Get-InstallHost (Join-Path $homePath 'app') ([guid]::NewGuid().ToString('D')) $true $homePath $true '' $shell} $root $recorded
+   Check ($plan.shortcuts[0].target -ieq $expected) 'PATH or unchecked receipt changed the selected durable shell'
+   Check ($plan.values.UninstallString.StartsWith('"'+$expected+'"',[StringComparison]::OrdinalIgnoreCase)) 'Uninstall selected a different shell'
+  }
+  foreach($cmd in @(Get-Command pwsh.exe -CommandType Application -All)){
+   $plan=&$module {param($homePath,$shell) Get-InstallHost (Join-Path $homePath 'app') ([guid]::NewGuid().ToString('D')) $true $homePath $true '' $shell} $root $cmd.Source
+   Check ($plan.shortcuts[0].target -ieq $cmd.Source) 'Previously selected, independently discovered shell was lost'
+  }
+ }
  Case 'fresh real shortcuts use the embedded Lodestar icon' {
   $plan=Plan fresh;Publish-InstallHostEntries $plan '3.0.0'
   foreach($entry in $plan.shortcuts){$link=Read-Link $entry.path;Check ($link.icon_location -ieq ((Join-Path $entry.working_directory 'Lodestar.Loader.exe')+',0')) 'Fresh shortcut still uses the PowerShell icon';Check ($link.target -ieq $entry.target -and $link.arguments -ceq $entry.arguments -and $link.working_directory -ieq $entry.working_directory) 'Fresh shortcut changed launch selection'}

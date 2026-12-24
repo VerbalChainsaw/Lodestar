@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.1.2 - 2026-12-23
+
+- Add capped, local, classified CLI/MCP and host-hook diagnostics with explicit recovery, export and opt-out. Preserve child diagnostic and rejected-mutation exit classes across generic MCP.
+- Reject malformed or conflicting mutation inputs before creating a database or dispatching a write. Publish and check the separately versioned native Codex adapter archive, paired with core 3.1.2.
+
 ## 3.1.1 - 2026-12-23
 
 - Fix the first-save initialization race reproduced after the 3.1.0 merge; concurrent creators read back the winning committed schema instead of rejecting a valid new store.

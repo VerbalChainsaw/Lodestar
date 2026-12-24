@@ -35,8 +35,21 @@ function Read-InstallReceipt([string]$Target) {
     }
     return $r
 }
-function Get-InstallHost([string]$Target,[string]$Id,[bool]$TestMode,[string]$TestHostRoot,[bool]$DesktopShortcut,[string]$TestRegistrySuffix='') {
-    $pwsh=(Get-Command pwsh.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+function Get-InstallHost([string]$Target,[string]$Id,[bool]$TestMode,[string]$TestHostRoot,[bool]$DesktopShortcut,[string]$TestRegistrySuffix='',[string]$RecordedShell='') {
+    # Codex and other host applications can prepend their private runtime to
+    # PATH. Durable shortcuts must not change when the installer host changes.
+    $standard=Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'PowerShell/7/pwsh.exe'
+    $shells=@(if([IO.File]::Exists($standard)){[IO.Path]::GetFullPath($standard)}
+        Get-Command pwsh.exe -CommandType Application -All -ErrorAction SilentlyContinue | ForEach-Object {$_.Source}) | Where-Object {$_}
+    if(-not $shells){throw 'install_shell_missing: install PowerShell 7 before registering Lodestar shortcuts.'}
+    $pwsh=@($shells)[0]
+    if($RecordedShell){
+        # Accept only an independently discovered executable, not an arbitrary
+        # path supplied by the receipt. Actual links and registration ownership
+        # are still verified before any host effects are applied.
+        $selected=@($shells | Where-Object {$_ -ieq $RecordedShell})
+        if($selected.Count){$pwsh=$RecordedShell}
+    }
     if($TestMode){
         if(-not $TestHostRoot -or -not [IO.Path]::IsPathFullyQualified($TestHostRoot)){throw 'TestMode requires an absolute TestHostRoot; public host entries are never used.'}
         $homePath=[IO.Path]::GetFullPath($TestHostRoot);Assert-PlainPath $homePath
@@ -221,7 +234,8 @@ function Get-InstallSelection([string]$Payload,[string]$Destination,[string]$Nod
     Assert-ExternalDatabase $database @($target,"$target.lodestar-stage","$target.lodestar-previous",$payloadFull) 'install_database_inside_app: keep the database outside app, payload and update folders.'
     $id=if($receipt){$receipt.id}else{[guid]::NewGuid().ToString('D')}
     $selectedDesktop=if($receipt -and $receipt.Contains('desktop_shortcut')){[bool]$receipt.desktop_shortcut}else{$DesktopShortcut}
-    $hostPlan=Get-InstallHost $target $id $TestMode $TestHostRoot $selectedDesktop $TestRegistrySuffix
+    $recordedShell=if($receipt -and $receipt.phase -ne 'uninstalled' -and @($receipt.host['shortcuts']).Count -gt 0){@($receipt.host['shortcuts'])[0]['target']}else{''}
+    $hostPlan=Get-InstallHost $target $id $TestMode $TestHostRoot $selectedDesktop $TestRegistrySuffix $recordedShell
     if($receipt -and $receipt.phase -ne 'uninstalled'){
         if($receipt.host.test -ne $TestMode){throw 'install_host_conflict: test and live registration selection differ.'}
         if($receipt.host.registry -cne $hostPlan.registry -or @($receipt.host.shortcuts).Count -ne @($hostPlan.shortcuts).Count){throw 'install_host_conflict: receipt host paths differ from controlled selected destinations.'}

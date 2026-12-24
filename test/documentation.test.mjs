@@ -34,6 +34,11 @@ test("the current release has one dated changelog entry and exact installation g
     assert.doesNotMatch(text, /<candidate-|verified local candidate|has not been published|not (?:yet )?listed/iu, file);
     assert.ok(!text.includes(`npm install --global lodestar-agent-context@${version}`), file);
     assert.ok(!text.includes(`https://github.com/VerbalChainsaw/Lodestar/releases/tag/v${version}`), file);
+    // The release index stays valid even before the matching version appears.
+    // /latest can otherwise direct a 3.1.1 instruction to a different archive.
+    assert.match(text, /https:\/\/github\.com\/VerbalChainsaw\/Lodestar\/releases(?=[)\s"])/u, file);
+    const downloadLinks = [...text.matchAll(/https?:\/\/[^\s<>)"']+/gu)].map(([link])=>new URL(link));
+    assert.ok(!downloadLinks.some(link=>link.origin==="https://github.com" && link.pathname.replace(/\/$/u,"")==="/VerbalChainsaw/Lodestar/releases/latest"), file);
   }
   const previous = await readFile(path.join(root, "docs/releases/v3.0.0.md"), "utf8");
   assert.match(previous, /^Release date: 2026-10-02\.?$/mu);

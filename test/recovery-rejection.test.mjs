@@ -41,7 +41,7 @@ async function retainedBusy(f, args, body) {
 }
 async function replacementRuntime(f){
   const runtime=path.join(f.root,'replacement-runtime');
-  for(const directory of ['src','docs','managed-assets'])await cp(path.resolve(directory),path.join(runtime,directory),{recursive:true});
+  for(const directory of ['src','docs','managed-assets','native-codex'])await cp(path.resolve(directory),path.join(runtime,directory),{recursive:true});
   for(const name of ['lodestar.mjs','package.json'])await copyFile(path.resolve(name),path.join(runtime,name));
   return path.join(runtime,'lodestar.mjs');
 }

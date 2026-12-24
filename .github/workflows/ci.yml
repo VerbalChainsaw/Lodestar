@@ -16,20 +16,26 @@ jobs:
           - ubuntu-latest
           - windows-latest
           - macos-latest
+          - macos-15-intel
     runs-on: ${{ matrix.os }}
+    env:
+      LODESTAR_SMOKE_EXPECTED_ARCH: ${{ matrix.os == 'macos-latest' && 'arm64' || 'x64' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version: 24.15.0
       - run: npm test
+        if: matrix.os != 'macos-15-intel'
       - name: Exercise cold archive recovery on disposable fixtures
+        if: matrix.os != 'macos-15-intel'
         shell: pwsh
         run: |
           if ($env:RUNNER_OS -eq "Windows") { python -B test/restore-archive.test.py }
           else { python3 -B test/restore-archive.test.py }
           exit $LASTEXITCODE
       - name: Build the static site
+        if: matrix.os != 'macos-15-intel'
         run: node scripts/build-site.mjs .site-smoke
       - run: npm run pack:check
       - run: npm pack --json
@@ -39,17 +45,15 @@ jobs:
           $version = node -p "require('./package.json').version"
           "PACKAGE=lodestar-agent-context-$version.tgz" >> $env:GITHUB_ENV
       - run: npm install --ignore-scripts --no-audit --no-fund --prefix .package-smoke "./${{ env.PACKAGE }}"
-      - name: Exercise the packed executable (Linux launcher)
-        if: runner.os == 'Linux'
+      - name: Exercise the packed executable (POSIX npm launcher)
+        if: runner.os != 'Windows'
         run: node scripts/smoke-packed-package.mjs .package-smoke/node_modules/lodestar-agent-context/lodestar.mjs .package-smoke/node_modules/.bin/lodestar
-      - name: Exercise the packed executable
-        if: runner.os != 'Linux'
-        run: node scripts/smoke-packed-package.mjs .package-smoke/node_modules/lodestar-agent-context/lodestar.mjs
-      - name: Package the independent native Codex adapter
+      - name: Exercise the packed executable (Windows npm launcher)
         if: runner.os == 'Windows'
+        run: node scripts/smoke-packed-package.mjs .package-smoke/node_modules/lodestar-agent-context/lodestar.mjs .package-smoke/node_modules/.bin/lodestar.ps1
+      - name: Package the independent native Codex adapter
         run: node scripts/build-native-codex.mjs "${{ runner.temp }}/lodestar-native-package"
       - name: Qualify native archive against the exact packed core
-        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $version = node -p "require('./native-codex/.codex-plugin/plugin.json').version"
