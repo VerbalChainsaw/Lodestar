@@ -87,9 +87,11 @@ process.stdout.write(JSON.stringify(value)+"\\n");`);
     }
     for(const mode of ["wrong","shape","duplicate","exit"]){
       const result=begin(mode);
-      assert.match(result.systemMessage,/Lodestar did not load/u,`${host} ${mode}`);
+      assert.equal(result.systemMessage,"Lodestar did not load: its answer could not be confirmed.",`${host} ${mode}`);
       assert.doesNotMatch(result.hookSpecificOutput.additionalContext,/Preserve the boundary witness/u,mode);
     }
+    assert.equal(JSON.parse(f.hook(host,{hook_event_name:"SessionStart",source:"startup"},{LODESTAR_NODE:process.execPath,LODESTAR_ENTRY:path.join(f.home,"none.mjs"),LODESTAR_OPERATION_LOG_DISABLE:"1"})).systemMessage,
+      "Lodestar did not load: it gave no readable answer.",`${host}: a damaged install is named in plain words`);
   }
 });
 

@@ -2,7 +2,7 @@
 
 ## Starting point and boundary
 
-3.1.2 public main and immutable tag: 343a1e2e5624a771f73afaf2a089826aa3e5c903, protected PR #84. GitHub release and npm integrity matched, both native macOS architectures and Windows/Linux release workflows passed; the actual splash and 32 live guides matched generated content. Retain those release assets. This is a separate local engineering successor branch, not a published 3.1.3 or a request to reinstall the current product. The installed real database belongs to the Director; all new checks here used disposable stores and profiles.
+3.1.2 public main and immutable tag: 343a1e2e5624a771f73afaf2a089826aa3e5c903, protected PR #84. GitHub release and npm integrity matched, both native macOS architectures and Windows/Linux release workflows passed; the actual splash and 32 live guides matched generated content. Retain those release assets. This is follow-up work on main after 3.1.2, not a published 3.1.3 or a request to reinstall the current product. The installed real database belongs to the Director; all new checks here used disposable stores and profiles.
 
 ## Reproduced causal defect and remediation
 
@@ -26,4 +26,4 @@ Primary host contracts read in this cycle: [OpenAI Codex plugin packaging and ho
 
 ## Continue
 
-Source branch harden/host-portability-3.1.2 in a separate worktree. Read AGENTS, docs/README, installation and logging guides and the prior [3.1.2 readiness handoff](3.1.2-readiness.md). Use CodePlan2 for the choice to reuse the existing parser; Center Audit traces actual core-to-hook disagreement; Ladder Audit proves transport, selected store, real host startup and discovery separately; Ponytail avoids another wrapper, daemon, or provider. A later release decision must assign a new version and package; never overwrite 3.1.2. No new paid or model calls, no real database changes, and no hosted runs on this successor.
+Read AGENTS, docs/README, installation and logging guides and the prior [3.1.2 readiness handoff](3.1.2-readiness.md). Use CodePlan2 for the choice to reuse the existing parser; Center Audit traces actual core-to-hook disagreement; Ladder Audit proves transport, selected store, real host startup and discovery separately; Ponytail avoids another wrapper, daemon, or provider. A later release decision must assign a new version and package; never overwrite 3.1.2. No new paid or model calls and no real database changes were part of this work.

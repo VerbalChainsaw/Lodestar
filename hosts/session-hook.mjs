@@ -51,7 +51,7 @@ export function call(args, input, { env = process.env, timeout = 8000 } = {}) {
     // A plain launcher diagnostic is useful only when there was no envelope.
     // Inconsistent, repeated or malformed envelopes are never accepted as context.
     const line = parsed.code === "missing_envelope" ? /^Lodestar: (.+)$/mu.exec(result.stderr.toString("utf8"))?.[1] : null;
-    throw new Error(line ? line.slice(0, 200) : `its response could not be confirmed (${parsed.code}).`);
+    throw new Error(line ? line.slice(0, 200) : parsed.code === "missing_envelope" ? "it gave no readable answer." : "its answer could not be confirmed.");
   }
   const envelope = parsed.envelope;
   if (envelope.ok) {
