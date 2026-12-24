@@ -99,6 +99,22 @@ test("a cached plugin launched by native WSL Node keeps the Windows one-shot bou
   const initialized = run(NODE, [entry, "init", "--db", database]);
   assert.equal(initialized.status, 0, initialized.stderr);
 
+  // Exercise the same real WSL launcher through the installed generic startup
+  // hook, not just the MCP router. The selected Windows store owns the note.
+  const project = path.join(directory, "wsl-startup-project");
+  await mkdir(project);
+  const saved = run(NODE, [entry,"--db",database,"next","Verify WSL startup handoff"],{cwd:project});
+  assert.equal(saved.status,0,saved.stderr);
+  const linuxHook = linuxPath(path.join(packageRoot,"hosts","session-hook.mjs"));
+  for(const host of ["codex","claude"]){
+    const hook = run("wsl.exe", ["--exec","env","-u","LODESTAR_COMMAND","-u","LODESTAR_NODE","-u","LODESTAR_ENTRY",
+      `PATH=${linuxBin}:${nativePathResult.stdout}`,`LODESTAR_DB=${linuxDatabase}`,`HOME=${linuxHome}`,
+      "LODESTAR_OPERATION_LOG_DISABLE=1",linuxNode,linuxHook,host],
+      {cwd:project,input:JSON.stringify({hook_event_name:"SessionStart",source:"startup",session_id:"wsl-hook",cwd:linuxPath(project)})});
+    assert.equal(hook.status,0,hook.stderr);
+    assert.match(JSON.parse(hook.stdout).hookSpecificOutput.additionalContext,/Verify WSL startup handoff/u,host);
+  }
+
   const invokeMcp = (messages, inheritedDatabase = linuxDatabase) => run("wsl.exe", ["--exec", "env",
     "-u", "LODESTAR_COMMAND", "-u", "LODESTAR_NODE", "-u", "LODESTAR_ENTRY",
     `PATH=${linuxBin}:${nativePathResult.stdout}`, `LODESTAR_DB=${inheritedDatabase}`, `HOME=${linuxHome}`,
