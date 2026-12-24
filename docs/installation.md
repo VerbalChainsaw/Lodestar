@@ -407,7 +407,11 @@ By default verification uses the current process environment, including CODEX_HO
 CLAUDE_CONFIG_DIR, HERMES_HOME, XDG_CONFIG_HOME, and OPENCODE_CONFIG_DIR. An explicit
 `--home` selects another user's home and isolates inherited host overrides. Use
 `--hermes-home`, `--codex-home`, `--claude-home`, `--xdg-config-home`,
-`--opencode-root`, and `--codex-root` for explicit routing.
+`--opencode-root`, and `--codex-root` for explicit routing. The last two
+options accept the actual skills directory, not its parent configuration
+directory. For example, if `OPENCODE_CONFIG_DIR` is `C:/Profiles/oc`, pass
+`--opencode-root C:/Profiles/oc/skills` when selecting an explicit `--home`.
+For Hermes, `--hermes-home` is the profile directory containing `skills`.
 
 Always inspect the returned roots. A newly launched terminal may inherit different
 environment values from an already-running desktop app. On Windows Hermes defaults
@@ -458,7 +462,12 @@ for the host's marketplace commands and scope options. To try a copy you built
 yourself, use its package root instead of the marketplace tag. Enable only the intended plugin, inspect
 its hooks in the host, and start a fresh session. The generic startup hook can
 load the short page; the separate native Codex adapter's bound checkpoint and
-restoration behavior is not a Claude Code capability.
+restoration behavior is not a Claude Code capability. Claude Code's
+`--init-only --plugin-dir <package-root>` can exercise startup hooks without
+asking a model to complete a task. Use an isolated profile and selected test
+database for this check, then inspect the host's hook output for the real next
+step. Claude Desktop configuration is separate; an available MCP server does not
+prove Claude Desktop has been configured, enabled, or invoked. Lodestar is optional.
 
 ## Optional Codex plugin
 

@@ -63,6 +63,36 @@ test("one-line saves say what changed and keep the old answer", async (t) => {
   assert.equal(JSON.parse(f.raw(["note", "Prices are in cents", "--json"]).stdout).operation, "note");
 });
 
+test("generic host hook accepts the complete real CLI response but rejects contradictory process evidence", async (t) => {
+  const f = await project(t);
+  f.ok("next", "Preserve the boundary witness");
+  const shim = path.join(f.home, "real-core-with-boundary-fault.mjs");
+  await writeFile(shim, `import {spawnSync} from "node:child_process";
+const child=spawnSync(process.execPath,[${JSON.stringify(path.join(ROOT,"lodestar.mjs"))},...process.argv.slice(2)],{env:process.env,encoding:"utf8"});
+const value=JSON.parse(child.stdout);
+switch(process.env.LODESTAR_TEST_BOUNDARY){
+case "warning": process.stdout.write("Warning: injected synthetic diagnostic\\n"); break;
+case "wrong": value.operation="doctor"; break;
+case "shape": delete value.next; break;
+case "duplicate": process.stderr.write(child.stdout); break;
+case "exit": process.exitCode=1; break;
+}
+process.stdout.write(JSON.stringify(value)+"\\n");`);
+  for (const host of ["claude", "codex"]) {
+    const begin = (mode) => JSON.parse(f.hook(host,{hook_event_name:"SessionStart",source:"startup"},
+      {LODESTAR_NODE:process.execPath,LODESTAR_ENTRY:shim,LODESTAR_TEST_BOUNDARY:mode,LODESTAR_OPERATION_LOG_DISABLE:"1"}));
+    for(const mode of ["normal","warning"]){
+      const result=begin(mode);
+      assert.match(result.hookSpecificOutput.additionalContext,/Preserve the boundary witness/u,`${host} ${mode}`);
+    }
+    for(const mode of ["wrong","shape","duplicate","exit"]){
+      const result=begin(mode);
+      assert.match(result.systemMessage,/Lodestar did not load/u,`${host} ${mode}`);
+      assert.doesNotMatch(result.hookSpecificOutput.additionalContext,/Preserve the boundary witness/u,mode);
+    }
+  }
+});
+
 test("both hosts load the page by themselves, and nothing that breaks stops a session", async (t) => {
   const f = await project(t);
   const begin = (host, env, source = "startup") => JSON.parse(f.hook(host, { hook_event_name: "SessionStart", source }, env) || "null");

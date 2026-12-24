@@ -10,6 +10,7 @@ const { recordHostFailure } = await import("../native-codex/scripts/operational-
 
 // A damaged install must not stop the session, so this file loads without its helpers too.
 const { runEvidence, testRun } = await import("../src/test-commands.mjs").catch(() => ({ runEvidence: () => "nothing", testRun: () => null }));
+const { parseCliResult } = await import("../src/interface-client.mjs").catch(() => ({}));
 
 const ENTRY = fileURLToPath(new URL("../lodestar.mjs", import.meta.url));
 const NEEDS = [24, 15];
@@ -39,16 +40,25 @@ export function call(args, input, { env = process.env, timeout = 8000 } = {}) {
   const cwd = typeof input.cwd === "string" && input.cwd ? input.cwd : process.cwd();
   // Another folder's notes would be shown as this project's.
   if (!existsSync(cwd)) throw new Error(`the folder this app named does not exist: ${cwd.slice(0, 160)}.`);
-  const result = spawnSync(command, [...prefix, ...args, ...session, "--json"], { cwd, env, encoding: "utf8", timeout, windowsHide: true, maxBuffer: 4 * 1024 * 1024 });
+  if (!parseCliResult) throw new Error("its response verifier is missing. Repair the installed plugin.");
+  const started = performance.now();
+  const result = spawnSync(command, [...prefix, ...args, ...session, "--json"], { cwd, env, timeout, windowsHide: true, maxBuffer: 4 * 1024 * 1024 });
   if (result.error) throw new Error(result.error.code === "ETIMEDOUT" ? "it did not answer in time." : result.error.code === "ENOENT" ? "its command was not found." : `it could not start (${result.error.code ?? "unknown"}).`);
-  let envelope;
-  try { envelope = JSON.parse(result.stdout || result.stderr); }
-  catch {
-    // The launcher answers in one plain line when there is no Lodestar to start.
-    const line = /^Lodestar: (.+)$/mu.exec(result.stderr)?.[1];
-    throw new Error(line ? line.slice(0, 200) : "it gave no readable answer.");
+  const parsed = parseCliResult({ stdout: result.stdout, stderr: result.stderr, exitCode: result.status,
+    elapsedMs: performance.now() - started, operation: args[0], signal: result.signal,
+    args, effect: args[0] === "brief" ? "read" : "record_write" });
+  if (parsed.kind === "TransportError") {
+    // A plain launcher diagnostic is useful only when there was no envelope.
+    // Inconsistent, repeated or malformed envelopes are never accepted as context.
+    const line = parsed.code === "missing_envelope" ? /^Lodestar: (.+)$/mu.exec(result.stderr.toString("utf8"))?.[1] : null;
+    throw new Error(line ? line.slice(0, 200) : `its response could not be confirmed (${parsed.code}).`);
   }
-  if (envelope.ok) return envelope.data;
+  const envelope = parsed.envelope;
+  if (envelope.ok) {
+    if (typeof envelope.data.text !== "string" || (envelope.data.user_message != null && typeof envelope.data.user_message !== "string"))
+      throw new Error("its response did not contain a valid context result.");
+    return envelope.data;
+  }
   if (envelope.error?.code === "unknown_command") throw new Error("the installed copy is older than this plugin. Update it.");
   throw new Error(String(envelope.error?.message ?? "it reported a problem.").replace(/\s+/gu, " ").slice(0, 200));
 }
