@@ -103,6 +103,8 @@ test("MCP JSON framing remains intact with a correlated core call and an adapter
     {jsonrpc:"2.0",method:"notifications/initialized"},
     {jsonrpc:"2.0",id:2,method:"tools/call",params:{name:"lodestar_read",arguments:{operation:"doctor",arguments:["--quick"]}}},
     {jsonrpc:"2.0",id:3,method:"tools/call",params:{name:"lodestar_read",arguments:{operation:"PRIVATE_UNKNOWN_MCP_COMMAND",arguments:[privateText]}}},
+    {jsonrpc:"2.0",id:4,method:"tools/call",params:{name:"lodestar_read",arguments:{operation:"skills.verify",arguments:["--home",f.home,"--target","codex"]}}},
+    {jsonrpc:"2.0",id:5,method:"tools/call",params:{name:"lodestar_mutate",arguments:{operation:"put",request:{v:4,request_id:"log-contract-probe",write_basis:{},input:{}}}}},
   ];
   const result=spawnSync(process.execPath,[mcp],{encoding:"utf8",cwd:f.project,env:f.env,windowsHide:true,
     input:messages.map(m=>JSON.stringify(m)).join("\n")+"\n",timeout:30_000});
@@ -113,6 +115,11 @@ test("MCP JSON framing remains intact with a correlated core call and an adapter
   const rows=f.ok("recovery","log","--limit","2000").data.records;
   const core=rows.find(r=>r.boundary==="cli"&&r.operation==="doctor"&&r.exit_code===0);
   const adapter=rows.find(r=>r.boundary==="mcp"&&r.operation==="doctor"&&r.exit_code===0);
+  for(const [operation,status] of [["skills.verify",4],["put",2]]){
+    const cli=rows.find(r=>r.boundary==="cli" && r.operation===operation && r.exit_code===status);
+    assert.ok(cli,operation);
+    assert.ok(rows.some(r=>r.boundary==="mcp" && r.correlation===cli.correlation && r.exit_code===status),operation);
+  }
   assert.ok(core&&adapter,"missing core and adapter operation rows");assert.equal(core.correlation,adapter.correlation);
   assert.ok(rows.some(r=>r.boundary==="mcp"&&r.outcome==="input_rejected"&&r.operation==="unknown"));
   const bytes=await readFile(path.join(f.dir,"operations.jsonl"),"utf8");

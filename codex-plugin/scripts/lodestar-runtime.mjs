@@ -238,7 +238,7 @@ function consistentMutationError(envelope, request) {
 }
 
 export async function runInstalledLodestar(args, { input = "", env = process.env, operation, effect,
-  requestId, timeoutMs = 30000, maxOutputBytes = 64 * 1024 * 1024, signal } = {}) {
+  requestId, timeoutMs = 30000, maxOutputBytes = 64 * 1024 * 1024, signal, trace } = {}) {
   let launch, stdin, childEnvironment, commandArgs, readArguments, mutationRequest;
   try {
     if (!Array.isArray(args) || args.some(value => typeof value !== "string" || value.includes("\0"))) {
@@ -286,11 +286,17 @@ export async function runInstalledLodestar(args, { input = "", env = process.env
     throw toolFailure(operation, effect, { ...result, code: "invalid_confirmation", mayHaveCommitted: true,
       message: "Lodestar error identifiers contradict this dispatched request or store; the rejection cannot settle its outcome." }, requestId, mutationRequest);
   }
-  if (result.kind !== "EnvelopeSuccess") throw toolFailure(operation, effect, result, requestId, mutationRequest);
+  if (result.kind !== "EnvelopeSuccess") {
+    if (trace && result.kind === "EnvelopeError") trace.coreExit = result.exitCode;
+    throw toolFailure(operation, effect, result, requestId, mutationRequest);
+  }
   if (["record_write", "domain_write"].includes(effect) && !confirmedMutation(result.envelope, mutationRequest, operation)) {
     throw toolFailure(operation, effect, { code: "invalid_confirmation", mayHaveCommitted: true,
       message: "Lodestar returned success without a complete matching request, receipt, store and committed revision." }, requestId, mutationRequest);
   }
+  // Record the observed, validated process status, not a guess based on the
+  // envelope. A complete diagnostic result may legitimately exit 4.
+  if (trace) trace.coreExit = result.exitCode;
   return result.envelope;
 }
 

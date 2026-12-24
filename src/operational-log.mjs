@@ -61,10 +61,17 @@ function row(trace) {
   };
 }
 
-export function classifyMcpFailure(error) {
+export function classifyMcpFailure(error, coreExit) {
   // Translate the adapter's known classification; never persist its
   // message, raw envelope, arguments, transport request ID or cause.
   const code = error?.toolResult?.error?.code ?? error?.envelope?.error?.code ?? error?.code;
+  if (Number.isInteger(coreExit) && coreExit >= 1 && coreExit <= 5) return { code, exit: coreExit };
+  if (["spawn_failed","stdin_failed","timeout","cancelled","output_limit","invalid_utf8",
+    "invalid_envelope","missing_envelope","multiple_envelopes","inconsistent_exit","invalid_confirmation"].includes(code)) {
+    const category = code === "spawn_failed" ? "process_start_failed" : code === "timeout" ? "process_timeout"
+      : code === "cancelled" ? "process_cancelled" : code === "stdin_failed" ? "adapter_transport" : "process_output_invalid";
+    return { code: category, exit: 5 };
+  }
   if (["invalid_input","invalid_json","missing_argument","unknown_command","unknown_operation","unknown_option","adapter_input"].includes(code))
     return { code, exit: 2 };
   if (["record_not_found","database_not_found","request_conflict","revision_conflict","subject_conflict","work_conflict","decision_conflict","database_epoch_conflict","database_instance_conflict"].includes(code)) return { code, exit: 3 };

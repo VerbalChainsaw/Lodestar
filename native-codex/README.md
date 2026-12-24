@@ -5,7 +5,7 @@ and handoff tools, pending-note capture, and opt-in compaction continuity. It us
 the separately installed Lodestar core through that core's maintained transport.
 
 The adapter and core have independent versions. See `.codex-plugin/plugin.json`
-for the adapter version. This adapter targets Lodestar core 3.1.1.
+for the adapter version. This adapter targets Lodestar core 3.1.2.
 The cross-platform and release verification workflows specify native archive
 qualification against the exact installed packed core from the same source
 revision on Windows, Linux, macOS Apple Silicon and macOS Intel. Treat a

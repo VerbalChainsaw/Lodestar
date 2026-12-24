@@ -257,7 +257,7 @@ async function quick({ command, arguments: rest = [], cwd, request_id: name }, {
   const args = [command, ...rest.slice(0, cut), "--cwd", cwd, ...named, ...identity, "--json", ...rest.slice(cut)];
   // Quick saves carry their own stable request ID, not the full typed write basis.
   // Use the non-read transport classification without requiring a typed mutation receipt.
-  const run = () => runInstalledLodestar(args, { env, signal, operation: command,
+  const run = () => runInstalledLodestar(args, { env, signal, trace, operation: command,
     effect: QUICK_READS.includes(command) ? "read" : "external_write" });
   let envelope;
   try { envelope = await run(); }
@@ -282,10 +282,10 @@ export async function callNativeTool(name, input = {}, { env = process.env, sign
   try {
     try { validateToolInput(name,input); } catch(error) { trace.exit=2;trace.code=error?.code??"adapter_input";throw error; }
     const result = await executeNativeTool(name,input,{env:{...env,LODESTAR_OPERATION_TRACE:trace.token},signal,trace});
-    trace.exit=0;
+    trace.exit=trace.coreExit ?? 0;
     return result;
   } catch(error) {
-    try { if (trace.exit !== 2) Object.assign(trace, classifyMcpFailure(error)); } catch { /* preserve the original tool error */ }
+    try { if (trace.exit !== 2) Object.assign(trace, classifyMcpFailure(error, trace.coreExit)); } catch { /* preserve the original tool error */ }
     throw error;
   } finally {
     await recordOperation(trace,env);
@@ -317,14 +317,14 @@ async function executeNativeTool(name, input, { env, signal, trace }) {
     const about = PROJECT_READS.has(input.operation);
     if (about && !input.cwd && !options.includes("--cwd")) throw lodestarError("missing_argument", "This read is about one project, and this server may run in another folder.", { action: "Send it again with cwd, the absolute project folder." });
     const where = about && input.cwd && !options.includes("--cwd") ? ["--cwd", input.cwd] : [];
-    return await runInstalledLodestar([...command, ...where, ...given], { env, signal, operation: input.operation, effect: "read" });
+    return await runInstalledLodestar([...command, ...where, ...given], { env, signal, trace, operation: input.operation, effect: "read" });
   }
   if (name === "lodestar_mutate") {
     if (!Object.hasOwn(MUTATION_OPERATIONS, input.operation)) {
       throw new Error(`Unknown mutation operation: ${input.operation}`);
     }
     return await runInstalledLodestar(mutationCommand(input.operation, input.request), {
-      env, signal, input: `${JSON.stringify(input.request)}\n`,
+      env, signal, trace, input: `${JSON.stringify(input.request)}\n`,
       operation: input.operation, effect: ["put", "delete"].includes(input.operation) ? "record_write" : "domain_write",
       requestId: input.request?.request_id,
     });
