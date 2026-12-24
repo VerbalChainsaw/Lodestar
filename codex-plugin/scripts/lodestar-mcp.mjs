@@ -113,7 +113,11 @@ const unknownOperation = (kind) => lodestarError("unknown_operation", `Unknown $
 });
 function exactFields(value, allowed, resource) {
   if (!plainObject(value)) throw inputError(`${resource} must be a JSON object.`);
-  if (Object.keys(value).some(key=>!allowed.includes(key))) throw inputError(`${resource} contains undeclared fields.`);
+  const extra = Object.keys(value).filter(key=>!allowed.includes(key));
+  if (extra.length) {
+    const names = extra.slice(0,3).map(key=>/^[A-Za-z_][A-Za-z0-9_-]{0,31}$/u.test(key)?key:"[invalid field]");
+    throw inputError(`${resource} contains undeclared fields: ${names.join(", ")}${extra.length>3?", ...":""}.`);
+  }
 }
 const validRequestId = (value)=>typeof value==="string" && value.trim().length>0 && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(value);
 // Inspect only syntax before the option terminator; text after -- is note data.

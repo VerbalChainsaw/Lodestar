@@ -337,9 +337,9 @@ async function writeSuccess(io, operation, result, human, delivery = null) {
       const warning=`Warning: recovery_journal_cleanup_failed ${canonicalStringify({
         ...diagnostic,code:"recovery_journal_cleanup_failed"})}\n`;
       if(delivery)delivery.phase="recovery_journal_warning";
-      try { await writeChannel(io.stderr,warning); }
-      catch { /* A delivered success remains the only stdout envelope. The operation log retains the classified cleanup failure. */ }
       if (io.operationTrace) io.operationTrace.fallback = "recovery_journal_cleanup_failed";
+      try { await writeChannel(io.stderr,warning); }
+      catch { await writeChannel(io.stdout,warning); }
     }
   }
 }

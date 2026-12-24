@@ -24,7 +24,7 @@ function request(f, id) {
 test("configured packaged Loader admits and replays a direct journal from its exact same CLI", async t => {
   const f = await fixture(t), app = path.join(f.root, "app"), core = path.join(app, "core");
   await mkdir(core, { recursive: true });
-  for (const directory of ["src", "docs", "managed-assets", "codex-plugin"]) {
+  for (const directory of ["src", "docs", "managed-assets", "codex-plugin", "native-codex"]) {
     await cp(path.resolve(directory), path.join(core, directory), { recursive: true });
   }
   for (const name of ["lodestar.mjs", "package.json"])
