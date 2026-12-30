@@ -27,7 +27,11 @@ Startup without a matching explicit work binding shows the core's own page: one
 short read-only `lodestar brief`. The page is saved notes, not verified use or a
 write basis. `lodestar settings start remind` swaps it for one line, and
 `lodestar settings start off` silences it. An older core without that command
-gets a routing hint instead.
+gets a routing hint instead. Adapter 1.5.3 gives the unbound startup/resume
+read 15 seconds within the existing 20-second SessionStart deadline, so a valid
+slow project brief no longer fails after eight seconds. The compact fallback
+retains its eight-second allowance after the earlier recovery attempt. No
+retry, write, or additional background process is introduced.
 
 ### What each hook should do
 

@@ -11,7 +11,31 @@ const entry = process.env.LODESTAR_ENTRY;
 assert.ok(entry, 'Set LODESTAR_ENTRY to the installed package entry for real transport integration');
 const adapter = fileURLToPath(new URL('../scripts/lodestar-runtime.mjs', import.meta.url));
 const transport = pathToFileURL(path.join(path.dirname(entry), 'codex-plugin/scripts/lodestar-runtime.mjs')).href;
-const { readMutationContext } = await import(pathToFileURL(adapter));
+const { readMutationContext, startupContext } = await import(pathToFileURL(adapter));
+
+// Exercise the installed transport and a slower, valid read: the former eight-second
+// adapter deadline discarded this result despite the native host allowing 20 seconds.
+test('unbound startup accepts a valid slow brief within the host budget', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'lodestar-slow-brief-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const cli = path.join(root, 'lodestar.mjs');
+  const scripts = path.join(root, 'codex-plugin/scripts');
+  await mkdir(scripts, { recursive: true });
+  await writeFile(cli, `
+    await new Promise(resolve => setTimeout(resolve, 8500));
+    console.log(JSON.stringify({ v: 5, ok: true, operation: 'brief', more: false,
+      next: [], revision: 7, database_instance_id: 'fixture', database_epoch: 'fixture',
+      data: { start: 'loaded', text: 'Saved next action from slow read', user_message: null } }));
+  `);
+  await writeFile(path.join(scripts, 'lodestar-runtime.mjs'), `export * from ${JSON.stringify(transport)};\n`);
+  const result = await startupContext({ session_id: 'slow-brief-fixture', cwd: root, source: 'startup' }, {
+    env: { ...process.env, LODESTAR_NODE: process.execPath, LODESTAR_ENTRY: cli,
+      LODESTAR_DB: path.join(root, 'disposable.db'), LODESTAR_OPERATION_LOG_DISABLE: '1' },
+  });
+  assert.equal(result.notice, null, result.notice ?? '');
+  assert.match(result.text, /Saved next action from slow read/u);
+});
+
 
 test('Windows discovery orders numeric Node versions and preserves custom-name fallback',
   { skip: process.platform !== 'win32' }, async (t) => {
