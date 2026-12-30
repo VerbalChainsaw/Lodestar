@@ -1,6 +1,6 @@
 # Installation and startup
 
-**Version documented: Lodestar 3.1.2, paired native Codex 1.5.2.** Use the matching v3.1.2 entry in the [release list and SHA-256 checksums](https://github.com/VerbalChainsaw/Lodestar/releases) when available. It supplies the Windows ZIP, CLI tarball and separately versioned native Codex adapter (`lodestar-native-codex-1.5.2.tgz`). The newest published entry may be an earlier version. If the matching release is unavailable, build and verify the matching local archives using the [publishing guide](publishing.md); do not use an older archive under a 3.1.2 filename.
+Version documented: **Lodestar 3.1.2**, paired native Codex **1.5.3** in current source. Use the matching v3.1.2 entry in the [release list and SHA-256 checksums](https://github.com/VerbalChainsaw/Lodestar/releases) when available. It supplies the Windows ZIP, CLI tarball and separately versioned native Codex adapter (`lodestar-native-codex-1.5.2.tgz`). The original v3.1.2 release contains adapter 1.5.2. For the 1.5.3 startup repair, build the separate `lodestar-native-codex-1.5.3.tgz` from current source as described in the publishing guide; keep the existing core and selected database. The newest published entry may be an earlier version. If the matching release is unavailable, build and verify the matching local archives using the [publishing guide](publishing.md); do not use an older archive under a 3.1.2 filename.
 
 For **Loader or Manager on Windows**, install Node.js 24.15.0 or newer, the .NET 10
 Desktop Runtime (x64), and PowerShell 7. Verify and extract the whole Windows ZIP,
@@ -54,7 +54,7 @@ explicit setup paths in [Windows and WSL](#windows-and-wsl).
 ```
 
 **Native Codex CLI/Desktop:** also download and checksum-verify
-`lodestar-native-codex-1.5.2.tgz`, then extract the complete adapter into a durable
+the adapter archive matching the intended version (`lodestar-native-codex-1.5.3.tgz` for current source), then extract the complete adapter into a durable
 directory. Supply the directory containing `.codex-plugin/plugin.json`:
 
 ```powershell
@@ -517,7 +517,7 @@ still depends on the task and host configuration.
 ## Native Codex adapter
 
 The separate `native-codex/` plugin supplies capabilities beyond the generic MCP
-plugin. Native adapter **1.5.2** is paired with core **3.1.2**.
+plugin. Native adapter **1.5.3** is paired with core **3.1.2**; the original published core release bundled the separately versioned 1.5.2 adapter.
 The adapter source, generated skill, tests and packaging live in this repository;
 the core npm tarball remains a separate installation. The
 [adapter guide](../native-codex/README.md) owns its runtime and test details.

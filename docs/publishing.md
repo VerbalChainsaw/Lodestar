@@ -39,7 +39,7 @@ packed artifact. A rerun must not replace a package with different bytes.
 
 `native-codex/` is the maintained source for the separate native plugin;
 `native-codex/.codex-plugin/plugin.json` owns its independent version. The current
-pair is native **1.5.2** with core **3.1.2**. The package-root plugin ships two
+source pair is native **1.5.3** with core **3.1.2**. The published 3.1.2 release retains its original 1.5.2 adapter archive; do not replace published artifact bytes. The package-root plugin ships two
 hooks, the start page and the test receipts (`hosts/`); the native adapter
 keeps its own. Neither the native archive nor its tests belong in
 the core npm payload.

@@ -24,6 +24,11 @@
   adapter therefore cannot perform identity-required claims unless an actual host
   invocation supplies those fields through an authenticated route.
 - A native skill expresses automatic preference; it is not a deterministic scheduler.
+- Native adapter 1.5.3 gives an ordinary startup or resume brief a 15-second
+  core deadline within the 20-second host hook. The earlier eight-second budget
+  discarded a valid delayed response; the installed-transport regression test
+  verifies that an 8.5-second valid reply is now delivered without retrying.
+  Compaction recovery retains its separate bounded budget.
   Installed files and package tests alone do not prove an agent invoked Lodestar.
 - Missing optional Lodestar context does not block native project work with complete
   required inputs.

@@ -811,7 +811,11 @@ export async function startupContext(input, options = {}) {
   for (const field of ["session_id", "cwd"]) safe(input[field], field, 32_768);
   try {
     const { data } = await runLodestar(["brief", "--for-session", input.source ?? "startup", "--cwd", input.cwd, "--session", input.session_id, "--json"], "",
-      { ...options, operation: "brief", effect: "read", timeoutMs: 8_000, maxOutputBytes: 1_048_576 });
+      // SessionStart has a 20-second host deadline. A large checkout can spend
+      // several seconds in Git discovery/status and the read projection. Leave a
+      // margin for hook admission and output; compact may already have attempted recovery.
+      { ...options, operation: "brief", effect: "read",
+        timeoutMs: input.source === "compact" ? 8_000 : 15_000, maxOutputBytes: 1_048_576 });
     const hint = data.start === "loaded" ? '\nAfter a test run, save how it ended: lodestar tests record "<command>" --result passed|failed' : "";
     return { text: redact(data.text).value + hint, notice: data.user_message ?? null };
   } catch (error) {
