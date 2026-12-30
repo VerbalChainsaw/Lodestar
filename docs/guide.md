@@ -10,7 +10,7 @@ The [README](../README.md) is the one-page version. This is everything else.
 
 [Operator recipes](operator-recipes.md) · [Reference](README.md) · [3.1.2 changes and roadmap](releases/v3.1.2.md) · [FAQ](../Q&A.md)
 
-**Version documented: 3.1.2.** Select the matching version in the [release downloads](https://github.com/VerbalChainsaw/Lodestar/releases). The optional native Codex adapter is versioned separately (**1.5.2**). A supported startup hook can read the short scoped brief. Explicitly bound sessions also recover scoped work and next action on compaction or resume. Older cores without the brief command receive a routing hint. Read the [3.1.2 changes](releases/v3.1.2.md) or [configure the native adapter](installation.md#native-codex-adapter).
+**Version documented: 3.1.2.** Select the matching version in the [release downloads](https://github.com/VerbalChainsaw/Lodestar/releases). The optional native Codex adapter is versioned separately (**1.5.3** in current source; the original 3.1.2 release contains 1.5.2). A supported startup hook can read the short scoped brief. Explicitly bound sessions also recover scoped work and next action on compaction or resume. Older cores without the brief command receive a routing hint. Read the [3.1.2 changes](releases/v3.1.2.md) or [configure the native adapter](installation.md#native-codex-adapter).
 
 Lodestar keeps project context, decisions, evidence, and unfinished work in one
 local registry. Open **Loader** to see what needs attention, capture a useful
