@@ -38,6 +38,7 @@ checksums are published together by the release workflow.
 ## Focused checks
 
 ```powershell
+$env:LODESTAR_TEST_NODE = (Get-Command node -CommandType Application | Select-Object -First 1).Source
 dotnet run --project desktop/Lodestar.Loader.Tests -c Release
 pwsh -NoProfile -File desktop/scripts/Test-Distribution.ps1 -BundlePath C:\build\extracted\Lodestar-3.1.3-win-x64
 pwsh -NoProfile -File desktop/scripts/Test-BundleUpdate.ps1
