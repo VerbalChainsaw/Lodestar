@@ -190,7 +190,7 @@
       "source_entrypoint": "skills/lodestar/SKILL.md",
       "source_identity": {
         "algorithm": "sha256",
-        "value": "a0921b8fada0556c6f7b88d591293d2a4544fae6575a5b415b2bd00f9d2e8475"
+        "value": "50121674d092f42163016eeddf9b4db66cb282b53d00317decd2ae577179e79f"
       },
       "payload_root": "skills/lodestar",
       "files": [
@@ -252,7 +252,7 @@
         {
           "path": "references/toolchain.md",
           "bytes": 10275,
-          "sha256": "2d5838bdf21b24a805c37bef8e8d4f0b98e10f7496bc43fc97aba334159981cd"
+          "sha256": "875501e23f5a95546b87a6b8636a9b35c64d0540c6401d70133efe2833cfc4bf"
         },
         {
           "path": "references/work-presence.md",

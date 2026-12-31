@@ -5,7 +5,7 @@ and handoff tools, pending-note capture, and opt-in compaction continuity. It us
 the separately installed Lodestar core through that core's maintained transport.
 
 The adapter and core have independent versions. See `.codex-plugin/plugin.json`
-for the adapter version. This adapter targets Lodestar core 3.1.2.
+for the adapter version. The 1.5.4 release pairs with Lodestar core 3.1.3.
 The cross-platform and release verification workflows specify native archive
 qualification against the exact installed packed core from the same source
 revision on Windows, Linux, macOS Apple Silicon and macOS Intel. Treat a
@@ -27,7 +27,7 @@ Startup without a matching explicit work binding shows the core's own page: one
 short read-only `lodestar brief`. The page is saved notes, not verified use or a
 write basis. `lodestar settings start remind` swaps it for one line, and
 `lodestar settings start off` silences it. An older core without that command
-gets a routing hint instead. Adapter 1.5.3 gives the unbound startup/resume
+gets a routing hint instead. Beginning with 1.5.3, the adapter gives the unbound startup/resume
 read 15 seconds within the existing 20-second SessionStart deadline, so a valid
 slow project brief no longer fails after eight seconds. The compact fallback
 retains its eight-second allowance after the earlier recovery attempt. No
