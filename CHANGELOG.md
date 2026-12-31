@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.1.3 - 2026-12-30
+
+- Validate the core reply before a generic startup hook presents project context. Invalid or contradictory output is an unavailable brief, not project information.
+- Ship native Codex 1.5.4 with the 15-second unbound startup/resume allowance introduced in 1.5.3 and a skill that points at the matching core. The 20-second host hook and separate compaction budget are unchanged.
+- Rebuild the Windows x64 installer bundle and align download routes, versioned guidance and the public product page. Existing databases require no migration from 3.1.2.
+
 ## 3.1.2 - 2026-12-23
 
 - Add capped, local, classified CLI/MCP and host-hook diagnostics with explicit recovery, export and opt-out. Preserve child diagnostic and rejected-mutation exit classes across generic MCP.

@@ -36,9 +36,9 @@
         <p class="eyebrow">Lodestar / Local project memory</p>
         <h1>Give your agent<br />a memory that lasts.</h1>
         <p class="lede">Stop rebuilding project context from scratch. Carry the next step, the decision behind it, the blockers and the evidence across sessions. Explicitly bound native Codex sessions can recover saved context after compaction.</p>
-        <p class="hero-detail">Lodestar {{VERSION}} brings bounded session recovery, fast evidence lookup and one-line saves to one inspectable project notebook. Use the CLI, Windows Loader, terminal Manager, Claude Code or the optional Codex adapter.</p>
+        <p class="hero-detail">One release, three entry points: Windows Loader, the command line and native Codex. They all read the same local project records.</p>
         <div class="actions">
-          <a class="button" href="#get-started">Install Lodestar</a>
+          <a class="button" href="#get-started">Choose your download</a>
           <a class="text-link" href="#research">See the measured research</a>
         </div>
       </div>
@@ -189,12 +189,12 @@ lodestar start --orientation --cwd .</code></pre>
       <section class="release-note wrap" id="release" aria-labelledby="release-title">
         <div>
           <p class="eyebrow ink">Lodestar {{VERSION}}</p>
-          <h2 id="release-title">Less rediscovery.<br />More continuity.</h2>
+          <h2 id="release-title">A startup brief<br />you can trust.</h2>
         </div>
         <div class="release-body">
-          <p>{{VERSION}} makes the existing notebook part of a session's working rhythm. It keeps the core and your project records intact while reducing how much the agent has to read just to resume.</p>
-          <dl class="changes-list"><dt>One short startup page</dt><dd>Orient to the next action, blockers, settled choices and evidence without loading a full ledger.</dd><dt>One-line saves and test receipts</dt><dd>Record material changes immediately instead of rediscovering them later; distinguish observed and reported test results.</dd><dt>Bounded compaction recovery</dt><dd>The native Codex adapter preserves authored handoffs and restores explicitly bound context with exact follow-up reads.</dd><dt>Same storage and tools</dt><dd>Contract 5, existing schema-5 and schema-6 stores, Loader and Manager remain compatible; no daemon or automatic migration.</dd></dl>
-          <p class="release-proof">{{VERSION}} adds a small, private recovery log. Match a CLI failure to its adapter call without recording note text, arguments or raw errors. Named saves and database selection still work as before; use the installation guide to pair the native adapter with your store.</p>
+          <p>Start a fresh session without mistaking a broken reply for a project brief. This release pairs Lodestar {{VERSION}} with native Codex {{NATIVE_VERSION}}.</p>
+          <dl class="changes-list"><dt>Check the answer, not just the exit code</dt><dd>The generic startup hook validates the core reply before it shows context. Missing or inconsistent replies produce a short explanation instead.</dd><dt>Give a slow brief time to finish</dt><dd>Native Codex startup and resume can wait up to 15 seconds for an unbound read. No retry, extra process or extra database.</dd><dt>Upgrade without moving your notes</dt><dd>The Windows per-user installer replaces the application, not the external database. The CLI and optional native adapter are separate, checksummed downloads.</dd></dl>
+          <p class="release-proof">Already use Lodestar? Keep your selected database and host permissions. A package test is not proof of a naturally occurring Desktop compaction event.</p>
           <div class="release-links">
             <a href="guides/docs/releases/v{{VERSION}}.html">Complete changes, rationale and upgrade notes</a>
             <a href="guides/README.html#storage-and-recovery">Storage and recovery</a>
@@ -225,7 +225,7 @@ lodestar start --orientation --cwd .</code></pre>
               <p>24 disposable Linux runs, six callers each. All 48 warm-store saves also succeeded in each arm. No production data touched.</p>
             </article>
           </div>
-          <div class="research-foot"><span>Measured comparisons, not universal performance claims. Real native model continuity remains a research target.</span><a href="guides/docs/releases/v{{VERSION}}.html#research-what-we-measured">Read the methods and limitations →</a></div>
+          <div class="research-foot"><span>Measured comparisons, not universal performance claims. Real native model continuity remains a research target.</span><a href="guides/docs/releases/v3.1.1.html#research-what-we-measured">Read the methods and limitations →</a></div>
         </div>
       </section>
       <section class="roadmap wrap" id="roadmap" aria-labelledby="roadmap-title">

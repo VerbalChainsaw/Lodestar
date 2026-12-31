@@ -138,7 +138,9 @@ code { font-family: Consolas, "Courier New", monospace; font-size: 0.9em; }
   .wrap { width: calc(100% - 40px); }
   .hero { min-height: 740px; }
   .nav { padding-block: 22px; flex-wrap: wrap; gap: 15px; }
-  .nav-links { gap: 20px; font-size: 12px; }
+  /* Wrap complete destinations instead of clipping the last link inside the hero. */
+  .nav-links { flex-wrap: wrap; gap: 8px 14px; max-width: 100%; font-size: 12px; }
+  .nav-links a { white-space: nowrap; }
   .nav-source { padding: 5px 10px; }
   .wordmark { font-size: 24px; }
   .hero-photo { object-position: 65% 50%; }

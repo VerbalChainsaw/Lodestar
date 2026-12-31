@@ -647,7 +647,10 @@ internal static class NativeFinishChecks
         var node = TestNodeRuntime.Resolve();
         var start = new ProcessStartInfo(node) { UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardOutput = true, RedirectStandardError = true };
-        start.ArgumentList.Add(Path.Combine(source, "lodestar.mjs")); start.ArgumentList.Add("--help");
+        // This fixture parses a machine descriptor. A shell launched by an agent
+        // receives human-readable help unless the full contract is requested.
+        start.ArgumentList.Add(Path.Combine(source, "lodestar.mjs"));
+        start.ArgumentList.Add("--help"); start.ArgumentList.Add("--full");
         using var process = Process.Start(start)!;
         var stdout = process.StandardOutput.ReadToEndAsync(); var stderr = process.StandardError.ReadToEndAsync();
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
