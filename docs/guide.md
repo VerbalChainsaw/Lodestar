@@ -8,9 +8,9 @@ The [README](../README.md) is the one-page version. This is everything else.
 
 **[Explore the splash page](https://verbalchainsaw.github.io/Lodestar/) · [Release versions and downloads](https://github.com/VerbalChainsaw/Lodestar/releases) · [Installation guide](installation.md)**
 
-[Operator recipes](operator-recipes.md) · [Reference](README.md) · [3.1.3 changes and roadmap](releases/v3.1.3.md) · [FAQ](../Q&A.md)
+[Operator recipes](operator-recipes.md) · [Reference](README.md) · [3.1.4 changes and roadmap](releases/v3.1.4.md) · [FAQ](../Q&A.md)
 
-**Version documented: 3.1.3.** Select the matching version in the [release downloads](https://github.com/VerbalChainsaw/Lodestar/releases). The optional native Codex adapter is versioned separately (**1.5.4** for this release; the original 3.1.2 release contains 1.5.2). A supported startup hook can read the short scoped brief. Explicitly bound sessions also recover scoped work and next action on compaction or resume. Older cores without the brief command receive a routing hint. Read the [3.1.3 changes](releases/v3.1.3.md) or [configure the native adapter](installation.md#native-codex-adapter).
+**Version documented: 3.1.4.** Select the matching version in the [release downloads](https://github.com/VerbalChainsaw/Lodestar/releases). The optional native Codex adapter is versioned separately (**1.5.5** for this release; the original 3.1.2 release contains 1.5.2). A supported startup hook can read the short scoped brief. Explicitly bound sessions also recover scoped work and next action on compaction or resume. Older cores without the brief command receive a routing hint. Read the [3.1.4 changes](releases/v3.1.4.md) or [configure the native adapter](installation.md#native-codex-adapter).
 
 Lodestar keeps project context, decisions, evidence, and unfinished work in one
 local registry. Open **Loader** to see what needs attention, capture a useful
@@ -92,7 +92,7 @@ check is evidence at read time; it does not prove the truth of a saved claim.
 
 ## Install
 
-Use the 3.1.3 instructions only with its matching available package and checksum inventory. If the release list or npm has a different newest version, follow that version’s documentation instead.
+Use the 3.1.4 instructions only with its matching available package and checksum inventory. If the release list or npm has a different newest version, follow that version’s documentation instead.
 
 The Windows package requires **Node.js 24.15.0 or newer**, **.NET 10
 Desktop Runtime (x64)** and **PowerShell 7**. Download the Windows x64 ZIP and matching SHA-256 inventory from [GitHub Releases](https://github.com/VerbalChainsaw/Lodestar/releases). Verify and extract the complete archive. Run `Install.cmd`,
@@ -106,7 +106,7 @@ The CLI alone requires **Node.js 24.15.0 or newer**. On Linux x86_64, use the
 a user-local install without Windows or WSL. For an ordinary CLI-only install:
 
 ```text
-npm install --global --ignore-scripts lodestar-agent-context@3.1.3
+npm install --global --ignore-scripts lodestar-agent-context@3.1.4
 ```
 
 From your project directory, run `lodestar init` **only for a new store**, then `lodestar start --orientation --cwd .`. The brief describes matching work or explains why none was selected. A fresh install has no project history yet; use the [operator recipes](operator-recipes.md) to capture the first useful decision or result.
@@ -129,7 +129,7 @@ compatibility; see [installation checks](installation.md) and
 
 ## Normal use
 
-The everyday page and quick saves are a concise front end to the same existing authority. Start with `lodestar brief`, then use `lodestar look`, `lodestar next`, `lodestar decide`, `lodestar tried`, `lodestar blocked`, `lodestar done`, or the complete typed commands below. See the [release notes](releases/v3.1.3.md) for the full list and rationale.
+The everyday page and quick saves are a concise front end to the same existing authority. Start with `lodestar brief`, then use `lodestar look`, `lodestar next`, `lodestar decide`, `lodestar tried`, `lodestar blocked`, `lodestar done`, or the complete typed commands below. See the [release notes](releases/v3.1.4.md) for the full list and rationale.
 
 ```text
 lodestar start --cwd .
@@ -349,7 +349,7 @@ See [schema](schema.md), [limitations](limitations.md), and the
 To install a tarball you downloaded or built yourself, check it against its checksum inventory first:
 
 ```text
-npm install --global --ignore-scripts "<download-directory>/lodestar-agent-context-3.1.3.tgz"
+npm install --global --ignore-scripts "<download-directory>/lodestar-agent-context-3.1.4.tgz"
 ```
 
 The [3.0.0 release](https://github.com/VerbalChainsaw/Lodestar/releases/tag/v3.0.0) is retained for historical comparison.

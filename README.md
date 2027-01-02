@@ -2,7 +2,7 @@
 
 **New session. Same project.** Lodestar keeps what a coding agent would otherwise work out again: the next step, settled choices, what failed and why, what is blocked, which tests still hold, and which part of which document to read. It uses one local SQLite store on your machine. No server, no account, no telemetry.
 
-**3.1.3 pairs the Windows installer and CLI with native Codex 1.5.4.** The startup hook checks that the core actually answered. Slow, valid native startup replies now have time to reach Codex. [Release notes](docs/releases/v3.1.3.md) | [Product page](https://verbalchainsaw.github.io/Lodestar/) | [Downloads and checksums](https://github.com/VerbalChainsaw/Lodestar/releases)
+**3.1.4 pairs the Windows installer and CLI with native Codex 1.5.5.** Startup qualifies the saved next action against its own checkout and completion evidence, and names records that need reconciliation without discarding unfinished work. [Release notes](docs/releases/v3.1.4.md) | [Product page](https://verbalchainsaw.github.io/Lodestar/) | [Downloads and checksums](https://github.com/VerbalChainsaw/Lodestar/releases)
 
 ![A mountain trail at dawn beneath a guiding star](https://raw.githubusercontent.com/VerbalChainsaw/Lodestar/main/docs/assets/lodestar-ridgeline.png)
 
@@ -31,14 +31,14 @@ This is an illustrative brief. The next step and blockers have priority, and omi
 
 ## Install
 
-Choose the release matching the version you intend to install. The 3.1.3 instructions below apply when its matching artifacts and npm package are available. If another version is current, use that release’s own guide and never mix its archive or checksum with these commands.
+Choose the release matching the version you intend to install. The 3.1.4 instructions below apply when its matching artifacts and npm package are available. If another version is current, use that release’s own guide and never mix its archive or checksum with these commands.
 
 You need [Node.js](https://nodejs.org) 24.15.0 or newer, and git. The [installation guide](docs/installation.md) covers upgrades and checksums. The Windows Loader also needs .NET 10 Desktop Runtime (x64) and PowerShell 7.
 
 **Claude Code** 2.1.275 or later, inside a session:
 
 ```text
-/plugin install lodestar --marketplace VerbalChainsaw/Lodestar#v3.1.3
+/plugin install lodestar --marketplace VerbalChainsaw/Lodestar#v3.1.4
 ```
 
 **Codex:** add this repository as a plugin marketplace and enable Lodestar. [Details](docs/installation.md).
@@ -46,10 +46,10 @@ You need [Node.js](https://nodejs.org) 24.15.0 or newer, and git. The [installat
 **The command by itself, or another agent:**
 
 ```text
-npm install --global --ignore-scripts lodestar-agent-context@3.1.3
+npm install --global --ignore-scripts lodestar-agent-context@3.1.4
 ```
 
-**Windows app** (Loader and Manager): download the 3.1.3 Windows ZIP and its checksum inventory from [Releases](https://github.com/VerbalChainsaw/Lodestar/releases). Verify the ZIP, extract it, then run `Install.cmd`. Keep your existing database outside the application folder. The standalone CLI and native Codex 1.5.4 are separate downloads. After Windows installation run the [guided agent configuration](docs/installation.md#quick-agent-onboarding-windows-and-codex) to provision Windows and WSL launchers, install the chosen skills and optionally register/bind the native adapter; trust its hooks in Codex and restart.
+**Windows app** (Loader and Manager): download the 3.1.4 Windows ZIP and its checksum inventory from [Releases](https://github.com/VerbalChainsaw/Lodestar/releases). Verify the ZIP, extract it, then run `Install.cmd`. Keep your existing database outside the application folder. The standalone CLI and native Codex 1.5.5 are separate downloads. After Windows installation run the [guided agent configuration](docs/installation.md#quick-agent-onboarding-windows-and-codex) to provision Windows and WSL launchers, install the chosen skills and optionally register/bind the native adapter; trust its hooks in Codex and restart.
 
 ## Use
 
@@ -90,7 +90,7 @@ Keep the SQLite database outside the installed application. Existing schema-5 an
 
 ## What's next
 
-The next development work targets minimum task-specific context, stronger source/artifact and test-evidence freshness, and measured continuity during real long sessions. These are planned improvements, not claims of current behavior. See the [roadmap and measurement criteria](docs/releases/v3.1.3.md#whats-next-planned-not-shipped).
+The next development work targets minimum task-specific context, stronger source/artifact and test-evidence freshness, and measured continuity during real long sessions. These are planned improvements, not claims of current behavior. See the [roadmap and measurement criteria](docs/releases/v3.1.4.md#whats-next-planned-not-shipped).
 
 ## More
 

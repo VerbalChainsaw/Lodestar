@@ -5,6 +5,7 @@ import { canonicalStringify } from "./json.mjs";
 import { normalizedRowsResult, recordInput } from "./project.mjs";
 import { getRecordById, mutate, normalizeRecord, writeBasis, writeRecordSnapshot } from "./records.mjs";
 import { validateDomainInput } from "./cli-commands.mjs";
+import { codeBasis } from "./step-freshness.mjs";
 import { safeText } from "./decision.mjs";
 
 // One meaning of "still owed" for every list, count and page. An attempt can end as
@@ -41,6 +42,7 @@ export function workMutation(db, project, identity, action, request, options = {
   if (!ids.length || ids.some((id) => typeof id !== "string" || !id.trim()) || new Set(ids).size !== ids.length) {
     throw lodestarError("invalid_input", "Work targets must be distinct exact IDs.");
   }
+  const basis = input.next_action ? codeBasis(project) : undefined;
   return mutate(db, `work.${action}`, request, ({ revision, timestamp }) => {
     const changed = [], results = [], next = [];
     for (const [index, id] of ids.entries()) {
@@ -56,7 +58,7 @@ export function workMutation(db, project, identity, action, request, options = {
         const data = { ...prior, status: "open", obligation: "open", actor: identity.actor, agent: identity.agent,
           harness: identity.harness, session: identity.session, description,
           artifacts: input.artifacts ?? prior.artifacts ?? [], decision_ids: input.decision_ids ?? prior.decision_ids ?? [],
-          ...(input.next_action !== undefined ? { next_action: input.next_action } : {}),
+          ...(input.next_action !== undefined ? { next_action: input.next_action, code_basis: basis ?? null } : {}),
           checkout: project.checkout_root, started_at: prior.started_at ?? timestamp };
         if (canonicalStringify(data) === canonicalStringify(prior)) { results.push({ changed: false, record: normalizeRecord(existing) }); continue; }
         next.push(...recall(db, project, description, { exclude: id }).map(describePast));
@@ -83,14 +85,18 @@ export function workMutation(db, project, identity, action, request, options = {
       if (canonicalStringify(prior.last_outcome ?? null) === canonicalStringify(event)) {
         results.push({ changed: false, record: normalizeRecord(existing) }); continue;
       }
+      const obligation = action === "expire" ? "released" : unresolved ? "open" : input.obligation ?? (finished ? "met" : "open");
       const eventId = `work-event:${revision}:${index}`;
       writeRecordSnapshot(db, recordInput(eventId, "work-event", description, originScope, 0,
-        { ...event, observed_at: input.observed_at ?? null, recorded_at: timestamp,
+        // Keep the title and disposition as they were at completion. A later
+        // reopen may legitimately reuse this work ID for different work.
+        { ...event, ...(finished ? { work_title: existing.name, obligation } : {}), observed_at: input.observed_at ?? null, recorded_at: timestamp,
           session: identity.session, event_sequence: index }),
       { createdAt: timestamp, updatedAt: timestamp, revision });
       const data = { ...prior, status: ["completed", "verified", "interrupted", "failed"].includes(outcome) ? "closed" : "open",
-        obligation: action === "expire" ? "released" : unresolved ? "open" : input.obligation ?? (finished ? "met" : "open"),
+        obligation,
         next_action: finished ? null : input.next_action !== undefined ? input.next_action : prior.next_action ?? null,
+        ...(input.next_action !== undefined && !finished ? { code_basis: basis ?? null, checkout: project.checkout_root } : {}),
         description, last_outcome: event, last_event_id: eventId, last_seen_at: timestamp };
       writeRecordSnapshot(db, { ...recordInput(id, "work", existing.name, originScope, existing.priority, data),
         aliases: existing.aliases, links: normalizeRecord(existing).links, sources: existing.sources, semantics: existing.semantics },

@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.1.4 - 2027-01-01
+
+- Qualify saved next actions against their own checkout branch/commit and matching work-event evidence. Stale or legacy actions now remain explicit reconciliation leads rather than silent current instructions.
+- Retain completion evidence across reused work IDs; exclude late historical observations and unresolved attempts. Preserve existing record identity, history and open obligations.
+- Label open work as reports, include the last reported date and expose exact reconciliation records through CLI and typed orientation. Pair native Codex 1.5.5 with the updated core, with unchanged startup/compaction budgets and no schema migration.
+
 ## 3.1.3 - 2026-12-30
 
 - Validate the core reply before a generic startup hook presents project context. Invalid or contradictory output is an unavailable brief, not project information.
