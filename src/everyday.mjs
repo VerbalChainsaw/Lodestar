@@ -11,6 +11,7 @@ import { decisionMutation, decisionProjection, normalizeDecisionKey } from "./de
 import { admittedTransaction, initializeDatabase, openReadDatabase, openWriteDatabase, readMetadata } from "./database.mjs";
 import { lodestarError } from "./errors.mjs";
 import { EVERYDAY } from "./everyday-commands.mjs";
+import { codeBasis, matchingOutcome, stepIssue } from "./step-freshness.mjs";
 import { savedNextStep } from "./orientation.mjs";
 import { emptyPage, findAbove, findTwins, readPage, renderPage, searchPage } from "./page.mjs";
 import { checkoutState, placeId, rootCommit } from "./place.mjs";
@@ -211,6 +212,7 @@ function savePlace(save) {
 function saveNext(save, text, id = stepId(save.project)) {
   const data = save.get(id)?.data, old = data?.text ?? null, at = new Date().toISOString();
   save.put(id, "next-step", text ? `Next: ${text}` : "No next step", { text, session: save.identity.session ?? null, checkout: text || !data?.checkout ? normalizeMachinePath(save.project.checkout_root) : data.checkout, at,
+    ...(text ? { code_basis: codeBasis(save.project, save.seen.state) } : {}),
     earlier: [...(old && !sameText(old, text) ? [{ text: old, until: at }] : []), ...(data?.earlier ?? [])].slice(0, 5) }, { role: "orientation" });
   return old && !sameText(old, text) ? old : null;
 }
@@ -318,6 +320,9 @@ const actions = {
   },
   done(save, { text, options }) {
     const shown = shownHere(save), saved = shown?.record.data ?? null, step = saved?.text ?? null;
+    if (!text && !options["--work"] && shown && stepIssue(shown.record, codeBasis(save.project, save.seen.state), save.project, matchingOutcome(save.db, save.project, shown.record))) {
+      throw lodestarError("next_step_changed", "The saved step needs reconciliation. Nothing was marked done.", { action: 'Name the actual outcome: lodestar done "<what finished>", or verify and resave the current step.' });
+    }
     // Without words it means the step this session was shown. Another session may have put a new one there since.
     if (!text && !options["--work"] && step && saved.session && saved.session !== save.identity.session && save.seen.shown !== stepMark(step)) {
       throw lodestarError("next_step_changed", `The saved next step is another session's, and this session was not shown it: ${clip(step, 200)}`, { action: 'Say what you finished: lodestar done "<what>"' });

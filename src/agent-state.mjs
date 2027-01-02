@@ -5,7 +5,9 @@ import { readAgentBootstrap, checkRecordSources, nativeInstructionSources, requi
 import { initializeDatabase, normalizeDatabaseBusyError, openDiagnosticDatabase, openReadDatabase,
   openWriteDatabase, readMetadata } from "./database.mjs";
 import { sqliteError } from "./database-schema.mjs";
-import { orientationStart, startupBrief } from "./orientation.mjs";
+import { codeBasis, matchingOutcome } from "./step-freshness.mjs";
+import { checkoutState } from "./place.mjs";
+import { orientationStart, savedNextStep, startupBrief } from "./orientation.mjs";
 import { diagnoseDatabase } from "./doctor.mjs";
 import { decisionMutation, decisionProjection } from "./decision.mjs";
 import { handoffMutation, handoffStatus, nativeHandoffEligibility } from "./continuity.mjs";
@@ -281,7 +283,13 @@ async function hydrateStart(result, identity, options = {}) {
     const pointers = ["docs/HANDOFFS.md", "PROGRESS.MD", "docs/INDEX.md"].filter(name => {
       try { return statSync(path.join(project.checkout_root, name)).isFile(); } catch { return false; }
     });
-    Object.assign(data, startupBrief(data, result.revision, current, pointers));
+    // The everyday page also displays working-tree status. Observe it once, outside
+    // the SQLite snapshot; ordinary typed starts only need it for saved actions.
+    const needBasis = data.context.some(r => r.kind === "next-step") || data.active_work.some(r => r.data?.next_action);
+    const state = project.git_common_directory && (data.extra || needBasis) ? checkoutState(project.checkout_root) : null;
+    if (data.extra) data.extra.checkout_state = state;
+    Object.assign(data, startupBrief(data, result.revision, current, pointers, codeBasis(project, state), data.step_outcome));
+    delete data.step_outcome;
     if (!options["--orientation"]) {
       result.next.push(data.brief.first_step);
       delete data.intents;
@@ -384,6 +392,10 @@ export async function readStart(database, options, extra = null) {
       const projection = startProjection(db, project, identity,
         { topic: options["--topic"], compact: options["--compact"] === true, orientation: options["--orientation"] === true });
       if (extra) projection.data.extra = extra(db, project);
+      if (!options["--compact"]) {
+        const recorded = savedNextStep(projection.data.context, project.checkout_root);
+        if (recorded) projection.data.step_outcome = matchingOutcome(db, project, recorded.record);
+      }
       return projection;
     });
   }, { read: true });

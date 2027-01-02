@@ -20,6 +20,26 @@ historical or superseded. History preserves those records. A current work report
 in a mapped historical project scope remains eligible: the record's lifecycle
 and its project's former scope are separate facts.
 
+### When startup says RECONCILE
+
+A saved next step carries its own checkout branch and commit. Saving a note, test
+or another project's result cannot refresh it. A changed checkout, an older step
+with no recorded revision, or a newer matching completion report is a lead to
+review, not a current assignment. Startup gives its exact record ID; typed
+`start --orientation` also gives the saved and observed commits and a revision-pinned
+record read. For a matching outcome, inspect that event too. A failed attempt or
+unrelated finish does not settle the step. Completion events retain their original
+title and disposition; reusing a work ID does not discard the event. A report
+that arrived later but describes an observation before the step does not supersede it. A matching reported completion is not
+independent proof that the work was delivered.
+
+Read the lead and the project's current handoff. If it is still the right next
+action, run `lodestar next "<confirmed action>"` in the intended checkout. If it
+finished, name the work and proof explicitly. If you do not know, leave the
+record intact. No database migration, automatic closure, or history rewrite is
+involved. Commit identity checks do not certify uncommitted file contents or prove that a job finished; a rewind to the same commit is not evidence of completion.
+Folders without Git record that fact instead of pretending to have a commit.
+
 An open report describes recorded work, not a running process. Check its last
 observation and reconcile the actual execution owner before reporting activity
 or correcting obsolete work. Use **Attention** and an exact intent's `work check`

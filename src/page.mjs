@@ -5,7 +5,7 @@ import path from "node:path";
 import { clip, pastAttempts, quoted, resembles, settlesOn, shortDate } from "./recall.mjs";
 import { cardLines, readCards } from "./cards.mjs";
 import { receiptLines } from "./test-receipts.mjs";
-import { checkoutState, placeId, rootCommit, sameBeginnings } from "./place.mjs";
+import { placeId, rootCommit, sameBeginnings } from "./place.mjs";
 import { readStart } from "./agent-state.mjs";
 import { normalizeMachinePath, sameMachinePath } from "./project.mjs";
 import { normalizedForRows } from "./queries.mjs";
@@ -56,13 +56,13 @@ function workLine(record) {
   const { data } = record, result = data.last_outcome?.outcome;
   const state = data.status === "open" ? "" : result === "failed" ? ` (last try failed${shortDate(data.last_seen_at) ? ` ${shortDate(data.last_seen_at)}` : ""}, still owed)`
     : result === "interrupted" ? " (interrupted, still owed)" : " (marked done, but a blocker was never cleared)";
-  return `${clip(record.name, 130)}${state}${data.next_action ? `. Next: ${clip(data.next_action, 120)}` : ""} [${record.id}]`;
+  return `${clip(record.name, 130)}${state} [reported ${shortDate(data.last_seen_at ?? record.updated_at)}]${data.next_action ? `. Next: ${clip(data.next_action, 120)}` : ""} [${record.id}]`;
 }
 
 export async function readPage(database, cwd, { tests = true } = {}) {
   const result = await readStart(database, { "--cwd": cwd, "--orientation": true }, pageRows);
   const data = result.data, project = data.project, rows = data.extra;
-  const state = project.git_common_directory ? checkoutState(project.checkout_root) : null;
+  const state = rows.checkout_state;
   // What the user decided stays in view; newer choices of an agent never push it off.
   const users = (item) => Number(item.direction?.kind === "user");
   const decisions = [...data.decisions.blocked, ...[...data.decisions.facts].sort((a, b) => users(b) - users(a) || b.revision - a.revision)];
@@ -77,11 +77,11 @@ export async function readPage(database, cwd, { tests = true } = {}) {
   const problems = [...data.record_errors.map(({ code, identifiers }) => `${code}${identifiers?.id ? ` in ${identifiers.id}` : ""}`),
     ...against, ...data.decisions.conflicts.map(({ key, candidates }) => `Two current answers for "${clip(key, 60)}": ${candidates.map((item) => `${clip(item.value, 80)}${item.direction?.kind === "user" ? " [reported as the user's call]" : ""}`).join(" or ")}. Settle it: lodestar decide ${quoted(key)} "<answer>" --why "<reason>"`),
     ...data.required.filter(({ required, status }) => required && status !== "observed").map(({ path: file, id, status }) => `Required file ${status}: ${file ?? id}`)];
-  return { revision: result.revision, envelope: result, project, state, place: rows.place, moved: rows.moved, above: rows.above, saved: rows.saved, step: data.next_action, stepText, blocked,
+  return { revision: result.revision, envelope: result, project, state, place: rows.place, moved: rows.moved, above: rows.above, saved: rows.saved, step: data.next_action, stepText, blocked, reconcile: data.brief.reconcile_step,
     candidates: data.brief.candidates ?? [], moreCandidates: data.brief.more_candidates ?? 0,
     sections: [
       ["BLOCKED", blocked.map((item) => blockedLine(item)), "blocked"],
-      ["OPEN WORK", work.map(workLine), "work"],
+      ["REPORTED OPEN WORK (not live status)", work.map(workLine), "work"],
       ["SETTLED", decisions.map(decisionLine), "decisions"],
       ["DON'T REPEAT", rows.past.map((item) => `${clip(item.subject, 80)}: ${item.kind === "tried" ? `failed${item.times > 1 ? ` ${item.times} times` : ""}` : item.by_user ? "ruled out, reported as the user's call" : "ruled out"}`
         + `${shortDate(item.at) ? ` ${shortDate(item.at)}` : ""}.${item.why ? ` ${clip(item.why, 120)}` : ""}${item.retry_if ? ` Retry if: ${clip(item.retry_if, 60)}` : ""}`), "tried"],
@@ -102,6 +102,15 @@ function headOf(page, scale, blockers) {
   if (since) head.push(since);
   if (page.moved) { const line = movedLine(page.moved); head.push(scale >= 0.5 && line.length < 400 ? line : "Notes of a folder that is gone may belong here: lodestar look moved"); }
   if (page.above && scale >= 0.2) head.push(`Other notes are saved for the folder above: lodestar brief --cwd ${quoted(page.above)}`);
+  if (page.reconcile) {
+    const r = page.reconcile;
+    const because = { checkout_changed: "checkout changed", no_saved_revision: "no saved code revision",
+      revision_unavailable: "revision unavailable", newer_matching_outcome: "newer completion report" }[r.reason];
+    const id = clip(r.id, scale < 0.3 ? 32 : 110);
+    const commits = scale >= 0.5 && r.reason === "checkout_changed" && r.saved_head && r.observed_head
+      ? ` (${r.saved_head.slice(0, 8)} -> ${r.observed_head.slice(0, 8)})` : "";
+    head.push(scale < 0.3 ? `RECONCILE: ${because} [${id}]` : `RECONCILE: ${because}${commits}; inspect lodestar get ${id}${r.outcome_id ? ` and ${clip(r.outcome_id, 80)}` : ""}. Confirm before resaving a next step.`);
+  }
   if (page.stepText) head.push(`NEXT: ${fit(page.stepText, 600 * scale)}${page.step?.id && fit(page.stepText, 600 * scale).endsWith("…") ? ` [all of it: lodestar look ${page.step.id}]` : ""}${page.step?.saved_in ? ` (saved in ${clipLeft(page.step.saved_in, Math.max(24, 160 * scale))})` : ""}`);
   else if (page.candidates.length) head.push("SAVED NEXT STEPS (take the one your assignment names; none is assigned here):",
     ...page.candidates.map(({ id, text, goal }) => `- ${goal ? `${clip(goal, 60 * scale)}: ` : ""}${clip(text ?? "read it in full", 140 * scale)} [${id}]`), ...(page.moreCandidates ? [`- ${page.moreCandidates} more: lodestar look work`] : []));
